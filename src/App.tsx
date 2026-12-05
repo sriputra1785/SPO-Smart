@@ -208,7 +208,7 @@ export default function App() {
   if (checkingSetup) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="text-sm font-medium text-slate-500">Memuatkan sistem SM-Smart...</div>
+        <div className="text-sm font-medium text-slate-500">Memuatkan sistem SPO-Smart...</div>
       </div>
     );
   }
@@ -244,8 +244,8 @@ export default function App() {
               <GraduationCap className="w-5 h-5" />
             </div>
             <div className="hidden sm:block whitespace-nowrap">
-              <div className="text-sm font-bold text-slate-900 leading-tight">SM-Smart</div>
-              <div className="text-[11px] text-slate-500 leading-tight">Pengurusan Wilayah</div>
+              <div className="text-sm font-bold text-slate-900 leading-tight">SPO-Smart</div>
+              <div className="text-[11px] text-slate-500 leading-tight">Pengurusan Data</div>
             </div>
           </button>
 
