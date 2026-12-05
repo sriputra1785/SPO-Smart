@@ -1,0 +1,426 @@
+/**
+ * ============================================================================
+ * src/App.tsx — คอมโพเนนต์หลักของแอปพลิเคชัน SM-Smart
+ * ============================================================================
+ * แทนที่ Index.html ของ Google Apps Script โดยทำหน้าที่:
+ * 1. ตรวจสอบสถานะการตั้งค่าผู้ดูแลระบบเริ่มต้น (`fetchAuthStatus`)
+ * 2. จัดการสถานะผู้ใช้ปัจจุบัน (Session อยู่ใน Memory ผ่าน `api.ts`)
+ * 3. คำนวณสิทธิ์เมนูรายแท็บตาม Role และสิทธิ์เฉพาะบุคคล (`menuPermissions`)
+ * 4. แสดง Top Navigation Bar แบบ 3 โซนที่สะอาด กระชับ และไม่แสดงผลตอนสั่งพิมพ์ PDF (`.no-print`)
+ * 5. สลับหน้าจอระหว่าง Dashboard, Penduduk, ID Card, Kelompok, Kewangan, Laporan และ Tetapan
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BarChart3,
+  Bell,
+  CircleDollarSign,
+  CreditCard,
+  FolderKanban,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Settings,
+  Users,
+} from 'lucide-react';
+import { ConfirmModal } from './components/ConfirmModal';
+import { DashboardView } from './components/DashboardView';
+import { FinanceView } from './components/FinanceView';
+import { IDCardView } from './components/IDCardView';
+import { LoginView } from './components/LoginView';
+import { PopGroupView } from './components/PopGroupView';
+import { PopRegistrationView } from './components/PopRegistrationView';
+import { ReportView } from './components/ReportView';
+import { SettingsView } from './components/SettingsView';
+import { ToastContainer, type ToastMessage } from './components/Toast';
+import { fetchMenuPermissions, fetchAuthStatus, setAuthToken } from './services/api';
+import type {
+  DashboardData,
+  DashboardNotification,
+  DashboardTab,
+  MenuPermissions,
+  UserProfile,
+} from './types';
+
+type AppPage = DashboardTab | 'settings';
+
+export default function App() {
+  const [checkingSetup, setCheckingSetup] = useState(true);
+  const [setupRequired, setSetupRequired] = useState(false);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [activePage, setActivePage] = useState<AppPage>('main');
+
+  // สิทธิ์เมนูตาม Role และรายการแจ้งเตือนสำหรับ Bell Dropdown
+  const [rolePermissions, setRolePermissions] = useState<Record<string, MenuPermissions>>({});
+  const [notifications, setNotifications] = useState<DashboardNotification[]>([]);
+  const [readNotiIds, setReadNotiIds] = useState<Set<string>>(new Set());
+  const [notiDropdownOpen, setNotiDropdownOpen] = useState(false);
+
+  // ยืนยันออกจากระบบ (แทน window.confirm / Swal)
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+
+  // ระบบ Toast Notifications
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const toastSeqRef = useRef(1);
+
+  /**
+   * แสดงการแจ้งเตือนแบบลอยมุมขวาบน และซ่อนอัตโนมัติใน 4 วินาที
+   */
+  const notify = useCallback(
+    (type: 'success' | 'error' | 'info', title: string, description?: string) => {
+      const id = toastSeqRef.current++;
+      setToasts((prev) => [...prev, { id, type, title, description }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4000);
+    },
+    [],
+  );
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  /**
+   * ตรวจสอบสถานะการติดตั้งครั้งแรก (First-Run Admin Setup) เมื่อเปิดแอป
+   */
+  useEffect(() => {
+    let active = true;
+    fetchAuthStatus()
+      .then((res) => {
+        if (active) setSetupRequired(Boolean(res.setupRequired));
+      })
+      .catch(() => {
+        // กรณีเชื่อมต่อชั่วคราวไม่ได้ ให้เข้าหน้า Login ตามปกติ
+      })
+      .finally(() => {
+        if (active) setCheckingSetup(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  /**
+   * เมื่อ Login สำเร็จ ให้โหลดตารางสิทธิ์ Role จาก Backend
+   */
+  const handleAuthenticated = useCallback(async (user: UserProfile) => {
+    setCurrentUser(user);
+    setSetupRequired(false);
+    setActivePage('main');
+    try {
+      const perms = await fetchMenuPermissions();
+      setRolePermissions(perms || {});
+    } catch {
+      // ใช้ menuPermissions จากโปรไฟล์ผู้ใช้เป็นค่าเริ่มต้น
+    }
+  }, []);
+
+  /**
+   * รับข้อมูลแจ้งเตือนล่าสุดเมื่อ Dashboard โหลดข้อมูลเสร็จ
+   */
+  const handleDashboardDataLoaded = useCallback((data: DashboardData) => {
+    setNotifications(data.notifications || []);
+  }, []);
+
+  /**
+   * คำนวณสิทธิ์การแสดงเมนูแต่ละแท็บของผู้ใช้ปัจจุบัน
+   */
+  const effectivePermissions: MenuPermissions = useMemo(() => {
+    if (!currentUser) {
+      return { population: false, idcard: false, grouping: false, finance: false, report: false };
+    }
+    if (currentUser.role === 'Admin') {
+      return { population: true, idcard: true, grouping: true, finance: true, report: true };
+    }
+    const roleDefault = rolePermissions[currentUser.role];
+    const userPerm = currentUser.menuPermissions;
+    return {
+      population: userPerm?.population ?? roleDefault?.population ?? false,
+      idcard: userPerm?.idcard ?? roleDefault?.idcard ?? false,
+      grouping: userPerm?.grouping ?? roleDefault?.grouping ?? false,
+      finance: userPerm?.finance ?? roleDefault?.finance ?? false,
+      report: userPerm?.report ?? roleDefault?.report ?? true,
+    };
+  }, [currentUser, rolePermissions]);
+
+  /**
+   * ออกจากระบบและล้าง Bearer Token ใน Memory
+   */
+  function handleConfirmLogout() {
+    setAuthToken(null);
+    setCurrentUser(null);
+    setNotifications([]);
+    setNotiDropdownOpen(false);
+    setLogoutModalOpen(false);
+    setActivePage('main');
+    notify('info', 'Log Keluar', 'Anda telah berjaya log keluar daripada sistem');
+  }
+
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !readNotiIds.has(n.id)).length,
+    [notifications, readNotiIds],
+  );
+
+  function toggleNotifications() {
+    setNotiDropdownOpen((prev) => {
+      const next = !prev;
+      if (next && notifications.length > 0) {
+        setReadNotiIds(new Set(notifications.map((n) => n.id)));
+      }
+      return next;
+    });
+  }
+
+  const navTabs = useMemo(() => {
+    const allTabs: Array<{
+      id: DashboardTab;
+      label: string;
+      icon: typeof LayoutDashboard;
+      visible: boolean;
+    }> = [
+      { id: 'main', label: 'Dashboard', icon: LayoutDashboard, visible: true },
+      {
+        id: 'population',
+        label: 'Penduduk',
+        icon: Users,
+        visible: effectivePermissions.population,
+      },
+      { id: 'idcard', label: 'ID Card', icon: CreditCard, visible: effectivePermissions.idcard },
+      {
+        id: 'grouping',
+        label: 'Kelompok',
+        icon: FolderKanban,
+        visible: effectivePermissions.grouping,
+      },
+      {
+        id: 'finance',
+        label: 'Kewangan',
+        icon: CircleDollarSign,
+        visible: effectivePermissions.finance,
+      },
+      { id: 'report', label: 'Laporan', icon: BarChart3, visible: effectivePermissions.report },
+    ];
+    return allTabs.filter((t) => t.visible);
+  }, [effectivePermissions]);
+
+  // กรณีกำลังตรวจสอบสถานะเริ่มต้น
+  if (checkingSetup) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="text-sm font-medium text-slate-500">Memuatkan sistem SM-Smart...</div>
+      </div>
+    );
+  }
+
+  // กรณียังไม่ได้เข้าสู่ระบบ
+  if (!currentUser) {
+    return (
+      <>
+        <LoginView
+          setupRequired={setupRequired}
+          onAuthenticated={(u) => void handleAuthenticated(u)}
+          onNotify={notify}
+        />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+      {/* แถบนำทางหลัก 3 โซน (ซ่อนเมื่อพิมพ์ PDF) */}
+      <header className="no-print sticky top-0 z-30 bg-white border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+          {/* โซนซ้าย: แบรนด์ */}
+          <button
+            type="button"
+            onClick={() => setActivePage('main')}
+            className="flex items-center gap-2.5 shrink-0 text-left focus:outline-none"
+            aria-label="SM-Smart"
+            title="SM-Smart"
+          >
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 via-teal-600 to-indigo-600 text-white flex items-center justify-center shrink-0">
+              <GraduationCap className="w-5 h-5" />
+            </div>
+            <div className="hidden sm:block whitespace-nowrap">
+              <div className="text-sm font-bold text-slate-900 leading-tight">SM-Smart</div>
+              <div className="text-[11px] text-slate-500 leading-tight">Pengurusan Wilayah</div>
+            </div>
+          </button>
+
+          {/* โซนกลาง: เมนูนำทางหลัก (แสดงเฉพาะไอคอนบนสมาร์ทโฟน, แสดงข้อความบนหน้าจอใหญ่) */}
+          <nav
+            aria-label="Navigasi Utama"
+            className="flex items-center gap-1 overflow-x-auto py-1"
+          >
+            {navTabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activePage === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActivePage(tab.id)}
+                  aria-label={tab.label}
+                  title={tab.label}
+                  className={`inline-flex items-center justify-center gap-1.5 min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 px-2.5 md:px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="hidden md:inline">{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* โซนขวา: กระดิ่งแจ้งเตือน, ข้อมูลผู้ใช้, ตั้งค่า และออกจากระบบ */}
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            {/* กระดิ่งแจ้งเตือน */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={toggleNotifications}
+                className="relative p-2.5 sm:p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+                aria-label="Pemberitahuan"
+                title="Pemberitahuan"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-1 right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-red-600 text-white text-[9px] font-mono font-bold flex items-center justify-center">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notiDropdownOpen && (
+                <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] max-w-xs sm:w-80 bg-white border border-slate-200 rounded-xl shadow-lg p-3 z-40 space-y-2">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <span className="text-xs font-bold text-slate-900">Pemberitahuan Terkini</span>
+                    <button
+                      type="button"
+                      onClick={() => setNotiDropdownOpen(false)}
+                      className="text-[11px] text-slate-500 hover:text-slate-800"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                  {notifications.length === 0 ? (
+                    <p className="text-xs text-slate-400 text-center py-4">
+                      Tiada pemberitahuan baharu
+                    </p>
+                  ) : (
+                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                      {notifications.map((n) => (
+                        <div
+                          key={n.id}
+                          className="p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-xs text-slate-700 leading-relaxed"
+                        >
+                          {n.text}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* ข้อมูลผู้ใช้ (Zero-Pill Typography) */}
+            <div className="hidden lg:block text-right pr-2 border-r border-slate-200 whitespace-nowrap">
+              <div className="text-xs font-semibold text-slate-900 leading-tight">
+                {currentUser.name}
+              </div>
+              <div className="text-[11px] text-slate-500 leading-tight">
+                {currentUser.role} · {currentUser.level}
+                {currentUser.areaId ? ` (${currentUser.areaId})` : ''}
+              </div>
+            </div>
+
+            {/* ปุ่มตั้งค่าระบบ */}
+            <button
+              type="button"
+              onClick={() => setActivePage('settings')}
+              title="Tetapan Sistem"
+              aria-label="Tetapan Sistem"
+              className={`p-2.5 sm:p-2 rounded-lg transition-colors shrink-0 ${
+                activePage === 'settings'
+                  ? 'bg-blue-50 text-blue-700'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+
+            {/* ปุ่มออกจากระบบ */}
+            <button
+              type="button"
+              onClick={() => setLogoutModalOpen(true)}
+              title="Log Keluar"
+              aria-label="Log Keluar"
+              className="p-2.5 sm:p-2 text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* เนื้อหาหลักของแต่ละหน้า */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {activePage === 'main' && (
+          <DashboardView
+            currentUser={currentUser}
+            onNavigateTab={(tab) => setActivePage(tab)}
+            onDataLoaded={handleDashboardDataLoaded}
+            onNotify={notify}
+          />
+        )}
+
+        {activePage === 'population' && effectivePermissions.population && (
+          <PopRegistrationView onNotify={notify} />
+        )}
+
+        {activePage === 'idcard' && effectivePermissions.idcard && (
+          <IDCardView onNotify={notify} />
+        )}
+
+        {activePage === 'grouping' && effectivePermissions.grouping && (
+          <PopGroupView currentUser={currentUser} onNotify={notify} />
+        )}
+
+        {activePage === 'finance' && effectivePermissions.finance && (
+          <FinanceView currentUser={currentUser} onNotify={notify} />
+        )}
+
+        {activePage === 'report' && effectivePermissions.report && (
+          <ReportView currentUser={currentUser} onNotify={notify} />
+        )}
+
+        {activePage === 'settings' && (
+          <SettingsView
+            currentUser={currentUser}
+            onUserUpdated={(updated) => setCurrentUser(updated)}
+            onPermissionsUpdated={(perms) => setRolePermissions(perms)}
+            onBackToDashboard={() => setActivePage('main')}
+            onNotify={notify}
+          />
+        )}
+      </main>
+
+      {/* Modal ยืนยันการออกจากระบบ */}
+      <ConfirmModal
+        open={logoutModalOpen}
+        title="Log Keluar Daripada Sistem?"
+        message="Sesi anda akan ditamatkan serta-merta. Adakah anda mahu meneruskan?"
+        confirmLabel="Ya, Log Keluar"
+        onConfirm={handleConfirmLogout}
+        onCancel={() => setLogoutModalOpen(false)}
+      />
+
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+    </div>
+  );
+}

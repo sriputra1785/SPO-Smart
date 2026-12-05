@@ -1,0 +1,957 @@
+<!-- Report.html -->
+<div
+  id="reportContent"
+  class="hidden max-w-7xl mx-auto space-y-6 animate-fade-in pb-12"
+>
+  <!-- BahagianutamadanButangEksportLaporan -->
+  <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100 mb-6">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+      <h2 class="text-xl font-bold text-gray-900 flex items-center">
+        <svg
+          class="w-6 h-6 mr-3 text-purple-600"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+          ></path>
+        </svg>
+        LaporanRingkasanedanStatistik
+      </h2>
+      <div class="flex flex-wrap gap-2">
+        <!-- Export Excel (XLSX) Button -->
+        <button
+          onclick="exportReportToExcel()"
+          class="px-3.5 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200/60 rounded-xl hover:bg-emerald-100/80 transition-all text-xs font-semibold flex items-center shadow-sm"
+        >
+          <svg class="w-4 h-4 mr-1.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+          </svg>
+          muat memuatkan Excel
+        </button>
+        
+        <!-- Export Kader (Excel) Button -->
+        <button
+          onclick="promptKaderReport()"
+          class="px-3.5 py-2 bg-yellow-50 text-yellow-700 border border-yellow-200/60 rounded-xl hover:bg-yellow-100/80 transition-all text-xs font-semibold flex items-center shadow-sm"
+        >
+          <svg class="w-4 h-4 mr-1.5 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+          </svg>
+          Borang Kader Organisasi (Excel)
+        </button>
+
+        <!-- Export PDF Button -->
+        <button
+          onclick="exportReportToPDF()"
+          class="px-3.5 py-2 bg-red-50 text-red-700 border border-red-200/60 rounded-xl hover:bg-red-100/80 transition-all text-xs font-semibold flex items-center shadow-sm"
+        >
+          <svg class="w-4 h-4 mr-1.5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+          </svg>
+          muat memuatkan PDF
+        </button>
+        <!-- Export Image (JPG) Button -->
+        <button
+          onclick="exportReportToJPG()"
+          class="px-3.5 py-2 bg-blue-50 text-blue-700 border border-blue-200/60 rounded-xl hover:bg-blue-100/80 transition-all text-xs font-semibold flex items-center shadow-sm"
+        >
+          <svg class="w-4 h-4 mr-1.5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+          </svg>
+          muat memuatkanGambar (JPG)
+        </button>
+        <!-- Refresh Button -->
+        <button
+          onclick="loadReportData()"
+          class="px-3.5 py-2 bg-purple-600 text-white rounded-xl hover:bg-purple-700 transition-colors shadow-sm text-xs font-semibold flex items-center"
+        >
+          <svg
+            class="w-4 h-4 mr-1.5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+            ></path>
+          </svg>
+          eData
+        </button>
+      </div>
+    </div>
+    <p class="text-sm text-gray-500">
+      SistemRingkasanLaporanDataStatistikPenduduk pengurusanKumpulanMatlamat danDatapengurusaneKewanganasingmengikutPeringkatWilayahyangTerimabertanggungjawab
+    </p>
+  </div>
+
+  <!-- MenuuntukTerimaPilihLaporancepat denganIkonasingmengikutpengurusanGunakan -->
+  <div class="flex flex-wrap items-center gap-2 mb-6" id="reportTabHeader">
+    <button id="btn-rep-all" onclick="focusReportSection('all')" class="flex items-center px-4 py-2.5 bg-purple-100 text-purple-700 hover:bg-purple-200 border border-purple-200 rounded-xl transition-all text-sm font-semibold shadow-sm">
+      <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+      TampilkanLaporanSemua
+    </button>
+    <button id="btn-rep-pop" onclick="focusReportSection('pop')" class="flex items-center px-4 py-2.5 bg-white hover:bg-blue-50 text-gray-700 hover:text-blue-700 border border-gray-200 hover:border-blue-200 rounded-xl transition-all text-sm font-medium">
+      <div class="w-2 h-2 rounded-full bg-blue-500 mr-2"></div>
+      LaporanPenduduk
+    </button>
+    <button id="btn-rep-group" onclick="focusReportSection('group')" class="flex items-center px-4 py-2.5 bg-white hover:bg-rose-50 text-gray-700 hover:text-rose-700 border border-gray-200 hover:border-rose-200 rounded-xl transition-all text-sm font-medium">
+      <div class="w-2 h-2 rounded-full bg-rose-500 mr-2"></div>
+      LaporanKumpulanMatlamat
+    </button>
+    <button id="btn-rep-fin" onclick="focusReportSection('fin')" class="flex items-center px-4 py-2.5 bg-white hover:bg-emerald-50 text-gray-700 hover:text-emerald-700 border border-gray-200 hover:border-emerald-200 rounded-xl transition-all text-sm font-medium">
+      <div class="w-2 h-2 rounded-full bg-emerald-500 mr-2"></div>
+      LaporanKewangan
+    </button>
+  </div>
+
+  <!-- kad penapisWilayahasingHak Akses -->
+  <div id="reportFiltersCard" class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100 mb-6">
+    <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4 flex items-center">
+      <svg class="w-4 h-4 mr-1.5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
+      </svg>
+      PilihdanPeriksaPeringkatDataLaporanRingkasan
+    </h3>
+    <div class="flex flex-col md:flex-row items-stretch md:items-center gap-4">
+      <div class="flex-1">
+        <label class="block text-xs font-semibold text-gray-600 mb-2">PeringkatetWilayahLaporan</label>
+        <select
+          id="repFilterLevel"
+          onchange="onReportLevelChange()"
+          class="w-full rounded-xl border border-gray-200 p-2.5 bg-gray-50/50 text-sm font-medium focus:border-purple-500 focus:ring-purple-500/20 transition-all outline-none"
+        >
+          <!-- Filled dynamically by JavaScript based on user role/level -->
+        </select>
+      </div>
+      <div class="flex-1 hidden" id="repFilterAreaContainer">
+        <label class="block text-xs font-semibold text-gray-600 mb-2">NyatakanWilayahyangMahue</label>
+        <select
+          id="repFilterArea"
+          onchange="onReportAreaChange()"
+          class="w-full rounded-xl border border-gray-200 p-2.5 bg-gray-50/50 text-sm font-medium focus:border-purple-500 focus:ring-purple-500/20 transition-all outline-none"
+        >
+          <!-- Options dynamically loaded via getSettingsData -->
+        </select>
+      </div>
+      <div class="md:self-end">
+        <button
+          onclick="loadReportData()"
+          class="w-full md:w-auto px-6 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-semibold text-sm rounded-xl transition-all shadow-sm flex items-center justify-center gap-2"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+          </svg>
+          memprosesLaporanRingkasan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BahagianTampilkanJadualStatistikRingkasangambaran -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="reportPerinciansGrid">
+    <!-- LaporanPenduduk -->
+    <div
+      class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden"
+    >
+      <div
+        class="p-5 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center"
+      >
+        <h3 class="font-bold text-gray-800 flex items-center text-sm md:text-base">
+          <svg
+            class="w-5 h-5 mr-2 text-blue-500"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+            ></path>
+          </svg>
+          RingkasanPenduduk
+        </h3>
+      </div>
+      <div class="p-5">
+        <div class="flex items-end space-x-2 mb-4 border-b border-gray-100 pb-3">
+          <h4 class="text-4xl font-bold text-blue-600" id="repTotalPop">-</h4>
+          <span class="text-sm text-gray-500 mb-1 font-medium">Orang</span>
+        </div>
+        <div class="space-y-1.5 max-h-[250px] overflow-y-auto pr-1" id="repPopPerincians">
+          <div class="text-sm text-gray-400 italic text-center py-4">
+            Memuatkan...
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LaporanKumpulan Penduduk -->
+    <div
+      class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden"
+    >
+      <div
+        class="p-5 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center"
+      >
+        <h3 class="font-bold text-gray-800 flex items-center text-sm md:text-base">
+          <svg
+            class="w-5 h-5 mr-2 text-rose-500"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+            ></path>
+          </svg>
+          RingkasanStatistikpengurusanKumpulanMatlamat
+        </h3>
+      </div>
+      <div class="p-5">
+        <div class="flex items-end space-x-2 mb-4 border-b border-gray-100 pb-3">
+          <h4 class="text-4xl font-bold text-rose-600" id="repTotalGroups">
+            -
+          </h4>
+          <span class="text-sm text-gray-500 mb-1 font-medium">Kumpulan</span>
+        </div>
+        <div class="space-y-1.5 max-h-[250px] overflow-y-auto pr-1" id="repGroupPerincians">
+          <div class="text-sm text-gray-400 italic text-center py-4">
+            Memuatkan...
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LaporanKewangan -->
+    <div
+      class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden md:col-span-2"
+    >
+      <div
+        class="p-5 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center"
+      >
+        <h3 class="font-bold text-gray-800 flex items-center text-sm md:text-base">
+          <svg
+            class="w-5 h-5 mr-2 text-emerald-500"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+            ></path>
+          </svg>
+          StatistikKewangandandana komuniti (30 Hari Terkini)
+        </h3>
+      </div>
+      <div class="p-5">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+          <div class="bg-emerald-50 rounded-xl p-4 border border-emerald-100/50">
+            <div class="text-emerald-800 text-xs font-semibold mb-1">
+              JumlahTerimaJumlah Dana
+            </div>
+            <div class="text-xl font-bold text-emerald-600" id="repFinIncome">
+              0 Rp
+            </div>
+          </div>
+          <div class="bg-red-50 rounded-xl p-4 border border-red-100/50">
+            <div class="text-red-800 text-xs font-semibold mb-1">JumlahBayarJumlah Dana</div>
+            <div class="text-xl font-bold text-red-600" id="repFinExpense">
+              0 Rp
+            </div>
+          </div>
+          <div class="bg-blue-50 rounded-xl p-4 border border-blue-100/50">
+            <div class="text-blue-800 text-xs font-semibold mb-1">
+              JumlahItemeTerima/Bayar
+            </div>
+            <div class="text-xl font-bold text-blue-600" id="repFinCount">
+              0
+            </div>
+          </div>
+          <div class="bg-indigo-50 rounded-xl p-4 border border-indigo-100/50">
+            <div class="text-indigo-800 text-xs font-semibold mb-1">
+              Baki Modal Kerja Bersih
+            </div>
+            <div class="text-xl font-bold text-indigo-600" id="repFinBalance">
+              0 Rp
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="max-h-[300px] overflow-y-auto pr-2"
+          style="scrollbar-width: thin"
+        >
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-gray-100 text-xs font-bold text-gray-500 uppercase">
+                <th class="py-3 text-left">Tarikhbuat</th>
+                <th class="py-3 text-left">Perincian/Tujuan</th>
+                <th class="py-3 text-left">JenisAkaun</th>
+                <th class="py-3 text-right">
+                  JumlahebuatItem
+                </th>
+              </tr>
+            </thead>
+            <tbody id="repFinTableBody" class="text-sm">
+              <tr>
+                <td colspan="4" class="text-center py-6 text-gray-400">
+                  Memuatkan Data...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.reportGeoData = null;
+
+  window.focusReportSection = function(type) {
+    const grid = document.getElementById('reportPerinciansGrid');
+    if (!grid) return;
+    const cards = grid.children;
+    if (cards.length < 3) return;
+    
+    // Reset all tabs styling
+    document.getElementById('btn-rep-all').className = "flex items-center px-4 py-2.5 bg-white text-gray-700 border border-gray-200 rounded-xl transition-all text-sm font-medium";
+    document.getElementById('btn-rep-pop').className = "flex items-center px-4 py-2.5 bg-white text-gray-700 border border-gray-200 rounded-xl transition-all text-sm font-medium";
+    document.getElementById('btn-rep-group').className = "flex items-center px-4 py-2.5 bg-white text-gray-700 border border-gray-200 rounded-xl transition-all text-sm font-medium";
+    document.getElementById('btn-rep-fin').className = "flex items-center px-4 py-2.5 bg-white text-gray-700 border border-gray-200 rounded-xl transition-all text-sm font-medium";
+
+    if (type === 'all') {
+      document.getElementById('btn-rep-all').className = "flex items-center px-4 py-2.5 bg-purple-100 text-purple-700 border border-purple-200 rounded-xl transition-all text-sm font-semibold shadow-sm";
+      for (let i = 0; i < cards.length; i++) {
+        cards[i].classList.remove('hidden');
+      }
+    } else if (type === 'pop') {
+      document.getElementById('btn-rep-pop').className = "flex items-center px-4 py-2.5 bg-blue-100 text-blue-700 border border-blue-200 rounded-xl transition-all text-sm font-semibold shadow-sm";
+      cards[0].classList.remove('hidden');
+      cards[1].classList.add('hidden');
+      cards[2].classList.add('hidden');
+    } else if (type === 'group') {
+      document.getElementById('btn-rep-group').className = "flex items-center px-4 py-2.5 bg-rose-100 text-rose-700 border border-rose-200 rounded-xl transition-all text-sm font-semibold shadow-sm";
+      cards[0].classList.add('hidden');
+      cards[1].classList.remove('hidden');
+      cards[2].classList.add('hidden');
+    } else if (type === 'fin') {
+      document.getElementById('btn-rep-fin').className = "flex items-center px-4 py-2.5 bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl transition-all text-sm font-semibold shadow-sm";
+      cards[0].classList.add('hidden');
+      cards[1].classList.add('hidden');
+      cards[2].classList.remove('hidden');
+    }
+  };
+
+  window.initReport = function () {
+    initReportLevelSelector();
+    if (!window.reportGeoData) {
+      loadReportGeoData();
+    } else {
+      onReportLevelChange();
+    }
+  };
+
+  function initReportLevelSelector() {
+    const levelSelector = document.getElementById('repFilterLevel');
+    if (!levelSelector) return;
+
+    const userLevel = window.currentUser ? window.currentUser.level : 'Central';
+    
+    const levels = [
+      { value: 'Central', label: 'Pusat (e)' },
+      { value: 'Province', label: 'Peringkat Y' },
+      { value: 'District', label: 'Peringkat Z' },
+      { value: 'SubDistrict', label: 'Peringkat R' },
+      { value: 'Village', label: 'Peringkat KP' }
+    ];
+
+    const levelOrder = ['Central', 'Province', 'District', 'SubDistrict', 'Village'];
+    const userLevelIndex = levelOrder.indexOf(userLevel);
+
+    let html = '';
+    levels.forEach(l => {
+      const lIdx = levelOrder.indexOf(l.value);
+      if (lIdx >= userLevelIndex) {
+        html += `<option value="${l.value}">${l.label}</option>`;
+      }
+    });
+
+    levelSelector.innerHTML = html;
+    levelSelector.value = userLevel;
+  }
+
+  function loadReportGeoData() {
+    const userLevel = window.currentUser ? window.currentUser.level : 'Central';
+    const areaId = window.currentUser ? window.currentUser.areaId : '';
+
+    google.script.run
+      .withSuccessHandler(function(data) {
+        window.reportGeoData = data;
+        onReportLevelChange();
+      })
+      .withFailureHandler(function(err) {
+        console.error('Failed to load report geographic data:', err);
+      })
+      .getSettingsData(userLevel, areaId);
+  }
+
+  window.onReportLevelChange = function() {
+    const levelSelector = document.getElementById('repFilterLevel');
+    const areaSelector = document.getElementById('repFilterArea');
+    const areaContainer = document.getElementById('repFilterAreaContainer');
+    if (!levelSelector || !areaSelector || !window.reportGeoData) return;
+
+    const selectedLevel = levelSelector.value;
+    const userLevel = window.currentUser ? window.currentUser.level : 'Central';
+    const userAreaId = window.currentUser ? window.currentUser.areaId : '';
+
+    if (selectedLevel === 'Central') {
+      areaContainer.classList.add('hidden');
+      areaSelector.innerHTML = '<option value="">Semua</option>';
+      loadReportData();
+      return;
+    }
+
+    areaContainer.classList.remove('hidden');
+    let options = [];
+
+    if (selectedLevel === 'Province') {
+      if (userLevel === 'Central') {
+        options = window.reportGeoData.provinces || [];
+      } else if (userLevel === 'Province') {
+        options = (window.reportGeoData.provinces || []).filter(p => p.id === userAreaId);
+        if (options.length === 0) {
+          options = [{ id: userAreaId, name: 'Sdaripadasaya' }];
+        }
+      }
+    } else if (selectedLevel === 'District') {
+      if (userLevel === 'Central') {
+        options = window.reportGeoData.districts || [];
+      } else if (userLevel === 'Province') {
+        options = (window.reportGeoData.districts || []).filter(d => d.provId === userAreaId);
+      } else if (userLevel === 'District') {
+        options = (window.reportGeoData.districts || []).filter(d => d.id === userAreaId);
+      }
+    } else if (selectedLevel === 'SubDistrict') {
+      if (userLevel === 'Central') {
+        options = window.reportGeoData.subDistricts || [];
+      } else if (userLevel === 'Province') {
+        const distIds = (window.reportGeoData.districts || []).filter(d => d.provId === userAreaId).map(d => d.id);
+        options = (window.reportGeoData.subDistricts || []).filter(sd => distIds.includes(sd.distId));
+      } else if (userLevel === 'District') {
+        options = (window.reportGeoData.subDistricts || []).filter(sd => sd.distId === userAreaId);
+      } else if (userLevel === 'SubDistrict') {
+        options = (window.reportGeoData.subDistricts || []).filter(sd => sd.id === userAreaId);
+      }
+    } else if (selectedLevel === 'Village') {
+      if (userLevel === 'Central') {
+        options = window.reportGeoData.villages || [];
+      } else if (userLevel === 'Province') {
+        const distIds = (window.reportGeoData.districts || []).filter(d => d.provId === userAreaId).map(d => d.id);
+        const subDistIds = (window.reportGeoData.subDistricts || []).filter(sd => distIds.includes(sd.distId)).map(sd => sd.id);
+        options = (window.reportGeoData.villages || []).filter(v => subDistIds.includes(v.subDistId));
+      } else if (userLevel === 'District') {
+        const subDistIds = (window.reportGeoData.subDistricts || []).filter(sd => sd.distId === userAreaId).map(sd => sd.id);
+        options = (window.reportGeoData.villages || []).filter(v => subDistIds.includes(v.subDistId));
+      } else if (userLevel === 'SubDistrict') {
+        options = (window.reportGeoData.villages || []).filter(v => v.subDistId === userAreaId);
+      } else if (userLevel === 'Village') {
+        options = (window.reportGeoData.villages || []).filter(v => v.id === userAreaId);
+      }
+    }
+
+    let html = '';
+    options.forEach(opt => {
+      let label = opt.name;
+      if (selectedLevel === 'Village' && opt.no) {
+        label = `RT/RW ${opt.no} ${opt.name}`;
+      }
+      html += `<option value="${opt.id}">${label}</option>`;
+    });
+
+    if (html === '') {
+      html = '<option value="">TidakadaWilayahberiPilih</option>';
+    }
+    areaSelector.innerHTML = html;
+    
+    loadReportData();
+  };
+
+  window.onReportAreaChange = function() {
+    loadReportData();
+  };
+
+  window.loadReportData = function () {
+    const levelSelector = document.getElementById('repFilterLevel');
+    const areaSelector = document.getElementById('repFilterArea');
+
+    const selectedLevel = levelSelector ? levelSelector.value : (window.currentUser ? window.currentUser.level : 'Central');
+    const selectedAreaId = (areaSelector && selectedLevel !== 'Central') ? areaSelector.value : (window.currentUser ? window.currentUser.areaId : '');
+
+    Swal.fire({ title: 'SedangRingkasanLaporan...', text: 'Sila tunggu sebentar', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+
+    // memuatkanPenduduk
+    google.script.run
+      .withSuccessHandler((data) => {
+        document.getElementById("repTotalPop").innerText = (
+          data || []
+        ).length.toLocaleString();
+        let stats = {};
+        (data || []).forEach((row) => {
+          let sd = row[4] || "TidakNyatakan";
+          stats[sd] = (stats[sd] || 0) + 1;
+        });
+
+        let html = "";
+        for (let sd in stats) {
+          html += `<div class="flex justify-between items-center text-sm py-2 border-b border-gray-100 last:border-0"><span class="text-gray-600 font-medium">t. ${sd}</span><span class="font-semibold text-gray-900 bg-gray-50 px-2.5 py-1 rounded-lg">${stats[sd].toLocaleString()} Orang</span></div>`;
+        }
+        document.getElementById("repPopPerincians").innerHTML =
+          html ||
+          '<div class="text-sm text-gray-400 italic text-center py-4">Tiada DataPenduduk</div>';
+      })
+      .getPopProfileReportData(selectedLevel, selectedAreaId);
+
+    // memuatkanKumpulan Penduduk
+    google.script.run
+      .withSuccessHandler((data) => {
+        document.getElementById("repTotalGroups").innerText = (
+          data || []
+        ).length.toLocaleString();
+        let html = "";
+        (data || []).slice(0, 10).forEach((g) => {
+          html += `<div class="flex items-center text-sm py-2 border-b border-gray-100 last:border-0"><div class="w-1.5 h-1.5 rounded-full bg-rose-500 mr-2.5"></div><span class="text-gray-700 font-medium flex-1 truncate">${g[1]}</span></div>`;
+        });
+        if ((data || []).length > 10)
+          html += `<div class="text-xs text-gray-400 mt-2 text-center py-1 bg-gray-50 rounded-lg">danlain-lain lagi ${(data.length - 10).toLocaleString()} Kumpulan</div>`;
+
+        document.getElementById("repGroupPerincians").innerHTML =
+          html ||
+          '<div class="text-sm text-gray-400 italic text-center py-4">Tiada DataKumpulan Penduduk</div>';
+      })
+      .getPopGroups(selectedLevel, selectedAreaId);
+
+    // memuatkanKewangan
+    google.script.run
+      .withSuccessHandler((data) => {
+        let income = 0;
+        let expense = 0;
+
+        let tbody = "";
+        (data || []).forEach((tx) => {
+          let amt = parseFloat(tx[2] || 0);
+          if (tx[1] === "Pendapatan") income += amt;
+          else if (tx[1] === "senaraiBayar") expense += amt;
+
+          let dateStr = tx[0]
+            ? new Date(tx[0]).toLocaleDateString("th-TH")
+            : "";
+          let colorClass =
+            tx[1] === "Pendapatan" ? "text-emerald-600 font-bold" : "text-red-600 font-bold";
+          let icon = tx[1] === "Pendapatan" ? "+" : "-";
+
+          tbody += `
+        <tr class="border-b border-gray-50 hover:bg-gray-50/50">
+          <td class="py-2.5 text-gray-500 font-medium">${dateStr}</td>
+          <td class="py-2.5 text-gray-800 font-medium">${tx[4] || ""}</td>
+          <td class="py-2.5 text-gray-500"><span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${tx[1] === "Pendapatan" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}">${tx[1]}</span></td>
+          <td class="py-2.5 ${colorClass} text-right">${icon} ${amt.toLocaleString()} Rp</td>
+        </tr>
+      `;
+        });
+
+        document.getElementById("repFinIncome").innerText =
+          income.toLocaleString() + " Rp";
+        document.getElementById("repFinExpense").innerText =
+          expense.toLocaleString() + " Rp";
+        document.getElementById("repFinCount").innerText = (
+          data || []
+        ).length.toLocaleString();
+        document.getElementById("repFinBalance").innerText =
+          (income - expense).toLocaleString() + " Rp";
+
+        document.getElementById("repFinTableBody").innerHTML =
+          tbody ||
+          '<tr><td colspan="4" class="text-center py-6 text-gray-400 italic">Tiada Datadalam 30 Hari</td></tr>';
+        
+        Swal.close();
+      })
+      .withFailureHandler((err) => {
+        console.error('getFinanceDataForReport fail:', err);
+        Swal.fire({ icon: 'error', title: 'Mengambil dataTidakBerjaya', text: err.message });
+      })
+      .getFinanceDataForReport(selectedLevel, selectedAreaId);
+  };
+
+  // ==========================================
+  // EXPORT UTILITIES
+  // ==========================================
+  
+  
+  window.promptKaderReport = function() {
+    const level = document.getElementById("repFilterLevel").value;
+    const areaId = document.getElementById("repFilterArea").value;
+    
+    // We only support Y (Province) and Z (District) report ticks, but if it's S (Subdistrict) we can still generate.
+    
+    Swal.fire({
+      title: 'Pilih Tempoh Laporan',
+      html: `
+        <div class="space-y-4 text-left">
+          <div>
+            <label class="block text-sm font-medium mb-1">Jenis Tempoh</label>
+            <select id="kaderPeriodType" class="w-full border p-2 rounded-xl" onchange="document.getElementById('kaderPeriodValueContainer').style.display = this.value === 'monthly' ? 'block' : 'none'; document.getElementById('kaderYearValueContainer').style.display = this.value === 'yearly' ? 'block' : 'none';">
+              <option value="yearly">Tahunan</option>
+              <option value="monthly">Bulanan</option>
+            </select>
+          </div>
+          <div id="kaderYearValueContainer" style="display:block;">
+            <label class="block text-sm font-medium mb-1">Tahun</label>
+            <input type="number" id="kaderYearValue" class="w-full border p-2 rounded-xl" value="${new Date().getFullYear()}">
+          </div>
+          <div id="kaderPeriodValueContainer" style="display:none;">
+            <label class="block text-sm font-medium mb-1">Bulan & Tahun</label>
+            <input type="month" id="kaderMonthValue" class="w-full border p-2 rounded-xl" value="${new Date().toISOString().slice(0, 7)}">
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Teruskan',
+      cancelButtonText: 'Batal',
+      preConfirm: () => {
+        const type = document.getElementById('kaderPeriodType').value;
+        const year = document.getElementById('kaderYearValue').value;
+        const month = document.getElementById('kaderMonthValue').value;
+        return { type, value: type === 'yearly' ? year : month };
+      }
+    }).then((result) => {
+      if (result.isConfirmed) {
+        Swal.fire({ title: 'Sedang memuat data...', didOpen: () => Swal.showLoading() });
+        google.script.run.withSuccessHandler((data) => {
+          Swal.close();
+          generateKaderExcel(data, level, areaId, result.value);
+        }).getKaderReportData(level, areaId, result.value.type, result.value.value);
+      }
+    });
+  }
+
+  function generateKaderExcel(data, level, areaId, period) {
+    if (typeof XLSX === 'undefined') {
+      Swal.fire({ icon: 'error', title: 'Ralat', text: 'Modul XLSX tidak dimuatkan' });
+      return;
+    }
+    
+    // Headers setup according to the template
+    const wb = XLSX.utils.book_new();
+    const wsData = [];
+    
+    // Create row 1
+    const row1 = Array(14).fill(null);
+    row1[12] = "Y";
+    row1[13] = level === 'Province' ? "☑" : "☐";
+    wsData.push(row1);
+
+    // Create row 2
+    const row2 = Array(14).fill(null);
+    row2[3] = "BORANG PENDAFTARAN MAKLUMAT KADER ORGANISASI";
+    row2[12] = "Z";
+    row2[13] = level === 'District' ? "☑" : "☐";
+    wsData.push(row2);
+    
+    wsData.push(Array(14).fill(null));
+    
+    // Header rows (merged cells logic handled below)
+    wsData.push(["No.", "Nama-Bin", "Tugas", "Tarikh Lahir", "Umur", "Status", null, "R", "Kerja", "Lulusan Belajar", null, null, null, null]);
+    wsData.push([null, null, null, null, null, "Kahwin", "Belum", null, null, "Tidak sk.", "sk.Rendah", "sk.Menengah", "BA.", "pdk."]);
+    
+    // Process population data
+    // uuid (0), idCard (1), fullName (2), dob (3), subdistrict (4), gender (5), nationality (6), marital (7), address (8), job (9), children (10), status (11), createdAt (12)
+    
+    
+    const getTugasNumber = (tugasName) => {
+      if (!tugasName) return "";
+      if (window.reportGeoData && window.reportGeoData.tugasList) {
+        const found = window.reportGeoData.tugasList.find(t => t.name === tugasName);
+        if (found) return found.number;
+      }
+      // Fallback
+      if (tugasName === 'AJK') return '1';
+      if (tugasName === 'Ahli Biasa') return '2';
+      if (tugasName === 'Ketua') return '3';
+      if (tugasName === 'Setiausaha') return '4';
+      if (tugasName === 'Bendahari') return '5';
+      return tugasName;
+    };
+    const calcAge = (dob) => {
+      if (!dob) return "";
+      const birthYear = new Date(dob).getFullYear();
+      const currentYear = new Date().getFullYear();
+      return currentYear - birthYear;
+    };
+    
+    data.forEach((row, idx) => {
+      const fullName = row[2] || "";
+      const tugas = getTugasNumber(row[11] || ""); // status is Tugas
+      const dob = row[3] ? row[3].toString().substring(0, 10) : "";
+      const umur = calcAge(row[3]);
+      
+      const marital = (row[7] || "").toLowerCase();
+      let kahwin = "";
+      let belum = "";
+      if (marital.includes("kahwin") && !marital.includes("belum")) kahwin = "✓";
+      else if (marital.includes("belum")) belum = "✓";
+      
+      const r = row[4] || ""; // Subdistrict (now mapped to S)
+      const kerja = row[9] || "";
+      
+      const lulusan = (row[6] || "").toLowerCase();
+      let l1="", l2="", l3="", l4="", l5="";
+      if (lulusan.includes("tidak")) l1 = "✓";
+      else if (lulusan.includes("rendah")) l2 = "✓";
+      else if (lulusan.includes("menengah")) l3 = "✓";
+      else if (lulusan.includes("ba.")) l4 = "✓";
+      else if (lulusan.includes("pdk.")) l5 = "✓";
+      
+      wsData.push([
+        idx + 1,
+        fullName,
+        tugas,
+        dob,
+        umur,
+        kahwin,
+        belum,
+        r,
+        kerja,
+        l1, l2, l3, l4, l5
+      ]);
+    });
+    
+    if (data.length === 0) {
+      wsData.push(["Tiada data untuk tempoh ini."]);
+    }
+    
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    
+    // Merges
+    ws['!merges'] = [
+      { s: { r: 1, c: 3 }, e: { r: 1, c: 8 } }, // BORANG PENDAFTARAN...
+      { s: { r: 3, c: 0 }, e: { r: 4, c: 0 } }, // No.
+      { s: { r: 3, c: 1 }, e: { r: 4, c: 1 } }, // Nama-Bin
+      { s: { r: 3, c: 2 }, e: { r: 4, c: 2 } }, // Tugas
+      { s: { r: 3, c: 3 }, e: { r: 4, c: 3 } }, // Tarikh Lahir
+      { s: { r: 3, c: 4 }, e: { r: 4, c: 4 } }, // Umur
+      { s: { r: 3, c: 5 }, e: { r: 3, c: 6 } }, // Status
+      { s: { r: 3, c: 7 }, e: { r: 4, c: 7 } }, // S
+      { s: { r: 3, c: 8 }, e: { r: 4, c: 8 } }, // Kerja
+      { s: { r: 3, c: 9 }, e: { r: 3, c: 13 } } // Lulusan Belajar
+    ];
+    
+    XLSX.utils.book_append_sheet(wb, ws, "Borang Kader");
+    XLSX.writeFile(wb, "Borang_Kader_" + period.value + ".xlsx");
+    
+    Swal.fire({ icon: 'success', title: 'Berjaya', text: 'Eksport Excel Borang Kader selesai', timer: 1500, showConfirmButton: false });
+  }
+
+  // 1. Export Excel (XLSX)
+  window.exportReportToExcel = function() {
+    try {
+      if (typeof XLSX === 'undefined') {
+        Swal.fire({ icon: 'error', title: 'Tidakbolehmemuatkanmodul XLSX boleh', text: 'silaPeriksapengurusaneNamateetememuatkane' });
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+
+      // Peta 1: RingkasanPendaftaran Penduduk
+      const popTable = [];
+      popTable.push(["LaporanRingkasanPendaftaran Penduduk"]);
+      popTable.push(["Mengambil data pada Tarikh", new Date().toLocaleString("th-TH")]);
+      popTable.push([]);
+      popTable.push(["R", "JumlahPenduduk (Orang)"]);
+
+      const popRows = document.querySelectorAll("#repPopPerincians > div");
+      popRows.forEach(row => {
+        const spanText = row.querySelector("span:first-child");
+        const spanVal  = row.querySelector("span:last-child");
+        if (spanText && spanVal) {
+          popTable.push([spanText.innerText, parseInt(spanVal.innerText.replace(/[^0-9]/g, ''))]);
+        }
+      });
+      popTable.push([]);
+      popTable.push(["PendudukSemua", parseInt(document.getElementById("repTotalPop").innerText.replace(/[^0-9]/g, ''))]);
+
+      const wsPop = XLSX.utils.aoa_to_sheet(popTable);
+      XLSX.utils.book_append_sheet(wb, wsPop, "RingkasanPendaftaran Penduduk");
+
+      // Peta 2: RingkasanKumpulan Penduduk
+      const groupTable = [];
+      groupTable.push(["LaporanRingkasanKumpulan Penduduk"]);
+      groupTable.push(["Mengambil data pada Tarikh", new Date().toLocaleString("th-TH")]);
+      groupTable.push([]);
+      groupTable.push(["NamaKumpulan Penduduk"]);
+
+      const groupRows = document.querySelectorAll("#repGroupPerincians > div");
+      groupRows.forEach(row => {
+        const textSpan = row.querySelector("span");
+        if (textSpan) {
+          groupTable.push([textSpan.innerText]);
+        }
+      });
+      groupTable.push([]);
+      groupTable.push(["JumlahKumpulanSemua", parseInt(document.getElementById("repTotalGroups").innerText.replace(/[^0-9]/g, ''))]);
+
+      const wsGroup = XLSX.utils.aoa_to_sheet(groupTable);
+      XLSX.utils.book_append_sheet(wb, wsGroup, "RingkasanKumpulan Penduduk");
+
+      // Peta 3: LaporanKewangan
+      const finTable = [];
+      finTable.push(["LaporanKewangandane (30 Hari Terkini)"]);
+      finTable.push(["Mengambil data pada Tarikh", new Date().toLocaleString("th-TH")]);
+      finTable.push([]);
+      finTable.push(["PendapatanJumlah Dana", document.getElementById("repFinIncome").innerText]);
+      finTable.push(["senaraiBayarJumlah Dana", document.getElementById("repFinExpense").innerText]);
+      finTable.push(["Baki Modal Kerja Bersih", document.getElementById("repFinBalance").innerText]);
+      finTable.push([]);
+      finTable.push(["TarikhbuatItem", "Perincian/Tujuan", "JenisAkaun", "Jumlahe (baht)"]);
+
+      const finRows = document.querySelectorAll("#repFinTableBody tr");
+      finRows.forEach(row => {
+        const cells = row.querySelectorAll("td");
+        if (cells.length === 4) {
+          finTable.push([
+            cells[0].innerText,
+            cells[1].innerText,
+            cells[2].innerText,
+            cells[3].innerText
+          ]);
+        }
+      });
+
+      const wsFin = XLSX.utils.aoa_to_sheet(finTable);
+      XLSX.utils.book_append_sheet(wb, wsFin, "LaporanKewangan");
+
+      XLSX.writeFile(wb, "LaporanRingkasansub_" + new Date().toISOString().slice(0, 10) + ".xlsx");
+      Swal.fire({ icon: 'success', title: 'Berjaya', text: 'muat memuatkanFail Excel Sudah selesai', timer: 1500, showConfirmButton: false });
+    } catch(err) {
+      console.error(err);
+      Swal.fire({ icon: 'error', title: 'Gagal', text: 'Terdapat ralatdalampengurusanEksportFail Excel: ' + err.message });
+    }
+  };
+
+  // 2. Export PDF
+  window.exportReportToPDF = function() {
+    try {
+      if (typeof html2pdf === 'undefined') {
+        Swal.fire({ icon: 'error', title: 'Tidakbolehmemuatkanmodul PDF boleh', text: 'Sila eNamateetememuatkanmodultukare PDF' });
+        return;
+      }
+
+      Swal.fire({ title: 'SedangciptaFail PDF...', text: 'Sila tunggu sebentarpadaee', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+
+      const element = document.getElementById('reportContent');
+
+      // Terimaubah saizJadualberietyangsementaraeberiePerincianlengkap
+      const scrollContainer = document.querySelector('.max-h-\\[300px\\]');
+      const originalMaxHeight = scrollContainer ? scrollContainer.style.maxHeight : '';
+      if (scrollContainer) scrollContainer.style.maxHeight = 'none';
+
+      const opt = {
+        margin:       [12, 12, 12, 12],
+        filename:     "LaporanRingkasanRingkasane_" + new Date().toISOString().slice(0, 10) + ".pdf",
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+
+      // SembunyikanBahagiantPiliheHanyaLaporant
+      const filterCard = document.getElementById('reportFiltersCard');
+      const headerActions = document.querySelector('#reportContent > div:first-child');
+      
+      if (filterCard) filterCard.style.display = 'none';
+      if (headerActions) headerActions.style.display = 'none';
+
+      html2pdf().set(opt).from(element).save().then(() => {
+        if (scrollContainer) scrollContainer.style.maxHeight = originalMaxHeight;
+        if (filterCard) filterCard.style.display = '';
+        if (headerActions) headerActions.style.display = '';
+        Swal.close();
+      }).catch(err => {
+        if (scrollContainer) scrollContainer.style.maxHeight = originalMaxHeight;
+        if (filterCard) filterCard.style.display = '';
+        if (headerActions) headerActions.style.display = '';
+        console.error(err);
+        Swal.fire({ icon: 'error', title: 'Terdapat ralat', text: 'TidakbolehtukarFail PDF boleh: ' + err.message });
+      });
+    } catch(err) {
+      console.error(err);
+      Swal.fire({ icon: 'error', title: 'Gagal', text: 'Terdapat ralatdalampengurusancipta PDF: ' + err.message });
+    }
+  };
+
+  // 3. Export JPG
+  window.exportReportToJPG = function() {
+    try {
+      if (typeof html2canvas === 'undefined') {
+        Swal.fire({ icon: 'error', title: 'Tidakbolehmemuatkanmodulciptagambarboleh', text: 'Sila eNamateet' });
+        return;
+      }
+
+      Swal.fire({ title: 'Sedang memprosesFailgambar...', text: 'Sila padaSimpangambarskrin', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+
+      const element = document.getElementById('reportContent');
+      
+      // Terimaubah saizJadualsementara
+      const scrollContainer = document.querySelector('.max-h-\\[300px\\]');
+      const originalMaxHeight = scrollContainer ? scrollContainer.style.maxHeight : '';
+      if (scrollContainer) scrollContainer.style.maxHeight = 'none';
+
+      // Sembunyikansementara
+      const filterCard = document.getElementById('reportFiltersCard');
+      const headerActions = document.querySelector('#reportContent > div:first-child');
+      if (filterCard) filterCard.style.display = 'none';
+      if (headerActions) headerActions.style.display = 'none';
+
+      html2canvas(element, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff'
+      }).then(canvas => {
+        if (scrollContainer) scrollContainer.style.maxHeight = originalMaxHeight;
+        if (filterCard) filterCard.style.display = '';
+        if (headerActions) headerActions.style.display = '';
+
+        const link = document.createElement('a');
+        link.download = "LaporanRingkasanStatistik_" + new Date().toISOString().slice(0, 10) + ".jpg";
+        link.href = canvas.toDataURL('image/jpeg', 0.9);
+        link.click();
+        
+        Swal.fire({ icon: 'success', title: 'Berjaya', text: 'muat memuatkanGambarLaporanSudah selesai', timer: 1500, showConfirmButton: false });
+      }).catch(err => {
+        if (scrollContainer) scrollContainer.style.maxHeight = originalMaxHeight;
+        if (filterCard) filterCard.style.display = '';
+        if (headerActions) headerActions.style.display = '';
+        console.error(err);
+        Swal.fire({ icon: 'error', title: 'Gagal', text: 'pengurusantukargambargambaranStatistikGagal: ' + err.message });
+      });
+    } catch(err) {
+      console.error(err);
+      Swal.fire({ icon: 'error', title: 'Gagal', text: 'Terdapat ralatdalampengurusanmemuatkanSistemciptaGambar: ' + err.message });
+    }
+  };
+</script>

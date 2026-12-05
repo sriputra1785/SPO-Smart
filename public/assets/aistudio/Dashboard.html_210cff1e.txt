@@ -1,0 +1,1402 @@
+<div id="dashboardView" class="hidden min-h-screen bg-[#f8fafc] pb-12">
+  <nav class="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between h-16">
+        <div class="flex items-center space-x-2 sm:space-x-3">
+          <div class="bg-blue-600 p-1.5 rounded-lg shadow-sm">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path></svg>
+          </div>
+          <span class="font-semibold text-sm sm:text-lg text-gray-900 tracking-tight truncate">Sistem Manajemen Data Pelajar</span>
+        </div>
+        <div class="flex items-center space-x-1 sm:space-x-4">
+
+          <!-- Nama Pengguna + Hak Akses + PeringkatWilayah -->
+          <div class="flex flex-col items-end mr-1 sm:mr-2">
+            <span id="userNameDisplay" class="text-[11px] sm:text-sm font-medium text-gray-900 leading-none"></span>
+            <div class="flex items-center space-x-1 sm:space-x-2 mt-1">
+              <span class="text-[9px] sm:text-[11px] text-blue-600 font-medium"><span class="hidden sm:inline">Hak Akses: </span><span id="userRoleBadge"></span></span>
+              <span class="text-gray-300 text-[9px] sm:text-[11px]">|</span>
+              <span id="userLevelBadge" class="text-[9px] sm:text-[11px] font-semibold px-1.5 sm:px-2 py-0.5 rounded-full"></span>
+            </div>
+          </div>
+
+          <div class="w-px h-8 bg-gray-200 mx-1 sm:mx-2 hidden sm:block"></div>
+          <button id="btnOpenDB" class="hidden sm:flex items-center text-sm font-medium text-emerald-600 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 rounded-xl transition-all mr-1 border border-emerald-100 hover:border-emerald-200 shadow-sm" style="display: none;">
+            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
+            Buka Spreadsheet
+          </button>
+
+          <!-- ButangPemberitahuan (Notification Button Dropdown) -->
+          <div class="relative inline-block text-left">
+            <button id="btnNotification" onclick="toggleNotiDropdown(event)" class="relative flex items-center justify-center w-10 h-10 rounded-xl text-gray-500 hover:text-amber-600 hover:bg-amber-50/80 border border-gray-100 hover:border-amber-200 transition-all duration-200 shadow-sm focus:outline-none">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+              </svg>
+              <!-- Numeric Notification Badge -->
+              <span id="notiBadge" class="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white ring-2 ring-white shadow-sm hidden">0</span>
+            </button>
+            
+            <!-- Dropdown content panel -->
+            <div id="notiDropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 py-2 z-50 transform origin-top-right transition-all duration-200">
+              <div class="px-4 py-2 border-b border-gray-100 flex items-center justify-between">
+                <span class="text-sm font-semibold text-gray-900">Notifikasi</span>
+                <span id="notiCountBadge" class="text-xs bg-rose-50 text-rose-600 font-semibold px-2 py-0.5 rounded-full hidden">0</span>
+              </div>
+              <div id="notiDropdownItems" class="max-h-72 overflow-y-auto px-3 py-2 space-y-2">
+                <p class="text-xs text-gray-500 text-center py-6">Tidak ada notifikasi baru</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- ButangTetapkan -->
+          <button onclick="openSettings()" class="flex items-center justify-center w-10 h-10 sm:w-auto sm:px-3 sm:py-2 rounded-xl text-gray-500 hover:text-blue-600 hover:bg-blue-50/80 border border-gray-100 hover:border-blue-200 transition-all duration-200 shadow-sm focus:outline-none">
+            <svg class="w-5 h-5 sm:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+            <span class="hidden sm:inline text-sm font-medium">Pengaturan</span>
+          </button>
+
+          <!-- ButangLog Keluar -->
+          <button onclick="logout()" class="flex items-center justify-center w-10 h-10 sm:w-auto sm:px-3 sm:py-2 rounded-xl text-gray-500 hover:text-rose-600 hover:bg-rose-50/80 border border-gray-100 hover:border-rose-200 transition-all duration-200 shadow-sm focus:outline-none">
+            <svg class="w-5 h-5 sm:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+            <span class="hidden sm:inline text-sm font-medium">Log Keluar</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Sub Navigation -->
+  <div class="bg-white border-b border-gray-200 shadow-sm overflow-x-auto" style="scrollbar-width: none;">
+    <style>
+      .overflow-x-auto::-webkit-scrollbar { display: none; }
+    </style>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex space-x-8 h-12 min-w-max">
+        <a href="#" id="subnav-main" onclick="switchDashboardTab('main'); return false;" class="subnav-item inline-flex items-center px-1 border-b-2 border-blue-500 text-sm font-medium text-blue-600">Laman Utama</a>
+        <a href="#" id="subnav-population" onclick="switchDashboardTab('population'); return false;" class="subnav-item inline-flex items-center px-1 border-b-2 border-transparent hover:border-gray-300 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors">Pendaftaran Pelajar</a>
+        <a href="#" id="subnav-idcard" onclick="switchDashboardTab('idcard'); return false;" class="subnav-item inline-flex items-center px-1 border-b-2 border-transparent hover:border-gray-300 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors">Student Card</a>
+        <a href="#" id="subnav-grouping" onclick="switchDashboardTab('grouping'); return false;" class="subnav-item inline-flex items-center px-1 border-b-2 border-transparent hover:border-gray-300 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors">Pengelompokan Pelajar</a>
+        <a href="#" id="subnav-finance" onclick="switchDashboardTab('finance'); return false;" class="subnav-item inline-flex items-center px-1 border-b-2 border-transparent hover:border-gray-300 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors">Kewangan</a>
+        <a href="#" id="subnav-report" onclick="switchDashboardTab('report'); return false;" class="subnav-item inline-flex items-center px-1 border-b-2 border-transparent hover:border-gray-300 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors">Laporan</a>
+      </div>
+    </div>
+  </div>
+
+  <main id="dashboardMainContent" class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
+    <!-- Filter for Roles -->
+    <div id="centralDashboardFilterContainer" class="hidden mb-6 bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-gray-900">Tapis Paparan</h3>
+          <p class="text-xs text-gray-500">Pilih peringkat paparan mengikut Sekolah</p>
+        </div>
+      </div>
+      <div class="w-full sm:w-auto flex flex-col sm:flex-row gap-3">
+        <select id="centralDashboardProvinceSelect" onchange="handleProvFilterChange()" class="w-full sm:w-48 px-4 py-2 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-gray-50 hidden">
+          <option value="ALL">Semua Sekolah</option>
+        </select>
+        <select id="centralDashboardDistrictSelect" onchange="refetchDashboardData()" class="w-full sm:w-48 px-4 py-2 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-gray-50 hidden">
+          <option value="ALL">Semua Daerah</option>
+        </select>
+      </div>
+    </div>
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-6">
+
+      <!-- Total Population Card -->
+      <div id="cardTotalPop" class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl shadow-md p-4 sm:p-6 border border-blue-400 hover:shadow-lg transition-shadow group relative overflow-hidden">
+        <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+          <svg class="w-16 h-16 sm:w-24 sm:h-24 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+        </div>
+        <div class="bg-white/20 w-8 h-8 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center mb-2 sm:mb-4 text-white backdrop-blur-sm">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+        </div>
+        <p class="text-[11px] sm:text-sm font-medium text-blue-100 mb-1 leading-tight">Total Penduduk</p>
+        <div class="flex items-end space-x-1 sm:space-x-2">
+          <h3 class="text-xl sm:text-3xl font-bold text-white" id="statTotalPopCard">-</h3>
+          <span class="text-[10px] sm:text-sm font-medium text-white mb-0.5 sm:mb-1 bg-white/20 px-1.5 py-0.5 rounded-md backdrop-blur-sm">Orang</span>
+        </div>
+      </div>
+
+      <div id="cardProvince" class="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-2xl shadow-md p-4 sm:p-6 border border-indigo-400 hover:shadow-lg transition-shadow group relative overflow-hidden hidden">
+        <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+          <svg class="w-16 h-16 sm:w-24 sm:h-24 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path></svg>
+        </div>
+        <div class="bg-white/20 w-8 h-8 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center mb-2 sm:mb-4 text-white backdrop-blur-sm">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path></svg>
+        </div>
+        <p class="text-[11px] sm:text-sm font-medium text-indigo-100 mb-1 leading-tight">Peringkat Y</p>
+        <div class="flex items-end space-x-1 sm:space-x-2">
+          <h3 class="text-xl sm:text-3xl font-bold text-white" id="statProvince">-</h3>
+          <span class="text-[10px] sm:text-sm font-medium text-white mb-0.5 sm:mb-1 bg-white/20 px-1.5 py-0.5 rounded-md backdrop-blur-sm">Lokasi</span>
+        </div>
+      </div>
+
+      <div id="cardDistrict" class="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl shadow-md p-4 sm:p-6 border border-emerald-400 hover:shadow-lg transition-shadow group relative overflow-hidden hidden">
+        <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+          <svg class="w-16 h-16 sm:w-24 sm:h-24 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        </div>
+        <div class="bg-white/20 w-8 h-8 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center mb-2 sm:mb-4 text-white backdrop-blur-sm">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        </div>
+        <p class="text-[11px] sm:text-sm font-medium text-emerald-100 mb-1 leading-tight">Peringkat Z</p>
+        <div class="flex items-end space-x-1 sm:space-x-2">
+          <h3 class="text-xl sm:text-3xl font-bold text-white" id="statDistrict">-</h3>
+          <span class="text-[10px] sm:text-sm font-medium text-white mb-0.5 sm:mb-1 bg-white/20 px-1.5 py-0.5 rounded-md backdrop-blur-sm">Lokasi</span>
+        </div>
+      </div>
+
+      <div id="cardSubDistrict" class="bg-gradient-to-br from-fuchsia-500 to-fuchsia-600 rounded-2xl shadow-md p-4 sm:p-6 border border-fuchsia-400 hover:shadow-lg transition-shadow group relative overflow-hidden hidden">
+        <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+          <svg class="w-16 h-16 sm:w-24 sm:h-24 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+        </div>
+        <div class="bg-white/20 w-8 h-8 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center mb-2 sm:mb-4 text-white backdrop-blur-sm">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+        </div>
+        <p class="text-[11px] sm:text-sm font-medium text-fuchsia-100 mb-1 leading-tight">Peringkat R</p>
+        <div class="flex items-end space-x-1 sm:space-x-2">
+          <h3 class="text-xl sm:text-3xl font-bold text-white" id="statSubDistrict">-</h3>
+          <span class="text-[10px] sm:text-sm font-medium text-white mb-0.5 sm:mb-1 bg-white/20 px-1.5 py-0.5 rounded-md backdrop-blur-sm">Lokasi</span>
+        </div>
+      </div>
+
+      <div id="cardVillage" class="bg-gradient-to-br from-amber-500 to-amber-600 rounded-2xl shadow-md p-4 sm:p-6 border border-amber-400 hover:shadow-lg transition-shadow group relative overflow-hidden hidden">
+        <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+          <svg class="w-16 h-16 sm:w-24 sm:h-24 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+        </div>
+        <div class="bg-white/20 w-8 h-8 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center mb-2 sm:mb-4 text-white backdrop-blur-sm">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+        </div>
+        <p class="text-[11px] sm:text-sm font-medium text-amber-100 mb-1 leading-tight">Peringkat KP</p>
+        <div class="flex items-end space-x-1 sm:space-x-2">
+          <h3 class="text-xl sm:text-3xl font-bold text-white" id="statVillage">-</h3>
+          <span class="text-[10px] sm:text-sm font-medium text-white mb-0.5 sm:mb-1 bg-white/20 px-1.5 py-0.5 rounded-md backdrop-blur-sm">KP</span>
+        </div>
+      </div>
+
+      <div id="cardPopGroup" class="bg-gradient-to-br from-rose-500 to-rose-600 rounded-2xl shadow-md p-4 sm:p-6 border border-rose-400 hover:shadow-lg transition-shadow group relative overflow-hidden hidden">
+        <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+          <svg class="w-16 h-16 sm:w-24 sm:h-24 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+        </div>
+        <div class="bg-white/20 w-8 h-8 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center mb-2 sm:mb-4 text-white backdrop-blur-sm">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+        </div>
+        <p class="text-[11px] sm:text-sm font-medium text-rose-100 mb-1 leading-tight">Kelompok Penduduk</p>
+        <div class="flex items-end space-x-1 sm:space-x-2">
+          <h3 class="text-xl sm:text-3xl font-bold text-white" id="statPopGroup">-</h3>
+          <span class="text-[10px] sm:text-sm font-medium text-white mb-0.5 sm:mb-1 bg-white/20 px-1.5 py-0.5 rounded-md backdrop-blur-sm">Kelompok</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Population Summary -->
+    <div id="populationSummarySection" class="bg-white rounded-3xl shadow-sm border border-gray-100/60 overflow-hidden hidden">
+      <div class="p-6 md:p-8 flex items-center justify-between">
+        <div>
+          <h3 class="text-xl font-bold text-gray-900 flex items-center tracking-tight">
+            <svg class="w-6 h-6 mr-3 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+            Ringkasan Pendaftaran Penduduk
+          </h3>
+          <p class="text-sm text-gray-500 mt-1.5 ml-9">Data pelajar yang terdaftar dalam sistem, dipisahkan berdasarkan sekolah</p>
+        </div>
+        <div class="hidden">
+          <div class="text-sm font-medium text-gray-500">Total Penduduk</div>
+          <div class="text-2xl font-bold text-blue-600" id="statTotalPop">-</div>
+        </div>
+      </div>
+      <div id="popSummaryGrid" class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x border-t border-gray-100/60 bg-gray-50/30">
+        <div id="colByDistrict" class="p-6 md:p-8">
+          <h4 class="text-sm font-bold text-gray-800 mb-5 flex items-center">
+            <span class="w-1.5 h-1.5 rounded-full bg-blue-500 mr-2"></span>
+            Berdasarkan Z
+          </h4>
+          <div class="space-y-2.5" id="popByDistrictList">
+            <div class="text-sm text-gray-400 italic text-center py-4">Sedang memuat data...</div>
+          </div>
+        </div>
+        <div id="colBySubDistrict" class="p-6 md:p-8">
+          <h4 class="text-sm font-bold text-gray-800 mb-5 flex items-center">
+            <span class="w-1.5 h-1.5 rounded-full bg-purple-500 mr-2"></span>
+            Berdasarkan R
+          </h4>
+          <div class="space-y-2.5" id="popBySubDistrictList">
+            <div class="text-sm text-gray-400 italic text-center py-4">Sedang memuat data...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Finance Summary Section -->
+    <div id="financeSummarySection" class="bg-white rounded-3xl shadow-sm border border-gray-100/60 overflow-hidden mt-6 hidden">
+      <div class="p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between border-b border-gray-100/60">
+        <div>
+          <h3 class="text-xl font-bold text-gray-900 flex items-center tracking-tight">
+            <svg class="w-6 h-6 mr-3 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            Ringkasan Kewangan dan Belanjawan
+          </h3>
+          <p class="text-sm text-gray-500 mt-1.5 ml-9">Ringkasan total pendapatan, pengeluaran, dan saldo anggaran di sekolah Anda</p>
+        </div>
+        <div class="mt-4 md:mt-0 flex flex-wrap gap-4">
+          <div class="bg-emerald-50/50 border border-emerald-100 px-4 py-2.5 rounded-2xl min-w-[120px]">
+            <div class="text-xs font-semibold text-emerald-800">Total Belanjawan</div>
+            <div class="text-base font-bold text-emerald-600 mt-1" id="dashTotalBudget">Rp0.00</div>
+          </div>
+          <div class="bg-rose-50/50 border border-rose-100 px-4 py-2.5 rounded-2xl min-w-[120px]">
+            <div class="text-xs font-semibold text-rose-800">Total Pengeluaran</div>
+            <div class="text-base font-bold text-rose-600 mt-1" id="dashTotalExpense">Rp0.00</div>
+          </div>
+          <div class="bg-blue-50/50 border border-blue-100 px-4 py-2.5 rounded-2xl min-w-[120px]">
+            <div class="text-xs font-semibold text-blue-800">Saldo Bersih</div>
+            <div class="text-base font-bold text-blue-600 mt-1" id="dashNetBalance">Rp0.00</div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- List of budget types with their summary -->
+      <div class="p-6 md:p-8 bg-gray-50/30">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-5 gap-3">
+          <h4 class="text-sm font-bold text-gray-800 flex items-center">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-2"></span>
+            Ringkasan berdasarkan jenis anggaran
+          </h4>
+          <div class="w-full sm:w-48">
+            <select id="financeMonthSelect" onchange="refetchDashboardData()" class="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition-all bg-white">
+              <option value="">Semua Bulan</option>
+              <option value="01">Januari</option>
+              <option value="02">Februari</option>
+              <option value="03">Mac</option>
+              <option value="04">April</option>
+              <option value="05">Mei</option>
+              <option value="06">Jun</option>
+              <option value="07">Julai</option>
+              <option value="08">Ogos</option>
+              <option value="09">September</option>
+              <option value="10">Oktober</option>
+              <option value="11">November</option>
+              <option value="12">Disember</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="dashFinanceTypeList">
+          <div class="text-sm text-gray-400 italic text-center py-4 col-span-3">Sedang memuat data...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Finance Comparison Section -->
+    <div id="financeComparisonSection" class="bg-white rounded-3xl shadow-sm border border-gray-100/60 overflow-hidden mt-6 hidden">
+      <div class="p-6 md:p-8 flex flex-col md:flex-row md:items-start justify-between border-b border-gray-100/60 gap-4">
+        <div>
+          <h3 class="text-xl font-bold text-gray-900 flex items-center tracking-tight">
+            <svg class="w-6 h-6 mr-3 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+            Perbandingan Bulanan
+          </h3>
+          <p class="text-sm text-gray-500 mt-1.5 ml-9" id="financeCompSubtitle">Perbandingan saldo bersih (Net Balance) antara wilayah</p>
+        </div>
+        <div id="financeCompFilters" class="flex flex-wrap gap-3 items-center">
+        </div>
+      </div>
+      <div class="p-0 overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50 text-gray-500 text-xs font-semibold uppercase tracking-wider" id="financeCompHead">
+          </thead>
+          <tbody class="bg-white divide-y divide-gray-100" id="financeCompBody">
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Chart + Activity -->
+    <div id="bottomWidgetsContainer" class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+      <div id="dashboardChartContainer" class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100/80 lg:col-span-2">
+        <div class="flex items-center justify-between mb-6">
+          <h3 class="text-base font-semibold text-gray-900 flex items-center">
+            <svg class="w-5 h-5 mr-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+            <span id="chartTitleText">Proporsi Penduduk Berdasarkan Wilayah</span>
+          </h3>
+        </div>
+        <div class="relative h-64 w-full">
+          <canvas id="regionChart"></canvas>
+        </div>
+      </div>
+
+      <div id="dashboardPopGroupContainer" class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100/80 flex flex-col h-full">
+        <div class="flex justify-between items-center mb-6">
+          <h3 class="text-base font-semibold text-gray-900 flex items-center">
+            <svg class="w-5 h-5 mr-2 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+            Ringkasan Kelompok Penduduk
+          </h3>
+          <button onclick="switchDashboardTab('grouping')" class="text-[13px] font-medium text-rose-600 hover:text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-xl transition-all hover:bg-rose-100/60 active:scale-95">Kelola Kelompok</button>
+        </div>
+        <div class="max-h-[320px] overflow-y-auto pr-1 flex-1" style="scrollbar-width: thin;">
+          <ul id="popGroupSummaryList" class="space-y-4">
+            <li class="text-center text-gray-500 text-sm py-4">Sedang memuat data...</li>
+          </ul>
+        </div>
+      </div>
+
+      <div id="dashboardActivityContainer" class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100/80 flex flex-col h-full">
+        <div class="flex justify-between items-center mb-6">
+          <h3 class="text-base font-semibold text-gray-900 flex items-center">
+            <svg class="w-5 h-5 mr-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+            Aktiviti Terkini
+          </h3>
+          <button onclick="openActivityModal()" class="text-[13px] font-medium text-blue-600 hover:text-blue-700 bg-blue-50 px-2.5 py-1.5 rounded-xl transition-all hover:bg-blue-100/60 active:scale-95">Lihat Semua</button>
+        </div>
+        <div class="max-h-[320px] overflow-y-auto pr-1 flex-1" style="scrollbar-width: thin;">
+          <ul id="activityList" class="space-y-4">
+            <li class="text-center text-gray-500 text-sm py-4">Sedang memuat data...</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Finance Comparison Dashboard -->
+    <div id="financeDashboardContainer" class="mt-6 bg-white rounded-2xl shadow-sm p-6 border border-gray-100/80 hidden">
+      <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+        <h3 class="text-base font-semibold text-gray-900 flex items-center">
+          <svg class="w-5 h-5 mr-2 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          Ringkasan Perbandingan Kewangan
+        </h3>
+        <div class="flex flex-wrap gap-3 items-center" id="financeFilterContainer">
+           <!-- Filters will be generated dynamically -->
+        </div>
+      </div>
+      <div class="relative w-full h-80">
+        <canvas id="financeComparisonChart"></canvas>
+      </div>
+    </div>
+  </main>
+
+  <?!= include('PopRegistration'); ?>
+  <?!= include('IDCard'); ?>
+  <?!= include('PopGroup'); ?>
+  <?!= include('Finance'); ?>
+  <?!= include('Report'); ?>
+
+  <!-- Modal Aktiviti TerkiniSemua -->
+  <div id="activityModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 transition-all duration-300">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-gray-100 transition-all scale-95 opacity-0 duration-300" id="activityModalContent">
+      <!-- Header -->
+      <div class="flex items-center justify-between p-5 border-b border-gray-100">
+        <div class="flex items-center space-x-3">
+          <div class="p-2.5 bg-blue-50 text-blue-600 rounded-xl">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-gray-900">Semua Aktiviti Terkini</h3>
+            <p class="text-xs text-gray-500">Riwayat aktivitas sistem (menampilkan 50 item terakhir)</p>
+          </div>
+        </div>
+        <button onclick="closeActivityModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors outline-none">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+      </div>
+      
+      <!-- Search Filter Bar inside modal -->
+      <div class="px-5 py-3 border-b border-gray-50 bg-gray-50/50 flex gap-2">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          <input type="text" id="modalSearchAct" oninput="filterModalActivities()" class="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white" placeholder="Cari aktivitas atau nama pengguna...">
+        </div>
+      </div>
+
+      <!-- Body / List -->
+      <div class="flex-1 overflow-y-auto p-5" style="scrollbar-width: thin;">
+        <ul id="modalActivityList" class="space-y-4">
+          <!-- Injected dynamically -->
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let financeChartInstance;
+  // map level → Mesej bahasa Indonesia + warnadaripada badge
+  const LEVEL_CONFIG = {
+    'Central':     { label: 'Pusat',  color: 'bg-indigo-100 text-indigo-700' },
+    'Province':    { label: 'Y',    color: 'bg-blue-100 text-blue-700' },
+    'District':    { label: 'Z',      color: 'bg-green-100 text-green-700' },
+    'SubDistrict': { label: 'R',       color: 'bg-purple-100 text-purple-700' }
+  };
+
+  let localNotifications = [];
+  let allActivitiesCached = [];
+
+  function renderLevelBadge() {
+    const badge = document.getElementById('userLevelBadge');
+    if (!badge || !currentUser) return;
+
+    const cfg     = LEVEL_CONFIG[currentUser.level] || { label: currentUser.level, color: 'bg-gray-100 text-gray-600' };
+    const areaId  = (currentUser.areaId && currentUser.areaId !== '' && currentUser.level !== 'Central')
+                    ? ' · ' + currentUser.areaId
+                    : '';
+
+    badge.className  = 'text-[11px] font-semibold px-2 py-0.5 rounded-full ' + cfg.color;
+    badge.innerText  = cfg.label + areaId;
+  }
+
+  function switchDashboardTab(tabName) {
+    // Hide all tab contents
+    document.getElementById('dashboardMainContent').classList.add('hidden');
+    const popContent = document.getElementById('populationContent');
+    if (popContent) popContent.classList.add('hidden');
+    const idCardContent = document.getElementById('idcardContent');
+    if (idCardContent) idCardContent.classList.add('hidden');
+    const groupingContent = document.getElementById('groupingContent');
+    if (groupingContent) groupingContent.classList.add('hidden');
+    const financeContent = document.getElementById('financeContent');
+    if (financeContent) financeContent.classList.add('hidden');
+    const reportContent = document.getElementById('reportContent');
+    if (reportContent) reportContent.classList.add('hidden');
+
+    // Reset tab link styles
+    document.querySelectorAll('.subnav-item').forEach(el => {
+      el.classList.remove('border-blue-500', 'text-blue-600');
+      el.classList.add('border-transparent', 'text-gray-500');
+    });
+
+    // Show active tab and set style
+    const activeTab = document.getElementById('subnav-' + tabName);
+    if (activeTab) {
+      activeTab.classList.remove('border-transparent', 'text-gray-500');
+      activeTab.classList.add('border-blue-500', 'text-blue-600');
+    }
+
+    if (tabName === 'main') {
+      document.getElementById('dashboardMainContent').classList.remove('hidden');
+    } else if (tabName === 'population') {
+      if (popContent) popContent.classList.remove('hidden');
+      if (typeof window.initPopProfile === 'function') window.initPopProfile();
+    } else if (tabName === 'idcard') {
+      if (idCardContent) idCardContent.classList.remove('hidden');
+      if (typeof window.loadAllProfilesForCard === 'function') window.loadAllProfilesForCard();
+    } else if (tabName === 'grouping') {
+      const groupingContent = document.getElementById('groupingContent');
+      if (groupingContent) groupingContent.classList.remove('hidden');
+      if (typeof window.initPopGroup === 'function') window.initPopGroup();
+    } else if (tabName === 'finance') {
+      const financeContent = document.getElementById('financeContent');
+      if (financeContent) financeContent.classList.remove('hidden');
+      if (typeof window.initFinance === 'function') window.initFinance();
+    } else if (tabName === 'report') {
+      const reportContent = document.getElementById('reportContent');
+      if (reportContent) reportContent.classList.remove('hidden');
+      if (typeof window.initReport === 'function') window.initReport();
+    }
+  }
+
+  function initDashboard() {
+    showView('dashboardView');
+    switchDashboardTab('main');
+    document.getElementById('userNameDisplay').innerText = currentUser.name;
+    document.getElementById('userRoleBadge').innerText   = currentUser.role || 'Officer';
+    renderLevelBadge();
+
+    // AmbilHak AkseseGunakanMenuaplikasikan segera
+    google.script.run
+      .withSuccessHandler(function(perms) {
+        applyMenuPermissions(perms);
+      })
+      .getMenuPermissions();
+
+    
+    if (currentUser.level === 'Central' || currentUser.level === 'Province') {
+      const container = document.getElementById('centralDashboardFilterContainer');
+      if (container) {
+        container.classList.remove('hidden');
+        container.classList.add('flex');
+      }
+      
+      if (window.reportGeoData && window.reportGeoData.provinces && window.reportGeoData.districts) {
+        window.populateCentralProvinceSelect(window.reportGeoData.provinces, window.reportGeoData.districts);
+      } else {
+        google.script.run
+          .withSuccessHandler(function(geoData) {
+            window.reportGeoData = geoData;
+            window.populateCentralProvinceSelect(geoData.provinces || [], geoData.districts || []);
+          })
+          .getSettingsData('Central', '');
+      }
+    }
+
+    fetchAndRenderDashboard(currentUser);
+  }
+
+  let allProvs = [];
+  let allDists = [];
+  
+  window.populateCentralProvinceSelect = function(provinces, districts) {
+    allProvs = provinces || [];
+    allDists = districts || [];
+    const selP = document.getElementById('centralDashboardProvinceSelect');
+    const selD = document.getElementById('centralDashboardDistrictSelect');
+    if (!selP || !selD) return;
+    
+    // For Central, show Province select
+    if (currentUser.level === 'Central') {
+      selP.classList.remove('hidden');
+      document.getElementById('centralDashboardFilterContainer').classList.remove('hidden');
+      selP.innerHTML = '<option value="ALL">Semua Wilayah (Pusat)</option>';
+      allProvs.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.text = p.name;
+        selP.appendChild(opt);
+      });
+    } else if (currentUser.level === 'Province') {
+      selD.classList.remove('hidden');
+      document.getElementById('centralDashboardFilterContainer').classList.remove('hidden');
+      updateDistrictsSelect(currentUser.areaId);
+    }
+  };
+
+  window.handleProvFilterChange = function() {
+    const selP = document.getElementById('centralDashboardProvinceSelect');
+    const selD = document.getElementById('centralDashboardDistrictSelect');
+    if (selP.value === 'ALL') {
+      selD.classList.add('hidden');
+      selD.value = 'ALL';
+    } else {
+      selD.classList.remove('hidden');
+      updateDistrictsSelect(selP.value);
+    }
+    refetchDashboardData();
+  };
+
+  function updateDistrictsSelect(provId) {
+    const selD = document.getElementById('centralDashboardDistrictSelect');
+    selD.innerHTML = '<option value="ALL">Semua Daerah</option>';
+    const filteredDists = allDists.filter(d => d.provId === provId);
+    filteredDists.forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d.id;
+      opt.text = d.name;
+      selD.appendChild(opt);
+    });
+  }
+
+  window.refetchDashboardData = function() {
+    let simulatedUser = { ...currentUser };
+    
+    const selP = document.getElementById('centralDashboardProvinceSelect');
+    const selD = document.getElementById('centralDashboardDistrictSelect');
+    
+    if (currentUser.level === 'Central') {
+      if (selP && selP.value !== 'ALL') {
+        if (selD && selD.value !== 'ALL') {
+           simulatedUser.level = 'District';
+           simulatedUser.areaId = selD.value;
+        } else {
+           simulatedUser.level = 'Province';
+           simulatedUser.areaId = selP.value;
+        }
+      } else {
+        simulatedUser.level = 'Central';
+        simulatedUser.areaId = '';
+      }
+    } else if (currentUser.level === 'Province') {
+      if (selD && selD.value !== 'ALL') {
+         simulatedUser.level = 'District';
+         simulatedUser.areaId = selD.value;
+      } else {
+         simulatedUser.level = 'Province';
+         simulatedUser.areaId = currentUser.areaId;
+      }
+    }
+    
+    const monthSel = document.getElementById('financeMonthSelect');
+    if (monthSel) {
+      simulatedUser.financeMonth = monthSel.value;
+    }
+
+    fetchAndRenderDashboard(simulatedUser);
+  };
+
+  function fetchAndRenderDashboard(userObj) {
+    Swal.fire({ title: 'Memuat ringkasan...', text: 'Mohon tunggu sebentar', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+
+    google.script.run
+      .withSuccessHandler(function(data) {
+        Swal.close();
+
+        const allCards = {
+          province:    { el: document.getElementById('cardProvince'),    stat: document.getElementById('statProvince'),    val: data.totalProvinces },
+          district:    { el: document.getElementById('cardDistrict'),    stat: document.getElementById('statDistrict'),    val: data.totalDistricts },
+          subdistrict: { el: document.getElementById('cardSubDistrict'), stat: document.getElementById('statSubDistrict'), val: data.totalSubDistricts },
+          village:     { el: document.getElementById('cardVillage'),     stat: document.getElementById('statVillage'),     val: data.totalVillages },
+          popGroup:    { el: document.getElementById('cardPopGroup'),    stat: document.getElementById('statPopGroup'),    val: data.totalPopGroups }
+        };
+
+        let visibleCount = 1; // totalPop is always visible
+
+        Object.keys(allCards).forEach(function(key) {
+          const card = allCards[key];
+          if ((data.visibleCards && data.visibleCards.includes(key)) || (key === 'popGroup' && data.totalPopGroups !== undefined)) {
+            card.el.classList.remove('hidden');
+            card.stat.innerText = card.val ? card.val.toLocaleString() : '0';
+            visibleCount++;
+          } else {
+            card.el.classList.add('hidden');
+          }
+        });
+
+        // Dynamic Grid layout for cards
+        const statsGrid = document.getElementById('cardTotalPop').parentElement;
+        statsGrid.className = statsGrid.className.replace(/lg:grid-cols-\d+/g, '').replace(/xl:grid-cols-\d+/g, '').replace(/md:grid-cols-\d+/g, '').trim();
+        if (visibleCount >= 6) {
+           statsGrid.classList.add('lg:grid-cols-3', 'xl:grid-cols-6');
+        } else if (visibleCount === 5) {
+           statsGrid.classList.add('lg:grid-cols-5');
+        } else if (visibleCount === 4) {
+           statsGrid.classList.add('lg:grid-cols-4');
+        } else if (visibleCount === 3) {
+           statsGrid.classList.add('lg:grid-cols-3');
+        } else if (visibleCount === 2) {
+           statsGrid.classList.add('lg:grid-cols-2');
+        } else {
+           statsGrid.classList.add('lg:grid-cols-1');
+        }
+
+        const bottomWidgets = document.getElementById('bottomWidgetsContainer');
+        const popGroupWidget = document.getElementById('dashboardPopGroupContainer');
+        if (data.visibleCards && !data.visibleCards.includes('popGroup')) {
+           popGroupWidget.classList.add('hidden');
+           bottomWidgets.className = bottomWidgets.className.replace(/lg:grid-cols-\d+/g, 'lg:grid-cols-3');
+        } else {
+           popGroupWidget.classList.remove('hidden');
+           bottomWidgets.className = bottomWidgets.className.replace(/lg:grid-cols-\d+/g, 'lg:grid-cols-4');
+        }
+
+        if (data.dbUrl) {
+          const btnDb = document.getElementById('btnOpenDB');
+          btnDb.style.display = 'flex';
+          btnDb.onclick = () => window.open(data.dbUrl, '_blank');
+        }
+
+        if (data.notifications && data.notifications.length > 0) {
+          localNotifications = data.notifications.map(function(noti) {
+            const key = 'read_noti_' + currentUser.username + '_' + noti.id;
+            const isRead = localStorage.getItem(key) === 'true';
+            return {
+              id: noti.id,
+              text: noti.text,
+              type: noti.type,
+              read: isRead,
+              storageKey: key
+            };
+          });
+        } else {
+          localNotifications = [];
+        }
+
+        renderNotificationDropdown();
+
+        if (data.popSummary) {
+          const popSec = document.getElementById('populationSummarySection');
+          popSec.classList.remove('hidden');
+          
+          document.getElementById('statTotalPop').innerText = (data.popSummary.total || 0).toLocaleString();
+          document.getElementById('statTotalPopCard').innerText = (data.popSummary.total || 0).toLocaleString();
+          
+          let hasDistrict = false;
+          let hasSubDistrict = false;
+          
+          const distList = document.getElementById('popByDistrictList');
+          const colByDistrict = document.getElementById('colByDistrict');
+          if (data.popSummary.byDistrict && data.popSummary.byDistrict.length > 0) {
+            hasDistrict = true;
+            colByDistrict.classList.remove('hidden');
+            distList.innerHTML = data.popSummary.byDistrict.map(item => `
+              <div class="group flex justify-between items-center p-3.5 rounded-2xl bg-white hover:bg-blue-50/50 border border-gray-100 hover:border-blue-200 transition-all duration-200 shadow-sm hover:shadow-md">
+                <div class="flex items-center space-x-3.5">
+                  <div class="flex-shrink-0 w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center border border-blue-100/50 group-hover:scale-110 transition-transform duration-200">
+                    <div class="w-2.5 h-2.5 rounded-full bg-blue-500"></div>
+                  </div>
+                  <span class="text-gray-800 font-medium text-[15px]">${item.name}</span>
+                </div>
+                <div class="flex items-center bg-gray-50 group-hover:bg-white px-3 py-1.5 rounded-xl border border-gray-100 group-hover:border-blue-100 transition-colors">
+                  <span class="font-bold text-gray-900 text-[15px]">${item.count.toLocaleString()}</span>
+                  <span class="text-gray-500 text-xs ml-1.5 font-medium">Orang</span>
+                </div>
+              </div>
+            `).join('');
+          } else {
+            colByDistrict.classList.add('hidden');
+          }
+          
+          const subDistList = document.getElementById('popBySubDistrictList');
+          const colBySubDistrict = document.getElementById('colBySubDistrict');
+          if (data.popSummary.bySubDistrict && data.popSummary.bySubDistrict.length > 0) {
+            hasSubDistrict = true;
+            colBySubDistrict.classList.remove('hidden');
+            subDistList.innerHTML = data.popSummary.bySubDistrict.map(item => `
+              <div class="group flex justify-between items-center p-3.5 rounded-2xl bg-white hover:bg-purple-50/50 border border-gray-100 hover:border-purple-200 transition-all duration-200 shadow-sm hover:shadow-md">
+                <div class="flex items-center space-x-3.5">
+                  <div class="flex-shrink-0 w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center border border-purple-100/50 group-hover:scale-110 transition-transform duration-200">
+                    <div class="w-2.5 h-2.5 rounded-full bg-purple-500"></div>
+                  </div>
+                  <span class="text-gray-800 font-medium text-[15px]">${item.name}</span>
+                </div>
+                <div class="flex items-center bg-gray-50 group-hover:bg-white px-3 py-1.5 rounded-xl border border-gray-100 group-hover:border-purple-100 transition-colors">
+                  <span class="font-bold text-gray-900 text-[15px]">${item.count.toLocaleString()}</span>
+                  <span class="text-gray-500 text-xs ml-1.5 font-medium">Orang</span>
+                </div>
+              </div>
+            `).join('');
+          } else {
+            colBySubDistrict.classList.add('hidden');
+          }
+          
+          const popSummaryGrid = document.getElementById('popSummaryGrid');
+          popSummaryGrid.className = popSummaryGrid.className.replace(/md:grid-cols-\d+/g, '').trim();
+          if (hasDistrict && hasSubDistrict) {
+             popSummaryGrid.classList.add('md:grid-cols-2');
+          } else if (hasDistrict || hasSubDistrict) {
+             popSummaryGrid.classList.add('md:grid-cols-1');
+          } else {
+             popSec.classList.add('hidden');
+          }
+        }
+
+        if (data.financeSummary) {
+          const finSec = document.getElementById('financeSummarySection');
+          if (finSec) {
+            finSec.classList.remove('hidden');
+            
+            document.getElementById('dashTotalBudget').innerText = 'Rp' + (data.financeSummary.totalBudget || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+            document.getElementById('dashTotalExpense').innerText = 'Rp' + (data.financeSummary.totalExpense || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+            document.getElementById('dashNetBalance').innerText = 'Rp' + (data.financeSummary.netBalance || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+            
+            const typeListContainer = document.getElementById('dashFinanceTypeList');
+            if (typeListContainer) {
+              if (data.financeSummary.byType && data.financeSummary.byType.length > 0) {
+                typeListContainer.innerHTML = data.financeSummary.byType.map(item => {
+                  let balanceColor = item.balance >= 0 ? 'text-emerald-600' : 'text-red-600';
+                  return `
+                    <div class="group p-5 rounded-2xl bg-white border border-gray-100 hover:border-emerald-200 hover:shadow-md transition-all duration-200 flex flex-col justify-between">
+                      <div>
+                        <div class="flex items-center space-x-2.5 mb-3">
+                          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                          <span class="text-gray-950 font-bold text-sm tracking-tight">${item.typeName}</span>
+                        </div>
+                        <div class="space-y-1.5 text-xs text-gray-500">
+                          <div class="flex justify-between"><span>Belanjawan Pendapatan:</span><span class="font-semibold text-gray-700">Rp${item.budget.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span></div>
+                          <div class="flex justify-between"><span>Pengeluaran:</span><span class="font-semibold text-gray-700">Rp${item.expense.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span></div>
+                        </div>
+                      </div>
+                      <div class="border-t border-gray-100 mt-4 pt-3 flex justify-between items-center">
+                        <span class="text-xs font-semibold text-gray-500">Saldo Bersih:</span>
+                        <span class="font-bold text-sm ${balanceColor}">Rp${item.balance.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                    </div>
+                  `;
+                }).join('');
+              } else {
+                typeListContainer.innerHTML = '<div class="text-sm text-gray-500 text-center py-6 col-span-3">Tidak ada data ringkasan jenis anggaran</div>';
+              }
+            }
+
+            // --- Comparison Summary ---
+            const compareList = document.getElementById('financeCompareList');
+            const colCompareLoc = document.getElementById('colCompareLoc');
+            if (compareList && data.financeSummary.comparisonData) {
+              let aggMap = {};
+              let locHeader = 'Lokasi';
+              let levelToUse = userObj ? userObj.level : 'Central';
+              
+              if (levelToUse === 'Central') locHeader = 'Wilayah';
+              else if (levelToUse === 'Province') locHeader = 'Daerah';
+              else locHeader = 'Mukim';
+              
+              colCompareLoc.innerText = locHeader;
+
+              data.financeSummary.comparisonData.forEach(item => {
+                 let locId = '';
+                 if (levelToUse === 'Central') locId = item.provId;
+                 else if (levelToUse === 'Province') locId = item.distId;
+                 else locId = item.subdist; // subdist is actually subdist Name in gas script! wait, let's use it as is
+                 
+                 if (!locId) locId = 'Lain-lain';
+                 
+                 // If locId is an ID, we try to find its name if we have allProvs/allDists
+                 let locName = locId;
+                 if (levelToUse === 'Central' && typeof allProvs !== 'undefined') {
+                    const p = allProvs.find(x => x.id === locId);
+                    if (p) locName = p.name;
+                 } else if (levelToUse === 'Province' && typeof allDists !== 'undefined') {
+                    const d = allDists.find(x => x.id === locId);
+                    if (d) locName = d.name;
+                 }
+                 
+                 let k = locName + '_' + item.month;
+                 if (!aggMap[k]) aggMap[k] = { locName, month: item.month, budget: 0, expense: 0 };
+                 aggMap[k].budget += item.budget;
+                 aggMap[k].expense += item.expense;
+              });
+
+              let sortedRows = Object.values(aggMap).sort((a,b) => {
+                 if (a.month !== b.month) return a.month.localeCompare(b.month);
+                 return a.locName.localeCompare(b.locName);
+              });
+
+              if (sortedRows.length > 0) {
+                 compareList.innerHTML = sortedRows.map(row => {
+                    let bal = row.budget - row.expense;
+                    let balColor = bal >= 0 ? 'text-emerald-600' : 'text-red-600';
+                    const monthNames = {
+                      '01':'Januari', '02':'Februari', '03':'Mac', '04':'April', '05':'Mei', '06':'Jun',
+                      '07':'Julai', '08':'Ogos', '09':'September', '10':'Oktober', '11':'November', '12':'Disember'
+                    };
+                    let mName = monthNames[row.month] || row.month;
+                    return `
+                      <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-4 py-3 font-medium text-gray-900">${row.locName}</td>
+                        <td class="px-4 py-3 text-gray-600">${mName}</td>
+                        <td class="px-4 py-3 text-right text-gray-700 font-medium">${row.budget.toLocaleString('th-TH', {minimumFractionDigits:2})}</td>
+                        <td class="px-4 py-3 text-right text-gray-700 font-medium">${row.expense.toLocaleString('th-TH', {minimumFractionDigits:2})}</td>
+                        <td class="px-4 py-3 text-right font-bold ${balColor}">${bal.toLocaleString('th-TH', {minimumFractionDigits:2})}</td>
+                      </tr>
+                    `;
+                 }).join('');
+              } else {
+                 compareList.innerHTML = '<tr><td colspan="5" class="text-center py-6 text-gray-500">Tidak ada data perbandingan</td></tr>';
+              }
+            }
+          }
+        }
+
+        allActivitiesCached = data.activities || [];
+
+        const actList = document.getElementById('activityList');
+        actList.innerHTML = '';
+        if (allActivitiesCached.length > 0) {
+          // Tampilkandi laman utama maksimum 8 Item
+          const displayActs = allActivitiesCached.slice(0, 8);
+          displayActs.forEach(function(act) {
+            let iconColor = 'bg-blue-50 text-blue-600';
+            let iconSvg = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>';
+            
+            if (act.action.includes('Masuk')) {
+              iconColor = 'bg-green-50 text-green-600';
+              iconSvg = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>';
+            } else if (act.action.includes('Wilayah') || act.action.includes('Pengguna')) {
+              iconColor = 'bg-indigo-50 text-indigo-600';
+              iconSvg = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path></svg>';
+            }
+            
+            actList.innerHTML += `
+              <li class="flex items-start">
+                <div class="${iconColor} rounded-lg p-2 mr-3 mt-0.5">${iconSvg}</div>
+                <div class="flex-1">
+                  <p class="text-sm font-medium text-gray-900 leading-snug">${act.action} - ${act.details}</p>
+                  <div class="flex items-center justify-between mt-1">
+                    <p class="text-xs text-gray-500">Oleh ${act.username} (${act.level})</p>
+                    <span class="text-[11px] font-medium text-gray-400">${act.timestamp}</span>
+                  </div>
+                </div>
+              </li>`;
+          });
+        } else {
+          actList.innerHTML = '<li class="text-center text-gray-500 text-sm py-4">Tidak ada aktivitas terbaru</li>';
+        }
+        
+        const groupList = document.getElementById('popGroupSummaryList');
+        if (groupList) {
+          groupList.innerHTML = '';
+          if (data.popGroupsSummary && data.popGroupsSummary.length > 0) {
+            data.popGroupsSummary.forEach(function(g) {
+              groupList.innerHTML += `
+                <li class="flex items-start">
+                  <div class="bg-rose-50 text-rose-600 rounded-lg p-2 mr-3 mt-0.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                  </div>
+                  <div class="flex-1 flex items-center h-full min-h-[32px]">
+                    <p class="text-sm font-medium text-gray-900 leading-snug">${g.name}</p>
+                  </div>
+                </li>`;
+            });
+          } else {
+            groupList.innerHTML = '<li class="text-center text-gray-500 text-sm py-4">Tidak ada kelompok penduduk</li>';
+          }
+        }
+
+        renderChart(data.chartData);
+        if (window.renderFinanceDashboard) {
+           window.renderFinanceDashboard(data, userObj.level);
+        }
+      })
+      .withFailureHandler(function(err) {
+        Swal.close();
+        Swal.fire({ icon: 'error', title: 'Gagal memuat data', text: err.message });
+      })
+      .getDashboardData(userObj);
+  }
+
+  function renderChart(chartData) {
+    if (chartData && chartData.title) {
+      const titleEl = document.getElementById('chartTitleText');
+      if (titleEl) titleEl.innerText = chartData.title;
+    }
+
+    const ctx = document.getElementById('regionChart').getContext('2d');
+    if (chartInstance) chartInstance.destroy();
+
+    Chart.defaults.font.family = "'Kanit', sans-serif";
+
+    const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+    gradient.addColorStop(0, 'rgba(59, 130, 246, 0.8)');
+    gradient.addColorStop(1, 'rgba(96, 165, 250, 0.4)');
+
+    const hoverGradient = ctx.createLinearGradient(0, 0, 0, 400);
+    hoverGradient.addColorStop(0, 'rgba(37, 99, 235, 0.9)');
+    hoverGradient.addColorStop(1, 'rgba(59, 130, 246, 0.7)');
+
+    chartInstance = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: chartData.labels,
+        datasets: [{
+          label: 'Penduduk (Orang)',
+          data: chartData.values,
+          backgroundColor: gradient,
+          hoverBackgroundColor: hoverGradient,
+          borderColor: 'transparent',
+          borderRadius: 6,
+          barPercentage: 0.6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: 'rgba(255,255,255,0.9)',
+            titleColor: '#1f2937',
+            bodyColor: '#4b5563',
+            borderColor: '#e5e7eb',
+            borderWidth: 1,
+            padding: 10,
+            boxPadding: 4,
+            usePointStyle: true,
+            titleFont: { size: 14, family: "'Kanit', sans-serif" },
+            bodyFont:  { size: 13, family: "'Kanit', sans-serif" }
+          }
+        },
+        scales: {
+          y: { beginAtZero: true, grid: { color: '#f3f4f6', drawBorder: false }, ticks: { color: '#6b7280' }, border: { display: false } },
+          x: { grid: { display: false }, ticks: { color: '#4b5563', font: { weight: '500' } }, border: { display: false } }
+        }
+      }
+    });
+  }
+
+  function logout() {
+    Swal.fire({
+      icon: 'question',
+      title: 'Log Keluar',
+      text: 'Apakah Anda yakin ingin keluar?',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Ya, Log Keluar',
+      cancelButtonText: 'Batal'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        window.currentUser = null;
+        document.getElementById('loginForm').reset();
+        document.getElementById('2faForm').reset();
+        showView('loginView');
+      }
+    });
+  }
+
+  function toggleNotiDropdown(event) {
+    if (event) event.stopPropagation();
+    const dropdown = document.getElementById('notiDropdown');
+    dropdown.classList.toggle('hidden');
+  }
+
+  function renderNotificationDropdown() {
+    const notiDropdownItems = document.getElementById('notiDropdownItems');
+    notiDropdownItems.innerHTML = '';
+    
+    const unreadCount = localNotifications.filter(n => !n.read).length;
+    
+    // etIkonPemberitahuan (Bell Badge)
+    const notiBadge = document.getElementById('notiBadge');
+    const countBadge = document.getElementById('notiCountBadge');
+    
+    if (unreadCount > 0) {
+      notiBadge.innerText = unreadCount;
+      notiBadge.classList.remove('hidden');
+      countBadge.innerText = unreadCount;
+      countBadge.classList.remove('hidden');
+    } else {
+      notiBadge.classList.add('hidden');
+      countBadge.classList.add('hidden');
+    }
+    
+    if (localNotifications.length > 0) {
+      localNotifications.forEach(function(noti, index) {
+        let itemBg = noti.read 
+          ? 'bg-gray-50/50 text-gray-500 border-gray-100 hover:bg-gray-100/50' 
+          : 'bg-amber-50/80 text-amber-900 border-amber-100/60 font-medium hover:bg-amber-100/60';
+        let iconColor = 'text-amber-600 bg-amber-100';
+        let statusHtml = noti.read 
+          ? '<span class="text-[10px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded-md font-normal">Dibaca</span>' 
+          : '<span class="text-[10px] text-rose-500 bg-rose-50 px-1.5 py-0.5 rounded-md font-bold animate-pulse">Baru</span>';
+        
+        let iconSvg = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>';
+        
+        if (noti.type === 'success') {
+          itemBg = noti.read 
+            ? 'bg-gray-50/50 text-gray-500 border-gray-100 hover:bg-gray-100/50' 
+            : 'bg-emerald-50/80 text-emerald-900 border-emerald-100/60 font-medium hover:bg-emerald-100/60';
+          iconColor = 'text-emerald-600 bg-emerald-100';
+          iconSvg = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>';
+        } else if (noti.type === 'info') {
+          itemBg = noti.read 
+            ? 'bg-gray-50/50 text-gray-500 border-gray-100 hover:bg-gray-100/50' 
+            : 'bg-blue-50/80 text-blue-900 border-blue-100/60 font-medium hover:bg-blue-100/60';
+          iconColor = 'text-blue-600 bg-blue-100';
+          iconSvg = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>';
+        }
+        
+        notiDropdownItems.innerHTML += `
+          <div onclick="viewNotificationPerincians(${index})" class="flex items-start p-3 rounded-xl border ${itemBg} transition-all duration-200 cursor-pointer shadow-sm select-none">
+            <div class="${iconColor} p-1.5 rounded-lg mr-2.5 mt-0.5 shrink-0 shadow-sm">
+              ${iconSvg}
+            </div>
+            <div class="flex-1 min-w-0 space-y-1">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold ${noti.read ? 'text-gray-500' : 'text-gray-900'}">Notifikasi Sistem</p>
+                ${statusHtml}
+              </div>
+              <p class="text-[11px] ${noti.read ? 'text-gray-400' : 'text-gray-600'} line-clamp-2 leading-relaxed break-words">${noti.text}</p>
+            </div>
+          </div>`;
+      });
+    } else {
+      notiDropdownItems.innerHTML = '<p class="text-xs text-gray-500 text-center py-6">Tidak ada notifikasi baru</p>';
+    }
+  }
+
+  function viewNotificationPerincians(index) {
+    const noti = localNotifications[index];
+    if (!noti) return;
+    
+    // Tandai sebagai dibaca
+    noti.read = true;
+    localStorage.setItem(noti.storageKey, 'true');
+    renderNotificationDropdown();
+    
+    // Tetapkan tema/IkonmengikutJenispengurusanPemberitahuan
+    let swalIcon = 'info';
+    let titleHtml = '';
+    if (noti.type === 'success') {
+      swalIcon = 'success';
+      titleHtml = '<span class="text-emerald-600 font-bold font-sans">Notifikasi Sistem Berjaya</span>';
+    } else if (noti.type === 'warning') {
+      swalIcon = 'warning';
+      titleHtml = '<span class="text-amber-500 font-bold font-sans">Peringatan Keamanan</span>';
+    } else {
+      swalIcon = 'info';
+      titleHtml = '<span class="text-blue-600 font-bold font-sans">Notifikasi Data Sistem</span>';
+    }
+    
+    Swal.fire({
+      title: titleHtml,
+      html: `
+        <div class="text-left p-1 space-y-3 font-sans">
+          <div class="bg-gray-50 p-4 rounded-xl border border-gray-100 text-sm text-gray-700 leading-relaxed break-words whitespace-pre-line">
+            ${noti.text}
+          </div>
+        </div>
+      `,
+      confirmButtonText: 'Tutup',
+      confirmButtonColor: '#3b82f6',
+      customClass: {
+        popup: 'rounded-2xl',
+        confirmButton: 'rounded-xl px-5 py-2.5 text-sm font-semibold'
+      }
+    });
+  }
+
+  // Tutup dropdown Apabila klik di tempat lain di skrin
+  window.addEventListener('click', function(e) {
+    const dropdown = document.getElementById('notiDropdown');
+    const btn = document.getElementById('btnNotification');
+    if (dropdown && !dropdown.classList.contains('hidden')) {
+      if (btn && !btn.contains(e.target) && !dropdown.contains(e.target)) {
+        dropdown.classList.add('hidden');
+      }
+    }
+  });
+
+  // --- Fungsi kawalan Modal Aktiviti Terkini ---
+  function openActivityModal() {
+    const modal = document.getElementById('activityModal');
+    const content = document.getElementById('activityModalContent');
+    if (!modal || !content) return;
+
+    // Kosongkan nilaiCari
+    const searchInput = document.getElementById('modalSearchAct');
+    if (searchInput) searchInput.value = '';
+
+    modal.classList.remove('hidden');
+    // Animasi Fade-in dan Scale-up
+    setTimeout(function() {
+      content.classList.remove('scale-95', 'opacity-0');
+      content.classList.add('scale-100', 'opacity-100');
+    }, 50);
+
+    renderModalActivities(allActivitiesCached);
+  }
+
+  function closeActivityModal() {
+    const modal = document.getElementById('activityModal');
+    const content = document.getElementById('activityModalContent');
+    if (!modal || !content) return;
+
+    content.classList.remove('scale-100', 'opacity-100');
+    content.classList.add('scale-95', 'opacity-0');
+    setTimeout(function() {
+      modal.classList.add('hidden');
+    }, 300);
+  }
+
+  function renderModalActivities(activities) {
+    const modalList = document.getElementById('modalActivityList');
+    if (!modalList) return;
+    
+    modalList.innerHTML = '';
+    if (activities && activities.length > 0) {
+      activities.forEach(function(act) {
+        let iconColor = 'bg-blue-50 text-blue-600';
+        let iconSvg = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>';
+        
+        if (act.action.includes('Masuk')) {
+          iconColor = 'bg-green-50 text-green-600';
+          iconSvg = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>';
+        } else if (act.action.includes('Wilayah') || act.action.includes('Pengguna')) {
+          iconColor = 'bg-indigo-50 text-indigo-600';
+          iconSvg = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path></svg>';
+        }
+        
+        modalList.innerHTML += `
+          <li class="flex items-start bg-slate-50/50 p-3 rounded-xl border border-slate-100/50 hover:bg-slate-50 transition-colors">
+            <div class="${iconColor} rounded-xl p-2.5 mr-3.5 mt-0.5 shadow-sm">${iconSvg}</div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-semibold text-gray-900 leading-snug break-words">${act.action} - ${act.details}</p>
+              <div class="flex flex-wrap items-center justify-between mt-1.5 gap-1">
+                <p class="text-xs text-gray-500 font-medium">Oleh <span class="text-gray-700">${act.username}</span> (${act.level})</p>
+                <span class="text-[11px] font-medium text-gray-400 bg-white border border-gray-100 px-2 py-0.5 rounded-md">${act.timestamp}</span>
+              </div>
+            </div>
+          </li>`;
+      });
+    } else {
+      modalList.innerHTML = '<li class="text-center text-gray-400 text-sm py-12">Tidak ditemukan riwayat aktivitas</li>';
+    }
+  }
+
+  function filterModalActivities() {
+    const query = document.getElementById('modalSearchAct').value.toLowerCase().trim();
+    if (!query) {
+      renderModalActivities(allActivitiesCached);
+      return;
+    }
+
+    const filtered = allActivitiesCached.filter(function(act) {
+      return act.action.toLowerCase().includes(query) ||
+             act.details.toLowerCase().includes(query) ||
+             act.username.toLowerCase().includes(query) ||
+             act.level.toLowerCase().includes(query) ||
+             act.timestamp.toLowerCase().includes(query);
+    });
+
+    renderModalActivities(filtered);
+  }
+
+  function applyMenuPermissions(permissions) {
+    const role = currentUser.role || 'Officer';
+    
+    // Check if currentUser has individual permissions, otherwise fallback to role-based
+    let userPerms = currentUser.menuPermissions;
+    if (!userPerms) {
+      userPerms = (permissions && permissions[role]) ? permissions[role] : { population: true, idcard: true, grouping: true, finance: true, report: true };
+    }
+
+    const navItems = {
+      'population': 'subnav-population',
+      'idcard': 'subnav-idcard',
+      'grouping': 'subnav-grouping',
+      'finance': 'subnav-finance',
+      'report': 'subnav-report'
+    };
+
+    Object.keys(navItems).forEach(key => {
+      const elId = navItems[key];
+      const el = document.getElementById(elId);
+      if (el) {
+        if (userPerms[key] === true || role === 'Admin') {
+          el.classList.remove('hidden');
+        } else {
+          el.classList.add('hidden');
+        }
+      }
+    });
+  }
+
+  // Make available globally
+  window.initDashboard = initDashboard;
+  window.applyMenuPermissions = applyMenuPermissions;
+
+  window.renderFinanceDashboard = function(data, simulatedLevel) {
+    const container = document.getElementById("financeDashboardContainer");
+    
+    if (!data.financeSummary) {
+      if (container) container.classList.add("hidden");
+      return;
+    }
+    
+    if (container) container.classList.remove("hidden");
+    const compData = data.financeSummary.comparisonData;
+    const filterContainer = document.getElementById("financeFilterContainer");
+    const uLevel = simulatedLevel || (window.currentUser ? window.currentUser.level : "Central");
+    window.financeChartCurrentLevel = uLevel;
+    
+    let currentRegionVal = document.getElementById("financeRegionFilter") ? document.getElementById("financeRegionFilter").value : "ALL";
+    
+    if (filterContainer) filterContainer.innerHTML = "";
+    
+    let selectsHtml = "";
+    
+    // Region filter based on user level
+    if (uLevel === "Central" || uLevel === "Province" || uLevel === "District") {
+      let optionsHtml = `<option value="ALL">Semua ${uLevel === "Central" ? "Wilayah" : uLevel === "Province" ? "Daerah" : "Mukim"}</option>`;
+      let uniqueRegions = new Set();
+      compData.forEach(d => {
+        if (uLevel === "Central" && d.provId) uniqueRegions.add(d.provId);
+        if (uLevel === "Province" && d.distId) uniqueRegions.add(d.distId);
+        if (uLevel === "District" && d.subdist) uniqueRegions.add(d.subdist);
+      });
+      
+      let regions = Array.from(uniqueRegions);
+      regions.sort();
+      regions.forEach(id => {
+        let name = id;
+        if (uLevel === "Central") name = data.financeSummary.areaDict.provNames[id] || id;
+        else if (uLevel === "Province") name = data.financeSummary.areaDict.distNames[id] || id;
+        let selected = (id === currentRegionVal) ? "selected" : "";
+        optionsHtml += `<option value="${id}" ${selected}>${name}</option>`;
+      });
+      
+      selectsHtml += `<select id="financeRegionFilter" class="text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-gray-50 outline-none" onchange="window.updateFinanceChart()">${optionsHtml}</select>`;
+    }
+    
+    if (filterContainer) {
+      filterContainer.innerHTML = selectsHtml;
+    }
+    
+    window.financeChartDataCache = data;
+    window.updateFinanceChart();
+  };
+  
+  window.updateFinanceChart = function() {
+    if (!window.financeChartDataCache) return;
+    const data = window.financeChartDataCache;
+    const compData = data.financeSummary.comparisonData;
+    const uLevel = window.financeChartCurrentLevel || (window.currentUser ? window.currentUser.level : "Central");
+    
+    let filterRegion = document.getElementById("financeRegionFilter") ? document.getElementById("financeRegionFilter").value : "ALL";
+    
+    // Filter data by selected region
+    let filteredData = compData;
+    if (filterRegion !== "ALL") {
+       filteredData = filteredData.filter(d => {
+         if (uLevel === "Central") return d.provId === filterRegion;
+         if (uLevel === "Province") return d.distId === filterRegion;
+         if (uLevel === "District") return d.subdist === filterRegion;
+         return true;
+       });
+    }
+    
+    // Aggregate by Month
+    let monthlyAgg = {};
+    filteredData.forEach(d => {
+      let m = d.month;
+      if (!m) return;
+      if (!monthlyAgg[m]) monthlyAgg[m] = { budget: 0, expense: 0 };
+      monthlyAgg[m].budget += d.budget;
+      monthlyAgg[m].expense += d.expense;
+    });
+    
+    const allMonths = ["01","02","03","04","05","06","07","08","09","10","11","12"];
+    const monthNames = ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogo", "Sep", "Okt", "Nov", "Dis"];
+    
+    let budgets = [];
+    let expenses = [];
+    
+    allMonths.forEach(m => {
+       budgets.push(monthlyAgg[m] ? monthlyAgg[m].budget : 0);
+       expenses.push(monthlyAgg[m] ? monthlyAgg[m].expense : 0);
+    });
+    
+    const ctx = document.getElementById("financeComparisonChart").getContext("2d");
+    if (window.financeChartInstance) window.financeChartInstance.destroy();
+    
+    Chart.defaults.font.family = "'Kanit', sans-serif";
+    
+    window.financeChartInstance = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: monthNames,
+        datasets: [
+          {
+            label: "Anggaran Belanjawan (RM)",
+            data: budgets,
+            backgroundColor: "rgba(16, 185, 129, 0.8)",
+            borderRadius: 4
+          },
+          {
+            label: "Perbelanjaan (RM)",
+            data: expenses,
+            backgroundColor: "rgba(244, 63, 94, 0.8)",
+            borderRadius: 4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "top" },
+          tooltip: {
+            mode: "index",
+            intersect: false,
+            callbacks: {
+              label: function(context) {
+                let label = context.dataset.label || "";
+                if (label) label += ": ";
+                if (context.parsed.y !== null) {
+                  label += context.parsed.y.toLocaleString();
+                }
+                return label;
+              }
+            }
+          }
+        },
+        scales: {
+          y: { beginAtZero: true }
+        }
+      }
+    });
+  };
+</script>

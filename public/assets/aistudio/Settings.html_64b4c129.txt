@@ -1,0 +1,1799 @@
+<div id="settingsView" class="hidden min-h-screen bg-[#f8fafc] pb-12">
+  <nav class="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between h-16">
+        <div class="flex items-center space-x-3">
+          <button onclick="initDashboard()" class="p-2 -ml-2 mr-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+          </button>
+          <div class="bg-gray-800 p-1.5 rounded-lg shadow-sm">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+          </div>
+          <span class="font-semibold text-lg text-gray-900 tracking-tight">Tetapan Sistem</span>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
+      <div class="flex flex-col md:flex-row">
+
+        <!-- Sidebar Menu -->
+        <div class="w-full md:w-64 bg-gray-50/50 md:border-r border-b md:border-b-0 border-gray-100 p-4 md:min-h-[500px] overflow-x-auto" style="scrollbar-width: none;">
+          <style>
+            .overflow-x-auto::-webkit-scrollbar { display: none; }
+          </style>
+          <nav class="flex md:flex-col space-x-2 md:space-x-0 md:space-y-1 overflow-x-auto min-w-max md:min-w-0 pb-1 md:pb-0">
+            <button onclick="switchSettingsTab('profile')" id="tab-profile" class="settings-tab flex-shrink-0 md:flex-shrink w-auto md:w-full flex items-center px-3 py-2.5 text-sm font-medium rounded-xl text-blue-700 bg-blue-50 transition-colors">
+              <svg class="w-5 h-5 mr-2 md:mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+              Profil Peribadi
+            </button>
+            <button onclick="switchSettingsTab('users')" id="tab-users" class="settings-tab flex-shrink-0 md:flex-shrink w-auto md:w-full flex items-center px-3 py-2.5 text-sm font-medium rounded-xl text-gray-600 hover:bg-gray-100 transition-colors">
+              <svg class="w-5 h-5 mr-2 md:mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+              Urus Pengguna
+            </button>
+            <button onclick="switchSettingsTab('area')" id="tab-area" class="settings-tab flex-shrink-0 md:flex-shrink w-auto md:w-full flex items-center px-3 py-2.5 text-sm font-medium rounded-xl text-gray-600 hover:bg-gray-100 transition-colors">
+              <svg class="w-5 h-5 mr-2 md:mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+              Urus Kawasan
+            </button>
+            <button onclick="switchSettingsTab('permissions')" id="tab-permissions" class="settings-tab flex-shrink-0 md:flex-shrink w-auto md:w-full hidden flex items-center px-3 py-2.5 text-sm font-medium rounded-xl text-gray-600 hover:bg-gray-100 transition-colors">
+              <svg class="w-5 h-5 mr-2 md:mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+              Urus Hak Akses
+            </button>
+            <button onclick="switchSettingsTab('budget-year')" id="tab-budget-year" class="settings-tab flex-shrink-0 md:flex-shrink w-auto md:w-full hidden flex items-center px-3 py-2.5 text-sm font-medium rounded-xl text-gray-600 hover:bg-gray-100 transition-colors">
+              <svg class="w-5 h-5 mr-2 md:mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+              Urus Tahun Kewangan
+            </button>
+            <button onclick="switchSettingsTab('budget-type')" id="tab-budget-type" class="settings-tab flex-shrink-0 md:flex-shrink w-auto md:w-full hidden flex items-center px-3 py-2.5 text-sm font-medium rounded-xl text-gray-600 hover:bg-gray-100 transition-colors">
+              <svg class="w-5 h-5 mr-2 md:mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+              Urus Jenis Belanjawan
+            </button>
+            <button onclick="switchSettingsTab('notification')" id="tab-notification" class="settings-tab flex-shrink-0 md:flex-shrink w-auto md:w-full hidden flex items-center px-3 py-2.5 text-sm font-medium rounded-xl text-gray-600 hover:bg-gray-100 transition-colors">
+              <svg class="w-5 h-5 mr-2 md:mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+              Pemberitahuan Keselamatan
+            </button>
+            <button onclick="switchSettingsTab('tugas')" id="tab-tugas" class="settings-tab flex-shrink-0 md:flex-shrink w-auto md:w-full hidden flex items-center px-3 py-2.5 text-sm font-medium rounded-xl text-gray-600 hover:bg-gray-100 transition-colors">
+              <svg class="w-5 h-5 mr-2 md:mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+              Urus Tugas
+            </button>
+          </nav>
+        </div>
+
+        <!-- Content Area -->
+        <div class="flex-1 p-6 lg:p-8">
+
+          <!-- Profile Tab -->
+          <div id="content-profile" class="settings-content space-y-6">
+            <h3 class="text-lg font-semibold text-gray-900 border-b border-gray-100 pb-4">Profil Peribadi</h3>
+            <form onsubmit="handleUpdateProfile(event)" class="max-w-md space-y-5">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1.5">Nama Penuh</label>
+                <input type="text" id="profileName"
+                  class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-gray-50/50 transition-all outline-none"
+                  required placeholder="Nama Penuh">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1.5">E-mel</label>
+                <input type="email" id="profileEmail"
+                  class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-gray-50/50 transition-all outline-none"
+                  placeholder="example@email.com">
+              </div>
+              <div class="border-t border-gray-100 pt-5">
+                <p class="text-sm font-medium text-gray-700 mb-4">Tukar Kata Laluan <span class="text-xs text-gray-400 font-normal">(Biarkan kosong jika tidak mahu menukar)</span></p>
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Kata Laluan Lama</label>
+                    <input type="password" id="profileOldPwd"
+                      class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-gray-50/50 transition-all outline-none"
+                      placeholder="••••">
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Kata Laluan Baru</label>
+                    <input type="password" id="profileNewPwd"
+                      class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-gray-50/50 transition-all outline-none"
+                      placeholder="••••" minlength="4">
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">sahkanKata Laluan Baru</label>
+                    <input type="password" id="profileConfirmPwd"
+                      class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-gray-50/50 transition-all outline-none"
+                      placeholder="••••" minlength="4">
+                  </div>
+                </div>
+              </div>
+              <div class="pt-2">
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-6 rounded-xl transition-colors shadow-sm text-sm">
+                  Simpan Data
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Users Tab -->
+          <div id="content-users" class="settings-content hidden space-y-6">
+            <div class="flex justify-between items-center border-b border-gray-100 pb-4">
+              <h3 class="text-lg font-semibold text-gray-900">Senarai Pengguna</h3>
+              <button onclick="openUserModal()" class="bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-lg transition-colors shadow-sm inline-flex items-center justify-center" title="Tambah Pengguna">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                  <tr>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama Pengguna (Username)</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Hak Akses</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Peringkat</th>
+                    <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Tindakan</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody" class="bg-white divide-y divide-gray-200">
+                  <tr><td colspan="5" class="px-4 py-4 text-center text-sm text-gray-500">Memuatkan...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Area Tab -->
+          <div id="content-area" class="settings-content hidden space-y-6">
+            <div class="flex justify-between items-center border-b border-gray-100 pb-4">
+              <h3 class="text-lg font-semibold text-gray-900">Urus Kawasan Tanggungjawab</h3>
+              <button onclick="openAreaModal()" class="bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-lg transition-colors shadow-sm inline-flex items-center justify-center" title="Tambah Sub-kawasan">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+              </button>
+            </div>
+            <div id="areaContainer" class="space-y-4">
+              <p class="text-sm text-gray-500 text-center py-4">Memuatkan Data...</p>
+            </div>
+          </div>
+
+          <!-- Budget Year Tab (Central sahaja) -->
+          <div id="content-budget-year" class="settings-content hidden space-y-6">
+            <div class="flex justify-between items-center border-b border-gray-100 pb-4">
+              <h3 class="text-lg font-semibold text-gray-900">Urus Tahun Kewangan</h3>
+              <button onclick="openBudgetYearModal()" class="bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-lg transition-colors shadow-sm inline-flex items-center justify-center" title="Tambah Tahun Kewangan">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                  <tr>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tahun Kewangan</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                    <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Tindakan</th>
+                  </tr>
+                </thead>
+                <tbody id="budgetYearTableBody" class="bg-white divide-y divide-gray-200">
+                  <tr><td colspan="3" class="px-4 py-4 text-center text-sm text-gray-500">Memuatkan...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Budget Type Tab (Central sahaja) -->
+          <div id="content-budget-type" class="settings-content hidden space-y-6">
+            <div class="flex justify-between items-center border-b border-gray-100 pb-4">
+              <h3 class="text-lg font-semibold text-gray-900">Urus Jenis Belanjawan</h3>
+              <button onclick="openBudgetTypeModal()" class="bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-lg transition-colors shadow-sm inline-flex items-center justify-center" title="Tambah Jenis Belanjawan">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+              </button>
+            </div>
+            <div class="overflow-x-auto bg-white rounded-xl shadow-sm border border-gray-200">
+              <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                  <tr>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama Jenis Belanjawan</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Lajur</th>
+                    <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Tindakan</th>
+                  </tr>
+                </thead>
+                <tbody id="budgetTypeContainer" class="bg-white divide-y divide-gray-200">
+              <tr><td colspan="3" class="px-4 py-4 text-center text-sm text-gray-500">Memuatkan...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          
+
+
+          
+          <!-- Tugas Tab -->
+          <div id="content-tugas" class="settings-content hidden space-y-6">
+            <div class="flex justify-between items-center border-b border-gray-100 pb-4">
+              <h3 class="text-lg font-semibold text-gray-900">Urus Tugas (Kader)</h3>
+              <button onclick="openTugasModal()" class="bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-lg transition-colors shadow-sm inline-flex items-center justify-center" title="Tambah Tugas">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+              </button>
+            </div>
+            <div class="overflow-x-auto bg-white rounded-xl shadow-sm border border-gray-200">
+              <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                  <tr>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama Tugas</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nombor</th>
+                    <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Tindakan</th>
+                  </tr>
+                </thead>
+                <tbody id="tugasContainer" class="bg-white divide-y divide-gray-200">
+              <tr><td colspan="3" class="px-4 py-4 text-center text-sm text-gray-500">Memuatkan...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Notification Tab -->
+          <div id="content-notification" class="settings-content hidden space-y-6">
+            <h3 class="text-lg font-semibold text-gray-900 border-b border-gray-100 pb-4">Pemberitahuan Keselamatan</h3>
+            <p class="text-sm text-gray-500 leading-relaxed">
+              TetapkanpengurusanTerimapadapengurusanPemberitahuanedalamtPeringkatdaripadaSistem ehantarDataPerincianemelaluiE-meldane Telegram untukTerimapenggunaPeringkat
+            </p>
+            
+            <form id="frmNotificationSettings" onsubmit="handleSaveNotificationSettings(event)" class="max-w-xl space-y-6">
+              
+              <!-- Email Notification Config -->
+              <div class="bg-gray-50/50 p-5 rounded-2xl border border-gray-100/80 space-y-4">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center space-x-3">
+                    <div class="p-2 bg-blue-100/60 text-blue-600 rounded-xl">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                    </div>
+                    <div>
+                      <h4 class="text-sm font-semibold text-gray-900">Pemberitahuanmelalui Email</h4>
+                      <p class="text-xs text-gray-500">hantarE-melLaporanMasukdanbuatItemData</p>
+                    </div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="emailEnabled" class="sr-only peer" onchange="toggleEmailFields()">
+                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                  </label>
+                </div>
+                
+                <div id="emailFields" class="space-y-2 pt-1 transition-all duration-200">
+                  <label class="block text-xs font-semibold text-gray-700">E-melpenggunaTerimaPemberitahuan</label>
+                  <input type="email" id="emailRecipient" class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-white transition-all outline-none text-sm" placeholder="Contohnya yourname@gmail.com">
+                </div>
+              </div>
+
+              <!-- Telegram Notification Config -->
+              <div class="bg-gray-50/50 p-5 rounded-2xl border border-gray-100/80 space-y-4">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center space-x-3">
+                    <div class="p-2 bg-sky-100/60 text-sky-600 rounded-xl">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                    </div>
+                    <div>
+                      <h4 class="text-sm font-semibold text-gray-900">Pemberitahuanmelalui Telegram</h4>
+                      <p class="text-xs text-gray-500">TerimaeDatadaripadaSisteme</p>
+                    </div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="telegramEnabled" class="sr-only peer" onchange="toggleTelegramFields()">
+                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-600"></div>
+                  </label>
+                </div>
+
+                <div id="telegramFields" class="space-y-4 pt-1 transition-all duration-200">
+                  <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1.5">Telegram Bot Token</label>
+                    <input type="text" id="telegramToken" class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-white transition-all outline-none text-sm" placeholder="Contohnya 123456789:ABCdefGhIJKlmNoPQRsT">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1.5">Telegram Chat ID</label>
+                    <input type="text" id="telegramChatId" class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-white transition-all outline-none text-sm" placeholder="Contohnya -100123456789">
+                  </div>
+
+                  <div class="bg-blue-50/50 p-4 rounded-xl border border-blue-100 text-xs text-gray-600 space-y-1">
+                    <p class="font-bold text-blue-800">💡 Tetapan Telegram:</p>
+                    <p>1. Belanjawan <a href="https://t.me/BotFather" target="_blank" class="text-blue-600 underline font-semibold">@BotFather</a>  <code>/newbot</code> e <b>Bot Token</b> Isi</p>
+                    <p>2. ebuatKerja (Start) atauAmbileKumpulaneTerimapengurusanPemberitahuanOrang</p>
+                    <p>3.  <b>Chat ID</b>  atauBelanjawaneKumpulan  sudahBuka <code>https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code> e <code>chat.id</code></p>
+                  </div>
+                  
+                  <div class="flex space-x-2 pt-1">
+                    <button type="button" onclick="testTelegramNotification()" class="inline-flex items-center bg-white hover:bg-gray-100 text-gray-700 text-xs font-semibold py-2 px-3 rounded-lg transition-all border border-gray-200 shadow-sm">
+                      <svg class="w-4 h-4 mr-1.5 text-sky-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15.45-.54 2.51-1.09 5.02-.23 1.06-.46 2.13-.67 2.7-.22.6-.58.74-.83.75-.54.02-1.02-.33-1.48-.68l-2.07-1.58-1.12.86c-.19.15-.36.27-.49.27-.27 0-.36-.2-.36-.46 0-.31.15-1.28.32-2.31l.66-3.86-2.58-2.22c-.44-.38-.55-.78-.29-1.05.26-.26.85-.2 1.66.11l4.49 1.74c1.03.4 1.8.69 2.3 1.02.51.33.68.74.47 1.04z"/></svg>
+                      hantarMesej (Test Message)
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Save Settings Button -->
+              <div class="pt-4 flex flex-col sm:flex-row items-center justify-between border-t border-gray-100 gap-4">
+                <span class="text-xs text-rose-500 font-medium">SemuapengurusanedalamtPeringkatadapengurusanPemberitahuan</span>
+                <button type="submit" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-6 rounded-xl transition-all shadow-sm text-sm">
+                  SimpanTetapan SistemPemberitahuan
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Permissions Tab -->
+          <div id="content-permissions" class="settings-content hidden space-y-6">
+            <div class="border-b border-gray-100 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h3 class="text-lg font-semibold text-gray-900">TindakanHak AksesdalampengurusaneMenu</h3>
+                <p class="text-xs text-gray-500 mt-1">Hak AksessetiapPerananyangdalampengurusanedanGunakanMenuutamat  daripadaSistem</p>
+              </div>
+              <button id="btnAddRole" onclick="addNewRole()" class="hidden bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-lg transition-colors shadow-sm inline-flex items-center justify-center" title="Tambah Peranan Baru">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+              </button>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-gray-100/80 overflow-hidden shadow-sm">
+              <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                  <thead class="bg-gray-50/50">
+                    <tr>
+                      <th class="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Peranan (Role)</th>
+                      <th class="px-4 py-3.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Penduduk</th>
+                      <th class="px-4 py-3.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">ID Card</th>
+                      <th class="px-4 py-3.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Kumpulan Penduduk</th>
+                      <th class="px-4 py-3.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Kewangan</th>
+                      <th class="px-4 py-3.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Laporan</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-100 bg-white" id="permissionsTableBody">
+                    <!-- Loaded dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="flex justify-end pt-4">
+              <button onclick="savePermissionsFromUI()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-6 rounded-xl transition-all shadow-sm text-sm">
+                SimpanHak AksespengurusanGunakan
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- User Modal -->
+<div id="userModal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-full flex flex-col overflow-hidden">
+    <div class="flex justify-between items-center p-5 border-b border-gray-100 shrink-0">
+      <h3 class="text-lg font-semibold text-gray-900" id="userModalTitle">Tambah PenggunaKerja</h3>
+      <button onclick="closeUserModal()" class="text-gray-400 hover:text-gray-600 transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+      </button>
+    </div>
+    <form onsubmit="handleSaveUser(event)" class="p-5 space-y-4 overflow-y-auto flex-1">
+      <input type="hidden" id="userAction" value="add">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1.5">NamaPengguna (Username)</label>
+        <input type="text" id="frmUsername" class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-gray-50/50 transition-all outline-none" required>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1.5">Kata Laluan <span class="text-xs text-gray-400 font-normal" id="pwdHint">(Biarkan kosong jika tidak mahu menukar)</span></label>
+        <input type="password" id="frmPassword" class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-gray-50/50 transition-all outline-none">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1.5">Nama Penuh</label>
+        <input type="text" id="frmName" class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-gray-50/50 transition-all outline-none" required>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1.5">Peranan (Role)</label>
+        <select id="frmRole" onchange="applyRoleDefaultPermissions()" class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-gray-50/50 transition-all outline-none" required>
+          <option value="Admin">Pentadbir (Admin)</option>
+          <option value="Officer">Pegawai (Officer)</option>
+          <option value="Viewer">Pelawat (Viewer)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1.5">PeringkatWilayah</label>
+        <!-- options  inject  JS mengikut level daripada currentUser -->
+        <select id="frmLevel" class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-gray-50/50 transition-all outline-none" required>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1.5">KodWilayah (Area ID)</label>
+        <input type="text" id="frmAreaId" class="block w-full rounded-xl border-gray-200 shadow-sm focus:border-blue-500 focus:ring-blue-500/20 p-2.5 border bg-gray-50/50 transition-all outline-none" required placeholder="Contohnya Prov-01">
+      </div>
+      <div class="border-t border-gray-100 pt-3">
+        <label class="block text-sm font-medium text-gray-800 mb-2">Hak AksespengurusaneGunakanMenu (Menu Access)</label>
+        <div class="grid grid-cols-2 gap-2 bg-gray-50 p-3 rounded-xl border border-gray-100">
+          <label class="flex items-center space-x-2.5 text-sm text-gray-700 cursor-pointer hover:text-gray-900 select-none">
+            <input type="checkbox" id="frmPermPop" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500/20 h-4 w-4">
+            <span>Penduduk</span>
+          </label>
+          <label class="flex items-center space-x-2.5 text-sm text-gray-700 cursor-pointer hover:text-gray-900 select-none">
+            <input type="checkbox" id="frmPermIdCard" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500/20 h-4 w-4">
+            <span>ID CARD</span>
+          </label>
+          <label class="flex items-center space-x-2.5 text-sm text-gray-700 cursor-pointer hover:text-gray-900 select-none">
+            <input type="checkbox" id="frmPermGrouping" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500/20 h-4 w-4">
+            <span>Kumpulan Penduduk</span>
+          </label>
+          <label class="flex items-center space-x-2.5 text-sm text-gray-700 cursor-pointer hover:text-gray-900 select-none">
+            <input type="checkbox" id="frmPermFinance" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500/20 h-4 w-4">
+            <span>Kewangan</span>
+          </label>
+          <label class="flex items-center space-x-2.5 text-sm text-gray-700 cursor-pointer hover:text-gray-900 select-none col-span-2">
+            <input type="checkbox" id="frmPermReport" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500/20 h-4 w-4">
+            <span>Laporan</span>
+          </label>
+        </div>
+      </div>
+      <div class="pt-2 flex justify-end space-x-3">
+        <button type="button" onclick="closeUserModal()" class="px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors">Batal</button>
+        <button type="submit" class="px-4 py-2.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors shadow-sm">Simpan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  // PeringkatSemua — TambahPeringkatBaruyangyange
+  const ALL_LEVELS = [
+    { value: 'Central',     label: 'PeringkatPusat' },
+    { value: 'Province',    label: 'Peringkat Y' },
+    { value: 'District',    label: 'Peringkat Z' },
+    { value: 'SubDistrict', label: 'Peringkat R' }
+  ];
+  const LEVEL_ORDER = ALL_LEVELS.map(l => l.value);
+
+  function getAllowedLevelOptions() {
+    if (!currentUser || !currentUser.level) return ALL_LEVELS;
+    const myIndex = LEVEL_ORDER.indexOf(currentUser.level);
+    // eHanyaPeringkatte ( index TidakeberieSemuaPeringkat)
+    return myIndex === -1 ? ALL_LEVELS : ALL_LEVELS.filter((_, i) => i >= myIndex);
+  }
+
+  function injectLevelOptions(selectedValue) {
+    const select = document.getElementById('frmLevel');
+    const options = getAllowedLevelOptions();
+    select.innerHTML = options
+      .map(l => `<option value="${l.value}"${l.value === selectedValue ? ' selected' : ''}>${l.label}</option>`)
+      .join('');
+  }
+
+  function openSettings() {
+    try {
+      showView('settingsView');
+      
+      const isCentral = currentUser && currentUser.level === 'Central';
+      const isAdmin   = currentUser && currentUser.role  === 'Admin';
+      
+      // Tampilkan/Sembunyikan MenuPemberitahuan KeselamatanmengikutPeringkatPengguna (Hanya Central sahaja)
+      const notiTabBtn = document.getElementById('tab-notification');
+      if (notiTabBtn) {
+        if (isCentral) {
+          notiTabBtn.classList.remove('hidden');
+        } else {
+          notiTabBtn.classList.add('hidden');
+        }
+      }
+
+      // Tampilkan/Sembunyikan MenuTahun KewangandanJenisBelanjawan (Hanya Central sahaja)
+      const budgetYearTabBtn = document.getElementById('tab-budget-year');
+      if (budgetYearTabBtn) {
+        if (isCentral) {
+          budgetYearTabBtn.classList.remove('hidden');
+        } else {
+          budgetYearTabBtn.classList.add('hidden');
+        }
+      }
+
+      const budgetTypeTabBtn = document.getElementById('tab-budget-type');
+      if (budgetTypeTabBtn) {
+        if (isCentral) {
+          budgetTypeTabBtn.classList.remove('hidden');
+        } else {
+          budgetTypeTabBtn.classList.add('hidden');
+        }
+      }
+      
+      // Tampilkan/Sembunyikan MenuUrus Pengguna (Hanya Central atau Admin setiapPeringkat)
+      
+      const tugasTabBtn = document.getElementById('tab-tugas');
+      if (tugasTabBtn) {
+        if (isCentral) {
+          tugasTabBtn.classList.remove('hidden');
+        } else {
+          tugasTabBtn.classList.add('hidden');
+        }
+      }
+
+      const usersTabBtn = document.getElementById('tab-users');
+      if (usersTabBtn) {
+        if (isCentral || isAdmin) {
+          usersTabBtn.classList.remove('hidden');
+        } else {
+          usersTabBtn.classList.add('hidden');
+        }
+      }
+
+      // Tampilkan/Sembunyikan MenuUrus Hak Akses (Hanya Central atau Admin setiapPeringkat)
+      const permTabBtn = document.getElementById('tab-permissions');
+      if (permTabBtn) {
+        if (isCentral || isAdmin) {
+          permTabBtn.classList.remove('hidden');
+        } else {
+          permTabBtn.classList.add('hidden');
+        }
+      }
+
+      const btnAddRole = document.getElementById('btnAddRole');
+      if (btnAddRole) {
+        if (isCentral) {
+          btnAddRole.classList.remove('hidden');
+        } else {
+          btnAddRole.classList.add('hidden');
+        }
+      }
+      
+      switchSettingsTab('profile');
+      loadProfileForm();
+      loadSettingsData();
+      
+      if (isCentral) {
+        loadSystemNotificationConfig();
+        loadBudgetYearData();
+        loadBudgetTypeData();
+      }
+    } catch (e) {
+      console.error('Error in openSettings:', e);
+      Swal.fire({
+        icon: 'error',
+        title: 'Terdapat ralatdalampengurusanBukaTetapan',
+        text: e.message
+      });
+    }
+  }
+
+  function loadProfileForm() {
+    try {
+      if (!currentUser) return;
+      const profileName = document.getElementById('profileName');
+      if (profileName) profileName.value  = currentUser.name  || '';
+      const profileEmail = document.getElementById('profileEmail');
+      if (profileEmail) profileEmail.value = currentUser.email || '';
+      
+      const profileOldPwd = document.getElementById('profileOldPwd');
+      if (profileOldPwd) profileOldPwd.value     = '';
+      const profileNewPwd = document.getElementById('profileNewPwd');
+      if (profileNewPwd) profileNewPwd.value     = '';
+      const profileConfirmPwd = document.getElementById('profileConfirmPwd');
+      if (profileConfirmPwd) profileConfirmPwd.value = '';
+    } catch (e) {
+      console.error('Error in loadProfileForm:', e);
+    }
+  }
+
+  function handleUpdateProfile(e) {
+    e.preventDefault();
+    const name       = document.getElementById('profileName').value.trim();
+    const email      = document.getElementById('profileEmail').value.trim();
+    const oldPwd     = document.getElementById('profileOldPwd').value;
+    const newPwd     = document.getElementById('profileNewPwd').value;
+    const confirmPwd = document.getElementById('profileConfirmPwd').value;
+
+    if (newPwd || confirmPwd || oldPwd) {
+      if (!oldPwd) { Swal.fire({ icon: 'warning', title: 'Sila nyatakanKata Laluan Lama' }); return; }
+      if (newPwd !== confirmPwd) { Swal.fire({ icon: 'warning', title: 'Kata LaluanTidakt', text: 'Sila sahkanKata Laluan Baruberit' }); return; }
+      if (newPwd.length < 4) { Swal.fire({ icon: 'warning', title: 'Kata Laluane', text: 'Kata Laluantada 4 t' }); return; }
+    }
+
+    Swal.fire({ title: 'SedangSimpan...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res.success) {
+          currentUser.name  = name;
+          currentUser.email = email;
+          document.getElementById('userNameDisplay').innerText = name;
+          document.getElementById('profileOldPwd').value     = '';
+          document.getElementById('profileNewPwd').value     = '';
+          document.getElementById('profileConfirmPwd').value = '';
+          Swal.fire({ icon: 'success', title: 'SimpanBerjaya', text: res.message, timer: 1500, showConfirmButton: false });
+        } else {
+          Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+        }
+      })
+      .withFailureHandler(function(err) {
+        Swal.fire({ icon: 'error', title: 'Terdapat ralat', text: err.message });
+      })
+      .updateProfile({ username: currentUser.username, name: name, email: email, oldPwd: oldPwd, newPwd: newPwd });
+  }
+
+  function switchSettingsTab(tabName) {
+    try {
+      document.querySelectorAll('.settings-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.settings-tab').forEach(el => {
+        const isHidden = el.classList.contains('hidden');
+        el.className = 'settings-tab flex-shrink-0 md:flex-shrink w-auto md:w-full flex items-center px-3 py-2.5 text-sm font-medium rounded-xl text-gray-600 hover:bg-gray-100 transition-colors' + (isHidden ? ' hidden' : '');
+      });
+      
+      const contentEl = document.getElementById('content-' + tabName);
+      if (contentEl) {
+        contentEl.classList.remove('hidden');
+      }
+      
+      const activeTab = document.getElementById('tab-' + tabName);
+      if (activeTab) {
+        const isHidden = activeTab.classList.contains('hidden');
+        activeTab.className = 'settings-tab flex-shrink-0 md:flex-shrink w-auto md:w-full flex items-center px-3 py-2.5 text-sm font-medium rounded-xl text-blue-700 bg-blue-50 transition-colors' + (isHidden ? ' hidden' : '');
+      }
+    } catch (e) {
+      console.error('Error in switchSettingsTab:', e);
+    }
+  }
+
+  function loadSettingsData() {
+    if (!currentUser) return;
+    // TampilkanStatusMemuatkanyangButangatauJadual (optional)
+    const areaContainer = document.getElementById('areaContainer');
+    if (areaContainer) areaContainer.innerHTML = '<p class="text-sm text-gray-500 text-center py-4">Memuatkan DataWilayah...</p>';
+    
+    const tbody = document.getElementById('usersTableBody');
+    if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-4 text-center text-sm text-gray-500">Memuatkan DataPengguna...</td></tr>';
+
+    const permTbody = document.getElementById('permissionsTableBody');
+    if (permTbody) permTbody.innerHTML = '<tr><td colspan="6" class="px-4 py-4 text-center text-sm text-gray-500">Memuatkan DataHak Akses...</td></tr>';
+
+    google.script.run
+      .withSuccessHandler(function(data) {
+        settingsDataCache = data;
+        renderUsersTable(data.users);
+        renderAreaList(data);
+        renderTugasSettings();
+
+        // memuatkanHak AksespengurusaneMenu
+        google.script.run
+          .withSuccessHandler(function(perms) {
+            renderPermissionsTable(perms);
+          })
+          .getMenuPermissions();
+      })
+      .withFailureHandler(function(err) {
+        console.error('Failed to load settings data:', err);
+        if (areaContainer) areaContainer.innerHTML = '<p class="text-sm text-red-500 text-center py-4">Terdapat ralatdalampengurusanmemuatkanDataWilayah</p>';
+        if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-4 text-center text-sm text-red-500">Terdapat ralatdalampengurusanmemuatkanData</td></tr>';
+      })
+      .getSettingsData(currentUser.level, currentUser.areaId);
+  }
+
+  
+  function renderTugasSettings() {
+    const container = document.getElementById('tugasContainer');
+    if (!container) return;
+    if (!settingsDataCache || !settingsDataCache.tugasList) {
+      container.innerHTML = '<tr><td colspan="3" class="px-4 py-4 text-center text-sm text-gray-500">Tidak dijumpai data Tugas</td></tr>';
+      return;
+    }
+    
+    let html = '';
+    settingsDataCache.tugasList.forEach(t => {
+      html += `<tr>
+        <td class="px-4 py-3 text-sm font-medium text-gray-900">${t.name}</td>
+        <td class="px-4 py-3 text-sm text-gray-500">${t.number}</td>
+        <td class="px-4 py-3 text-center text-sm">
+          <button onclick="openTugasModal('${t.id}', '${t.name}', '${t.number}')" class="bg-amber-500 hover:bg-amber-600 text-white p-1.5 rounded-lg transition-colors inline-flex items-center justify-center mr-2 shadow-sm" title="Sunting"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>
+          <button onclick="deleteTugas('${t.id}')" class="bg-rose-500 hover:bg-rose-600 text-white p-1.5 rounded-lg transition-colors inline-flex items-center justify-center shadow-sm" title="Padam"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+        </td>
+      </tr>`;
+    });
+    container.innerHTML = html || '<tr><td colspan="3" class="px-4 py-4 text-center text-sm text-gray-500">Tidak dijumpai data Tugas</td></tr>';
+  }
+
+  function openTugasModal(id, name, number) {
+    const isEdit = !!id && id !== 'undefined' && id !== 'null';
+    Swal.fire({
+      title: isEdit ? 'Sunting Tugas' : 'Tambah Tugas',
+      html: '<div class="space-y-4 text-left px-4">' +
+        '<div><label class="block text-xs font-semibold text-gray-500 mb-1">Nama Tugas</label>' +
+        '<input id="swal-tugas-name" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none" placeholder="Contohnya AJK" value="' + (name || '') + '"></div>' +
+        '<div><label class="block text-xs font-semibold text-gray-500 mb-1">Nombor (Excel)</label>' +
+        '<input type="number" id="swal-tugas-num" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none" placeholder="Contohnya 1" value="' + (number || '') + '"></div>' +
+        '</div>',
+      showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Batal',
+      preConfirm: function() {
+        var n = document.getElementById('swal-tugas-name').value.trim();
+        var num = document.getElementById('swal-tugas-num').value.trim();
+        if (!n) { Swal.showValidationMessage('Sila masukkan nama Tugas'); return false; }
+        return { id: id, name: n, number: num, action: isEdit ? 'edit' : 'add' };
+      }
+    }).then(function(result) {
+      if (!result.isConfirmed) return;
+      Swal.fire({ title: 'Menyimpan...', didOpen: function() { Swal.showLoading(); }});
+      google.script.run.withFailureHandler(function(err) { Swal.fire({ icon: 'error', title: 'Gagal', text: err.message || err }); }).withSuccessHandler(function(res) {
+        if(res.success) {
+          Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false });
+          loadSettingsData();
+        } else {
+          Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+        }
+      }).saveTugasItem(result.value);
+    });
+  }
+
+  function deleteTugas(id) {
+    Swal.fire({
+      title: 'Adakah anda pasti?',
+      text: 'Adakah anda benar-benar mahu memadam Tugas ini?',
+      icon: 'warning',
+      showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Ya, Padam', cancelButtonText: 'Batal'
+    }).then((result) => {
+      if(result.isConfirmed) {
+        Swal.fire({ title: 'Memadam...', didOpen: () => Swal.showLoading() });
+        google.script.run.withFailureHandler(function(err) { Swal.fire({ icon: 'error', title: 'Ralat', text: err.message || err }); }).withSuccessHandler(function(res) {
+          if(res.success) {
+            Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false });
+            loadSettingsData();
+          } else {
+            Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+          }
+        }).saveTugasItem({ id: id, action: 'delete' });
+      }
+    });
+  }
+
+  // --- Notification Settings Logic ---
+  function toggleEmailFields() {
+    const isChecked = document.getElementById('emailEnabled').checked;
+    const fields = document.getElementById('emailFields');
+    if (isChecked) {
+      fields.classList.remove('opacity-40', 'pointer-events-none');
+    } else {
+      fields.classList.add('opacity-40', 'pointer-events-none');
+    }
+  }
+
+  function toggleTelegramFields() {
+    const isChecked = document.getElementById('telegramEnabled').checked;
+    const fields = document.getElementById('telegramFields');
+    if (isChecked) {
+      fields.classList.remove('opacity-40', 'pointer-events-none');
+    } else {
+      fields.classList.add('opacity-40', 'pointer-events-none');
+    }
+  }
+
+  // =====================================================
+  // Budget Year
+  // =====================================================
+  function loadBudgetYearData() {
+    var tbody = document.getElementById('budgetYearTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="3" class="px-4 py-4 text-center text-sm text-gray-500">Memuatkan...</td></tr>';
+    google.script.run
+      .withSuccessHandler(function(rows) { renderBudgetYearTable(rows); })
+      .withFailureHandler(function(err) {
+        tbody.innerHTML = '<tr><td colspan="3" class="px-4 py-4 text-center text-sm text-red-500">memuatkanDataGagal: ' + err.message + '</td></tr>';
+      })
+      .getBudgetYears();
+  }
+
+  function renderBudgetYearTable(rows) {
+    var tbody = document.getElementById('budgetYearTableBody');
+    if (!rows || rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="3" class="px-4 py-4 text-center text-sm text-gray-500">Tiada Data</td></tr>';
+      return;
+    }
+    var html = '';
+    rows.forEach(function(r) {
+      var statusBadge = r.isActive
+        ? '<span class="px-2 py-1 bg-green-50 text-green-700 rounded-md text-xs font-medium">Aktif</span>'
+        : '<span class="px-2 py-1 bg-gray-100 text-gray-500 rounded-md text-xs font-medium">Tutupsudah</span>';
+      html += '<tr>' +
+        '<td class="px-4 py-3 text-sm font-medium text-gray-900">' + r.year + '</td>' +
+        '<td class="px-4 py-3 text-sm">' + statusBadge + '</td>' +
+        '<td class="px-4 py-3 text-center text-sm">' +
+          '<button onclick="editBudgetYear(\'' + r.year + '\',' + r.isActive + ')" class="bg-amber-500 hover:bg-amber-600 text-white p-1.5 rounded-lg transition-colors inline-flex items-center justify-center mr-2 shadow-sm" title="Sunting"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>' +
+          '<button onclick="deleteBudgetYear(\'' + r.year + '\')" class="bg-rose-500 hover:bg-rose-600 text-white p-1.5 rounded-lg transition-colors inline-flex items-center justify-center shadow-sm" title="Padam"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>' +
+        '</td>' +
+        '</tr>';
+    });
+    tbody.innerHTML = html;
+  }
+
+  function openBudgetYearModal() {
+    Swal.fire({
+      title: 'Tambah Tahun Kewangan',
+      html: '<div class="space-y-4 text-left px-4">' +
+        '<div><label class="block text-xs font-semibold text-gray-500 mb-1">Tahun Kewangan</label>' +
+        '<input id="swal-by-year" type="number" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none" placeholder="Contohnya 2568"></div>' +
+        '<div><label class="block text-xs font-semibold text-gray-500 mb-1">Status</label>' +
+        '<select id="swal-by-active" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none">' +
+        '<option value="true">Aktif</option><option value="false">Tutupsudah</option></select></div></div>',
+      showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Batal',
+      preConfirm: function() {
+        var year = document.getElementById('swal-by-year').value.trim();
+        var active = document.getElementById('swal-by-active').value === 'true';
+        if (!year) { Swal.showValidationMessage('Sila IsiTahun Kewangan'); return false; }
+        return { year: year, isActive: active, action: 'add' };
+      }
+    }).then(function(result) {
+      if (!result.isConfirmed) return;
+      Swal.fire({ title: 'SedangSimpan...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.success) { Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false }); loadBudgetYearData(); }
+          else { Swal.fire({ icon: 'error', title: 'Gagal', text: res.message }); }
+        })
+        .saveBudgetYear(result.value);
+    });
+  }
+
+  function editBudgetYear(year, isActive) {
+    Swal.fire({
+      title: 'SuntingTahun Kewangan',
+      html: '<div class="space-y-4 text-left px-4">' +
+        '<div><label class="block text-xs font-semibold text-gray-500 mb-1">Tahun Kewangan (SuntingTidakboleh)</label>' +
+        '<input class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg bg-gray-100 outline-none" value="' + year + '" readonly></div>' +
+        '<div><label class="block text-xs font-semibold text-gray-500 mb-1">Status</label>' +
+        '<select id="swal-by-active-edit" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none">' +
+        '<option value="true"' + (isActive ? ' selected' : '') + '>Aktif</option>' +
+        '<option value="false"' + (!isActive ? ' selected' : '') + '>Tutupsudah</option></select></div></div>',
+      showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Batal',
+      preConfirm: function() {
+        return { year: year, isActive: document.getElementById('swal-by-active-edit').value === 'true', action: 'edit' };
+      }
+    }).then(function(result) {
+      if (!result.isConfirmed) return;
+      Swal.fire({ title: 'SedangSimpan...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.success) { Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false }); loadBudgetYearData(); }
+          else { Swal.fire({ icon: 'error', title: 'Gagal', text: res.message }); }
+        })
+        .saveBudgetYear(result.value);
+    });
+  }
+
+  function deleteBudgetYear(year) {
+    Swal.fire({
+      title: 'PadamTahun Kewangan ' + year + '?',
+      text: 'Tindakan ini tidak boleh dibatalkan',
+      icon: 'warning', showCancelButton: true,
+      confirmButtonColor: '#ef4444', cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Ya, Padam', cancelButtonText: 'Batal'
+    }).then(function(result) {
+      if (!result.isConfirmed) return;
+      Swal.fire({ title: 'SedangPadam...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.success) { Swal.fire({ icon: 'success', title: 'PadamBerjaya', timer: 1500, showConfirmButton: false }); loadBudgetYearData(); }
+          else { Swal.fire({ icon: 'error', title: 'Gagal', text: res.message }); }
+        })
+        .saveBudgetYear({ year: year, action: 'delete' });
+    });
+  }
+
+  // =====================================================
+  // Budget Type
+  // =====================================================
+  function loadBudgetTypeData() {
+    var container = document.getElementById('budgetTypeContainer');
+    if (!container) return;
+    container.innerHTML = '<tr><td colspan="3" class="px-4 py-4 text-center text-sm text-gray-500">Memuatkan...</td></tr>';
+    google.script.run
+      .withSuccessHandler(function(rows) { renderBudgetTypeList(rows); })
+      .withFailureHandler(function(err) {
+        container.innerHTML = '<p class="text-sm text-red-500 text-center py-4 col-span-2">memuatkanDataGagal: ' + err.message + '</p>';
+      })
+      .getBudgetTypes();
+  }
+
+  function renderBudgetTypeList(rows) {
+    var container = document.getElementById('budgetTypeContainer');
+    if (!container) return;
+    
+    if (!rows || rows.length === 0) {
+      container.innerHTML = '<p class="text-sm text-gray-500 text-center py-4 col-span-2">Tiada Data</p>';
+      return;
+    }
+    
+    var html = '';
+    rows.forEach(function(r) {
+      var id = r.id || r[0] || '';
+      var name = r.name || r[1] || '';
+      var colsCount = r.colsCount || r[2] || 1;
+      
+      var safeName = name.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      
+      html += `<tr>
+        <td class="px-4 py-3 text-sm font-medium text-gray-900">${name}</td>
+        <td class="px-4 py-3 text-sm text-gray-500">${colsCount} Lajur</td>
+        <td class="px-4 py-3 text-center text-sm">
+          <button onclick="editBudgetTypeCard(this)" data-id="${id}" data-name="${safeName}" data-colscount="${colsCount}" class="bg-amber-500 hover:bg-amber-600 text-white p-1.5 rounded-lg transition-colors inline-flex items-center justify-center mr-2 shadow-sm" title="Sunting"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>
+          <button onclick="deleteBudgetTypeCard(this)" data-id="${id}" class="bg-rose-500 hover:bg-rose-600 text-white p-1.5 rounded-lg transition-colors inline-flex items-center justify-center shadow-sm" title="Padam"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+        </td>
+      </tr>`;
+    });
+    
+    container.innerHTML = html;
+  }
+
+  function editBudgetTypeCard(el) {
+    var id   = el.getAttribute('data-id');
+    var name = el.getAttribute('data-name');
+    var colsCount = el.getAttribute('data-colscount') || 1;
+    editBudgetType(id, name, colsCount);
+  }
+
+  function deleteBudgetTypeCard(el) {
+    var id = el.getAttribute('data-id');
+    deleteBudgetType(id);
+  }
+
+  function openBudgetTypeModal() {
+    Swal.fire({
+      title: 'Tambah Jenis Belanjawan',
+      html: '<div class="space-y-4 text-left px-4">' +
+        '<div><label class="block text-xs font-semibold text-gray-500 mb-1">NamaJenisBelanjawan</label>' +
+        '<input id="swal-bt-name" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none" placeholder="Contohnya BelanjawaneKerja"></div>' +
+        '<div><label class="block text-xs font-semibold text-gray-500 mb-1">JumlahLajurIsiDatadi laman web</label>' +
+        '<select id="swal-bt-colscount" class="w-full bg-white text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none">' +
+          '<option value="1">1 Lajur (Contohnya Belanjawan Keseluruhan atau kes umum)</option>' +
+          '<option value="2">2 Lajur (Contohnya Belanjawan 2 Sumber / Rahmat dan Dana)</option>' +
+        '</select></div>' +
+        '</div>',
+      showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Batal',
+      preConfirm: function() {
+        var name = document.getElementById('swal-bt-name').value.trim();
+        if (!name) { Swal.showValidationMessage('Sila masukkan namaJenisBelanjawan'); return false; }
+        var colsCount = document.getElementById('swal-bt-colscount').value;
+        return { name: name, colsCount: parseInt(colsCount), action: 'add' };
+      }
+    }).then(function(result) {
+      if (!result.isConfirmed) return;
+      Swal.fire({ title: 'SedangSimpan...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.success) { Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false }); loadBudgetTypeData(); }
+          else { Swal.fire({ icon: 'error', title: 'Gagal', text: res.message }); }
+        })
+        .saveBudgetType(result.value);
+    });
+  }
+
+  function editBudgetType(id, name, colsCount) {
+    colsCount = colsCount || 1;
+    Swal.fire({
+      title: 'SuntingJenisBelanjawan',
+      html: `<div class="space-y-4 text-left px-4">` +
+        `<div><label class="block text-xs font-semibold text-gray-500 mb-1">NamaJenisBelanjawan</label>` +
+        `<input id="swal-bt-name-edit" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none" value="${name}"></div>` +
+        `<div><label class="block text-xs font-semibold text-gray-500 mb-1">JumlahLajurIsiDatadi laman web</label>` +
+        `<select id="swal-bt-colscount-edit" class="w-full bg-white text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none">` +
+          `<option value="1" ${colsCount.toString() === '1' ? 'selected' : ''}>1 Lajur (Contohnya Belanjawan Keseluruhan atau kes umum)</option>` +
+          `<option value="2" ${colsCount.toString() === '2' ? 'selected' : ''}>2 Lajur (Contohnya Belanjawan 2 Sumber / Rahmat dan Dana)</option>` +
+        `</select></div>` +
+        `</div>`,
+      showCancelButton: true, 
+      confirmButtonText: 'Simpan', 
+      cancelButtonText: 'Batal',
+      preConfirm: function() {
+        var nameSunting = document.getElementById('swal-bt-name-edit').value.trim();
+        if (!nameSunting) { 
+          Swal.showValidationMessage('Sila masukkan namaJenisBelanjawan'); 
+          return false; 
+        }
+        var colsCountSunting = document.getElementById('swal-bt-colscount-edit').value;
+        return { 
+          id: id, 
+          name: nameSunting, 
+          colsCount: parseInt(colsCountSunting), 
+          action: 'edit' 
+        };
+      }
+    }).then(function(result) {
+      if (!result.isConfirmed) return;
+      Swal.fire({ title: 'SedangSimpan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.success) { 
+            Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false }); 
+            loadBudgetTypeData(); 
+          } else { 
+            Swal.fire({ icon: 'error', title: 'Gagal', text: res.message }); 
+          }
+        })
+        .saveBudgetType(result.value);
+    });
+  }
+
+  function deleteBudgetType(id) {
+    Swal.fire({
+      title: 'PadamJenisBelanjawan?',
+      text: 'Tindakan ini tidak boleh dibatalkan',
+      icon: 'warning', showCancelButton: true,
+      confirmButtonColor: '#ef4444', cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Ya, Padam', cancelButtonText: 'Batal'
+    }).then(function(result) {
+      if (!result.isConfirmed) return;
+      Swal.fire({ title: 'SedangPadam...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.success) { Swal.fire({ icon: 'success', title: 'PadamBerjaya', timer: 1500, showConfirmButton: false }); loadBudgetTypeData(); }
+          else { Swal.fire({ icon: 'error', title: 'Gagal', text: res.message }); }
+        })
+        .saveBudgetType({ id: id, action: 'delete' });
+    });
+  }
+
+  function loadSystemNotificationConfig() {
+    if (!currentUser || (currentUser.level !== 'Central' && currentUser.role !== 'Admin')) return;
+    google.script.run
+      .withSuccessHandler(function(config) {
+        document.getElementById('emailEnabled').checked = config.emailEnabled;
+        document.getElementById('emailRecipient').value = config.emailRecipient || '';
+        document.getElementById('telegramEnabled').checked = config.telegramEnabled;
+        document.getElementById('telegramToken').value = config.telegramToken || '';
+        document.getElementById('telegramChatId').value = config.telegramChatId || '';
+        toggleEmailFields();
+        toggleTelegramFields();
+      })
+      .getSystemConfig(currentUser.level);
+  }
+
+  function handleSaveNotificationSettings(e) {
+    e.preventDefault();
+    const config = {
+      emailEnabled: document.getElementById('emailEnabled').checked,
+      emailRecipient: document.getElementById('emailRecipient').value.trim(),
+      telegramEnabled: document.getElementById('telegramEnabled').checked,
+      telegramToken: document.getElementById('telegramToken').value.trim(),
+      telegramChatId: document.getElementById('telegramChatId').value.trim()
+    };
+
+    if (config.emailEnabled && !config.emailRecipient) {
+      Swal.fire({ icon: 'warning', title: 'Data tidak lengkap', text: 'Sila nyatakanE-melpenggunaTerimaPemberitahuan' });
+      return;
+    }
+    if (config.telegramEnabled && (!config.telegramToken || !config.telegramChatId)) {
+      Swal.fire({ icon: 'warning', title: 'Data tidak lengkap', text: 'Sila nyatakan Bot Token dan Chat ID daripada Telegram' });
+      return;
+    }
+
+    Swal.fire({ title: 'SedangSimpan...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res.success) {
+          Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false });
+        } else {
+          Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+        }
+      })
+      .saveSystemConfig(config, currentUser.level);
+  }
+
+  function testTelegramNotification() {
+    const token = document.getElementById('telegramToken').value.trim();
+    const chatId = document.getElementById('telegramChatId').value.trim();
+    if (!token || !chatId) {
+      Swal.fire({ icon: 'warning', title: 'Data tidak lengkap', text: 'Sila Isi Bot Token dan Chat ID buatpengurusan' });
+      return;
+    }
+
+    Swal.fire({ title: 'SedanghantarMesej...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res.success) {
+          Swal.fire({ icon: 'success', title: 'hantarBerjaya', text: res.message });
+        } else {
+          Swal.fire({ icon: 'error', title: 'TidakboleheNamatboleh', text: res.message });
+        }
+      })
+      .testTelegramMessage(token, chatId);
+  }
+
+  // --- User Management ---
+  function renderUsersTable(users) {
+    const tbody = document.getElementById('usersTableBody');
+    if (!users || users.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-4 text-center text-sm text-gray-500">Tiada Data</td></tr>';
+      return;
+    }
+    let html = '';
+    users.forEach(u => {
+      html += `
+        <tr>
+          <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">${u.username}</td>
+          <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">${u.name}</td>
+          <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">${u.role}</td>
+          <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+            <span class="px-2 py-1 bg-blue-50 text-blue-700 rounded-md text-xs font-medium">${u.level}</span>
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap text-center text-sm font-medium">
+            <button onclick="editUser('${u.username}')" class="bg-amber-500 hover:bg-amber-600 text-white p-1.5 rounded-lg transition-colors inline-flex items-center justify-center mr-2 shadow-sm" title="Sunting"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>
+            <button onclick="deleteUser('${u.username}')" class="bg-rose-500 hover:bg-rose-600 text-white p-1.5 rounded-lg transition-colors inline-flex items-center justify-center shadow-sm" title="Padam"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+          </td>
+        </tr>`;
+    });
+    tbody.innerHTML = html;
+  }
+
+  function deleteUser(username) {
+    if (username === currentUser.username) {
+      Swal.fire({ icon: 'error', title: 'TidakbolehPadamboleh', text: 'TidakbolehPadamAkaunPenggunayangSedangAktifboleh' });
+      return;
+    }
+    Swal.fire({
+      title: 'PadamPengguna?',
+      text: 'Adakah anda mahuPadamPenggunainiYaatauTidak? Tindakan ini tidak boleh dibatalkan',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Ya, Padam',
+      cancelButtonText: 'Batal'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        Swal.fire({ title: 'Sedang memproses...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+        google.script.run
+          .withSuccessHandler((res) => {
+            if (res.success) {
+              Swal.fire({ icon: 'success', title: 'PadamBerjaya', text: res.message, timer: 1500, showConfirmButton: false });
+              loadSettingsData();
+            } else {
+              Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+            }
+          })
+          .saveUser({ action: 'delete', username: username });
+      }
+    });
+  }
+
+  function applyRoleDefaultPermissions() {
+    const role = document.getElementById('frmRole').value;
+    if (role === 'Admin') {
+      document.getElementById('frmPermPop').checked = true;
+      document.getElementById('frmPermIdCard').checked = true;
+      document.getElementById('frmPermGrouping').checked = true;
+      document.getElementById('frmPermFinance').checked = true;
+      document.getElementById('frmPermReport').checked = true;
+    } else if (role === 'Viewer') {
+      document.getElementById('frmPermPop').checked = false;
+      document.getElementById('frmPermIdCard').checked = false;
+      document.getElementById('frmPermGrouping').checked = false;
+      document.getElementById('frmPermFinance').checked = false;
+      document.getElementById('frmPermReport').checked = true;
+    } else { // Officer or default
+      document.getElementById('frmPermPop').checked = true;
+      document.getElementById('frmPermIdCard').checked = true;
+      document.getElementById('frmPermGrouping').checked = true;
+      document.getElementById('frmPermFinance').checked = true;
+      document.getElementById('frmPermReport').checked = true;
+    }
+  }
+  window.applyRoleDefaultPermissions = applyRoleDefaultPermissions;
+
+  function openUserModal(isSunting, username) {
+    isSunting   = isSunting   || false;
+    username = username || '';
+
+    // inject options mengikut level daripada currentUser
+    injectLevelOptions('');
+
+    document.getElementById('userModal').classList.remove('hidden');
+
+    if (!isSunting) {
+      document.getElementById('userModal').querySelector('form').reset();
+      // reset  select  — inject Barulagi
+      injectLevelOptions('');
+      document.getElementById('frmRole').value           = 'Officer';
+      document.getElementById('userAction').value        = 'add';
+      document.getElementById('userModalTitle').innerText = 'Tambah PenggunaKerja';
+      document.getElementById('frmUsername').readOnly    = false;
+      document.getElementById('frmUsername').classList.remove('bg-gray-100');
+      document.getElementById('frmPassword').required    = true;
+      document.getElementById('pwdHint').classList.add('hidden');
+      applyRoleDefaultPermissions();
+    } else {
+      const user = settingsDataCache.users.find(u => u.username === username);
+      if (user) {
+        document.getElementById('userAction').value        = 'edit';
+        document.getElementById('userModalTitle').innerText = 'SuntingPengguna';
+        document.getElementById('frmUsername').value       = user.username;
+        document.getElementById('frmUsername').readOnly    = true;
+        document.getElementById('frmUsername').classList.add('bg-gray-100');
+        document.getElementById('frmPassword').required    = false;
+        document.getElementById('pwdHint').classList.remove('hidden');
+        document.getElementById('frmName').value           = user.name;
+        document.getElementById('frmRole').value           = user.role || 'Officer';
+        document.getElementById('frmAreaId').value         = user.areaId;
+        injectLevelOptions(user.level);   // Pilih level daripada user yang
+
+        // Populate individual menu permissions
+        const perms = user.menuPermissions || { population: true, idcard: true, grouping: true, finance: true, report: true };
+        document.getElementById('frmPermPop').checked = perms.population === true;
+        document.getElementById('frmPermIdCard').checked = perms.idcard === true;
+        document.getElementById('frmPermGrouping').checked = perms.grouping === true;
+        document.getElementById('frmPermFinance').checked = perms.finance === true;
+        document.getElementById('frmPermReport').checked = perms.report === true;
+      }
+    }
+  }
+
+  function closeUserModal() {
+    document.getElementById('userModal').classList.add('hidden');
+  }
+
+  // Sunting User definition added to fix scope issue
+  window.editUser = function(username) {
+    openUserModal(true, username);
+  };
+
+  function handleSaveUser(e) {
+    e.preventDefault();
+    const userData = {
+      action:   document.getElementById('userAction').value,
+      username: document.getElementById('frmUsername').value,
+      password: document.getElementById('frmPassword').value,
+      name:     document.getElementById('frmName').value,
+      level:    document.getElementById('frmLevel').value,
+      areaId:   document.getElementById('frmAreaId').value,
+      role:     document.getElementById('frmRole').value,
+      menuPermissions: {
+        population: document.getElementById('frmPermPop').checked,
+        idcard:     document.getElementById('frmPermIdCard').checked,
+        grouping:   document.getElementById('frmPermGrouping').checked,
+        finance:    document.getElementById('frmPermFinance').checked,
+        report:     document.getElementById('frmPermReport').checked
+      }
+    };
+    Swal.fire({ title: 'Sedang memproses...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res.success) {
+          Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false });
+          closeUserModal();
+          loadSettingsData();
+        } else {
+          Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+        }
+      })
+      .saveUser(userData);
+  }
+
+  // --- Area Management ---
+  function renderAreaList(data) {
+    const container = document.getElementById('areaContainer');
+    if (!container) return;
+    container.innerHTML = '';
+
+    function makeCardNested(type, d, label, childrenHtml, colorClass) {
+      if (!d) return '';
+      const parentId = d.provId || d.distId || d.subDistId || '';
+      const hasChildren = childrenHtml && childrenHtml.trim() !== '';
+      
+      const chevron = hasChildren ? `
+        <svg class="w-5 h-5 text-gray-400 transform group-open:rotate-90 transition-transform mr-1 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+        </svg>
+      ` : `<div class="w-6 flex-shrink-0"></div>`;
+
+      const cardHeader = `
+        <div class="flex items-center justify-between p-3 bg-white rounded-xl border border-gray-200 hover:border-gray-300 hover:shadow-sm transition-all w-full">
+          <div class="flex items-center flex-1 overflow-hidden">
+            ${chevron}
+            <span class="w-3 h-3 rounded-full ${colorClass} mr-3 flex-shrink-0 shadow-sm"></span>
+            <div class="min-w-0 pr-2">
+              <p class="text-sm font-bold text-gray-800 text-left truncate">${label}</p>
+              <p class="text-[11px] text-gray-500 text-left mt-0.5">Kod: <span class="font-mono text-gray-600">${d.id}</span></p>
+            </div>
+          </div>
+          <div class="flex-shrink-0 ml-2 flex items-center">
+            <button onclick="event.preventDefault(); event.stopPropagation(); editArea('${type}','${d.id}','','${parentId}')" class="bg-amber-500 hover:bg-amber-600 text-white p-1.5 rounded-lg transition-colors inline-flex items-center justify-center mr-2 shadow-sm" title="Sunting"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>
+            <button onclick="event.preventDefault(); event.stopPropagation(); deleteArea('${type}','${d.id}','${parentId}')" class="bg-rose-500 hover:bg-rose-600 text-white p-1.5 rounded-lg transition-colors inline-flex items-center justify-center shadow-sm" title="Padam"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+          </div>
+        </div>`;
+      
+      if (hasChildren) {
+        return `
+        <details class="mb-2 group">
+          <summary class="list-none cursor-pointer outline-none select-none block [&::-webkit-details-marker]:hidden">
+            ${cardHeader}
+          </summary>
+          <div class="pl-4 py-2 mt-1 border-l-2 border-gray-100 ml-6 space-y-2">
+            ${childrenHtml}
+          </div>
+        </details>`;
+      } else {
+        return `<div class="mb-2">${cardHeader}</div>`;
+      }
+    }
+
+    let html = '';
+    if (!data) {
+      container.innerHTML = '<p class="text-sm text-gray-500 text-center py-4">Tiada DataWilayah</p>';
+      return;
+    }
+
+    const uLevel = (currentUser && currentUser.level) ? currentUser.level : 'Central';
+
+    const villagesHtml = (subDistId) => {
+      return (data.villages || [])
+        .filter(v => !subDistId || v.subDistId === subDistId)
+        .map(v => makeCardNested('Village', v, 'KP ' + v.no + ' ' + v.name, '', 'bg-green-500'))
+        .join('');
+    };
+
+    const subDistrictsHtml = (distId) => {
+      return (data.subDistricts || [])
+        .filter(sd => !distId || sd.distId === distId)
+        .map(sd => makeCardNested('SubDistrict', sd, 'R ' + sd.name, villagesHtml(sd.id), 'bg-purple-500'))
+        .join('');
+    };
+
+    const districtsHtml = (provId) => {
+      return (data.districts || [])
+        .filter(d => !provId || d.provId === provId)
+        .map(d => makeCardNested('District', d, 'Z ' + d.name, subDistrictsHtml(d.id), 'bg-indigo-500'))
+        .join('');
+    };
+
+    if (uLevel === 'Central') {
+      html = (data.provinces || []).map(p => makeCardNested('Province', p, 'Y ' + p.name, districtsHtml(p.id), 'bg-blue-500')).join('');
+      // Show unlinked districts just in case
+      const unlinkedDistricts = (data.districts || []).filter(d => !d.provId || !data.provinces.find(p => p.id === d.provId));
+      if (unlinkedDistricts.length > 0) {
+        html += `<div class="mt-4 pt-4 border-t border-gray-200"><h4 class="text-sm font-semibold text-gray-500 mb-3">Z yang Tidak ada Kawasan Tanggungjawab Y</h4>${unlinkedDistricts.map(d => makeCardNested('District', d, 'Z ' + d.name, subDistrictsHtml(d.id), 'bg-indigo-500')).join('')}</div>`;
+      }
+    } else if (uLevel === 'Province') {
+      html = districtsHtml(null);
+    } else if (uLevel === 'District') {
+      html = subDistrictsHtml(null);
+    } else if (uLevel === 'SubDistrict') {
+      html = subDistrictsHtml(null); 
+    }
+
+    container.innerHTML = html || '<p class="text-sm text-gray-500 text-center py-4">Tiada DataWilayah</p>';
+  }
+
+  function openAreaModal() {
+    const allowedTypes = [];
+    if (currentUser.level === 'Central') {
+      allowedTypes.push({ value: 'Province', label: 'Y (Province)' });
+      allowedTypes.push({ value: 'District', label: 'Z (District)' });
+      allowedTypes.push({ value: 'SubDistrict', label: 'R (SubDistrict)' });
+      allowedTypes.push({ value: 'Village', label: 'KP (Village)' });
+    } else if (currentUser.level === 'Province') {
+      allowedTypes.push({ value: 'District', label: 'Z (District)' });
+      allowedTypes.push({ value: 'SubDistrict', label: 'R (SubDistrict)' });
+      allowedTypes.push({ value: 'Village', label: 'KP (Village)' });
+    } else if (currentUser.level === 'District') {
+      allowedTypes.push({ value: 'SubDistrict', label: 'R (SubDistrict)' });
+      allowedTypes.push({ value: 'Village', label: 'KP (Village)' });
+    } else if (currentUser.level === 'SubDistrict') {
+      allowedTypes.push({ value: 'Village', label: 'KP (Village)' });
+    }
+
+    const typeOptionsHtml = allowedTypes.map(t => `<option value="${t.value}">${t.label}</option>`).join('');
+
+    Swal.fire({
+      title: 'Tambah Sub-kawasan',
+      html: `
+        <div class="space-y-4 text-left px-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 mb-1">JenisWilayah</label>
+            <select id="swal-area-type" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none">
+              ${typeOptionsHtml}
+            </select>
+          </div>
+          <div id="swal-parent-container" class="hidden">
+            <label id="swal-parent-label" class="block text-xs font-semibold text-gray-500 mb-1">Kawasan Tanggungjawab</label>
+            <select id="swal-area-parent" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none"></select>
+          </div>
+          <div id="swal-no-container" class="hidden">
+            <label class="block text-xs font-semibold text-gray-500 mb-1">RT/RW</label>
+            <input id="swal-area-no" type="number" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none" placeholder="NyatakaneRT/RW Contohnya 1, 2">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 mb-1">KodWilayah</label>
+            <input id="swal-area-id" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none" placeholder="Kod Contohnya AMP-01, TAM-02">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 mb-1">NamaWilayah</label>
+            <input id="swal-area-name" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none" placeholder="Nama Kawasan">
+          </div>
+        </div>`,
+      focusConfirm: false,
+      showCancelButton: true,
+      confirmButtonText: 'Simpan',
+      cancelButtonText: 'Batal',
+      didOpen: () => {
+        const typeSelect = document.getElementById('swal-area-type');
+        const parentContainer = document.getElementById('swal-parent-container');
+        const parentLabel = document.getElementById('swal-parent-label');
+        const parentSelect = document.getElementById('swal-area-parent');
+        const noContainer = document.getElementById('swal-no-container');
+
+        const updateFields = () => {
+          const type = typeSelect.value;
+          if (type === 'Province') {
+            parentContainer.classList.add('hidden');
+            noContainer.classList.add('hidden');
+          } else if (type === 'District') {
+            parentContainer.classList.remove('hidden');
+            parentLabel.innerText = 'Kawasan TanggungjawabS (Province)';
+            noContainer.classList.add('hidden');
+            parentSelect.innerHTML = (settingsDataCache.provinces || [])
+              .map(p => `<option value="${p.id}">${p.name} (${p.id})</option>`).join('') || '<option value="">Tiada DataS</option>';
+          } else if (type === 'SubDistrict') {
+            parentContainer.classList.remove('hidden');
+            parentLabel.innerText = 'Kawasan TanggungjawabR (District)';
+            noContainer.classList.add('hidden');
+            parentSelect.innerHTML = (settingsDataCache.districts || [])
+              .map(d => `<option value="${d.id}">${d.name} (${d.id})</option>`).join('') || '<option value="">Tiada DataR</option>';
+          } else if (type === 'Village') {
+            parentContainer.classList.remove('hidden');
+            parentLabel.innerText = 'Kawasan TanggungjawabR (Sub-district)';
+            noContainer.classList.remove('hidden');
+            parentSelect.innerHTML = (settingsDataCache.subDistricts || [])
+              .map(sd => `<option value="${sd.id}">${sd.name} (${sd.id})</option>`).join('') || '<option value="">Tiada DataR</option>';
+          }
+        };
+
+        typeSelect.addEventListener('change', updateFields);
+        updateFields();
+      },
+      preConfirm: () => {
+        const type = document.getElementById('swal-area-type').value;
+        const id = document.getElementById('swal-area-id').value.trim();
+        const name = document.getElementById('swal-area-name').value.trim();
+        const parentContainer = document.getElementById('swal-parent-container');
+        const parentId = parentContainer.classList.contains('hidden') ? '' : document.getElementById('swal-area-parent').value;
+        const noContainer = document.getElementById('swal-no-container');
+        const no = noContainer.classList.contains('hidden') ? '' : document.getElementById('swal-area-no').value.trim();
+
+        if (!id) { Swal.showValidationMessage('Sila IsiKodWilayah'); return false; }
+        if (!name) { Swal.showValidationMessage('Sila masukkan namaWilayah'); return false; }
+        if (type !== 'Province' && !parentId) { Swal.showValidationMessage('Sila PilihKawasan Tanggungjawab'); return false; }
+        if (type === 'Village' && !no) { Swal.showValidationMessage('Sila IsieyangKP'); return false; }
+
+        return { type, id, name, parentId, no };
+      }
+    }).then((result) => {
+      if (result.isConfirmed) {
+        Swal.fire({ title: 'Sedang memproses...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+        google.script.run
+          .withSuccessHandler((res) => {
+            if (res.success) {
+              Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false });
+              loadSettingsData();
+            } else {
+              Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+            }
+          })
+          .saveArea(result.value.type, { ...result.value, username: currentUser.username, userLevel: currentUser.level });
+      }
+    });
+  }
+
+  function editArea(type, id, name, passedParentId) {
+    let noVal = '';
+    let parentVal = passedParentId || '';
+    
+    if (!name && settingsDataCache) {
+      if (type === 'Province' && settingsDataCache.provinces) {
+        const p = settingsDataCache.provinces.find(x => x.id === id);
+        if (p) name = p.name;
+      } else if (type === 'District' && settingsDataCache.districts) {
+        const d = settingsDataCache.districts.find(x => x.id === id && (!passedParentId || x.provId === passedParentId));
+        if (d) name = d.name;
+      } else if (type === 'SubDistrict' && settingsDataCache.subDistricts) {
+        const sd = settingsDataCache.subDistricts.find(x => x.id === id && (!passedParentId || x.distId === passedParentId));
+        if (sd) name = sd.name;
+      } else if (type === 'Village' && settingsDataCache.villages) {
+        const v = settingsDataCache.villages.find(x => x.id === id && (!passedParentId || x.subDistId === passedParentId));
+        if (v) name = v.name;
+      }
+    }
+    name = name || '';
+    
+    if (type === 'Village' && settingsDataCache.villages) {
+      const v = settingsDataCache.villages.find(x => x.id === id && (!passedParentId || x.subDistId === passedParentId));
+      if (v) { noVal = v.no; parentVal = v.subDistId; }
+    } else if (type === 'SubDistrict' && settingsDataCache.subDistricts) {
+      const sd = settingsDataCache.subDistricts.find(x => x.id === id && (!passedParentId || x.distId === passedParentId));
+      if (sd) { parentVal = sd.distId; }
+    } else if (type === 'District' && settingsDataCache.districts) {
+      const d = settingsDataCache.districts.find(x => x.id === id && (!passedParentId || x.provId === passedParentId));
+      if (d) { parentVal = d.provId; }
+    }
+
+    const showParent = type !== 'Province';
+    const showNo = type === 'Village';
+
+    let parentOptionsHtml = '';
+    if (type === 'District') {
+      parentOptionsHtml = (settingsDataCache.provinces || []).map(p => `<option value="${p.id}"${p.id === parentVal ? ' selected' : ''}>${p.name}</option>`).join('');
+    } else if (type === 'SubDistrict') {
+      parentOptionsHtml = (settingsDataCache.districts || []).map(d => `<option value="${d.id}"${d.id === parentVal ? ' selected' : ''}>${d.name}</option>`).join('');
+    } else if (type === 'Village') {
+      parentOptionsHtml = (settingsDataCache.subDistricts || []).map(sd => `<option value="${sd.id}"${sd.id === parentVal ? ' selected' : ''}>${sd.name}</option>`).join('');
+    }
+
+    Swal.fire({
+      title: 'SuntingDataWilayah',
+      html: `
+        <div class="space-y-4 text-left px-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 mb-1">KodWilayah</label>
+            <input id="swal-area-id-edit" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none" value="${id}">
+          </div>
+          ${showParent ? `
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 mb-1">Kawasan Tanggungjawab</label>
+            <select id="swal-area-parent-edit" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none">
+              ${parentOptionsHtml}
+            </select>
+          </div>` : ''}
+          ${showNo ? `
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 mb-1">RT/RW</label>
+            <input id="swal-area-no-edit" type="number" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none" value="${noVal}">
+          </div>` : ''}
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 mb-1">NamaWilayah</label>
+            <input id="swal-area-name-edit" class="swal2-input w-full m-0 text-sm py-2 px-3 h-10 border border-gray-300 rounded-lg outline-none" value="${name}">
+          </div>
+        </div>`,
+      focusConfirm: false,
+      showCancelButton: true,
+      confirmButtonText: 'Simpan',
+      cancelButtonText: 'Batal',
+      preConfirm: () => {
+        const idSunting = document.getElementById('swal-area-id-edit').value.trim();
+        const nameSunting = document.getElementById('swal-area-name-edit').value.trim();
+        const parentId = showParent ? document.getElementById('swal-area-parent-edit').value : '';
+        const no = showNo ? document.getElementById('swal-area-no-edit').value.trim() : '';
+
+        if (!idSunting) { Swal.showValidationMessage('Sila IsiKodWilayah'); return false; }
+        if (!nameSunting) { Swal.showValidationMessage('Sila masukkan namaWilayah'); return false; }
+        if (showNo && !no) { Swal.showValidationMessage('Sila IsieyangKP'); return false; }
+
+        return {
+          type:   type,
+          oldId:  id,
+          oldParentId: passedParentId || '',
+          id:     idSunting,
+          name:   nameSunting,
+          parentId: parentId,
+          no:     no,
+          action: 'edit'
+        };
+      }
+    }).then((result) => {
+      if (result.isConfirmed) {
+        Swal.fire({ title: 'Sedang memproses...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+        google.script.run
+          .withSuccessHandler((res) => {
+            if (res.success) {
+              Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false });
+              loadSettingsData();
+            } else {
+              Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+            }
+          })
+          .saveArea(result.value.type, { ...result.value, username: currentUser.username, userLevel: currentUser.level });
+      }
+    });
+  }
+
+  function deleteArea(type, id, parentId) {
+    Swal.fire({
+      title: 'PadamWilayah?',
+      text: 'Adakah anda mahuPadamDataWilayahiniYaatauTidak? Tindakan ini tidak boleh dibatalkan',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Ya, Padam',
+      cancelButtonText: 'Batal'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        Swal.fire({ title: 'Sedang memproses...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+        google.script.run
+          .withSuccessHandler((res) => {
+            if (res.success) {
+              Swal.fire({ icon: 'success', title: 'PadamBerjaya', timer: 1500, showConfirmButton: false });
+              loadSettingsData();
+            } else {
+              Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+            }
+          })
+          .saveArea(type, { action: 'delete', id: id, parentId: parentId || '', username: currentUser.username, userLevel: currentUser.level });
+      }
+    });
+  }
+
+  let activePermissionsCache = null;
+
+  function updateUserFormRoleOptions(perms) {
+    const roleSelect = document.getElementById('frmRole');
+    if (!roleSelect) return;
+
+    const roleLabels = {
+      'Admin':   'Pentadbir (Admin)',
+      'Officer': 'Pegawai (Officer)',
+      'Viewer':  'Pelawat (Viewer)'
+    };
+
+    const roles = Object.keys(perms);
+    let html = '';
+    roles.forEach(role => {
+      const label = roleLabels[role] || role;
+      html += `<option value="${role}">${label}</option>`;
+    });
+
+    const prevValue = roleSelect.value;
+    roleSelect.innerHTML = html;
+    if (roles.includes(prevValue)) {
+      roleSelect.value = prevValue;
+    } else if (roles.includes('Officer')) {
+      roleSelect.value = 'Officer';
+    } else if (roles.length > 0) {
+      roleSelect.value = roles[0];
+    }
+  }
+
+  function renderPermissionsTable(perms) {
+    activePermissionsCache = perms;
+    const tbody = document.getElementById('permissionsTableBody');
+    if (!tbody) return;
+
+    updateUserFormRoleOptions(perms);
+
+    const standardRoles = ['Admin', 'Officer', 'Viewer'];
+    const roleLabels = {
+      'Admin':   'Pentadbir (Admin)',
+      'Officer': 'Pegawai (Officer)',
+      'Viewer':  'Pelawat (Viewer)'
+    };
+
+    let html = '';
+    const roles = Object.keys(perms);
+    const isCentral = currentUser && currentUser.level === 'Central';
+
+    roles.forEach(role => {
+      const p = perms[role] || { population: false, idcard: false, grouping: false, finance: false, report: false };
+      
+      const isAdmin = role === 'Admin';
+      const disabledAttr = isAdmin ? 'disabled checked' : '';
+
+      const label = roleLabels[role] || role;
+      
+      let deleteAction = '';
+      if (isCentral && !standardRoles.includes(role)) {
+        deleteAction = `
+          <button onclick="deleteRole('${role}')" class="bg-rose-500 hover:bg-rose-600 text-white p-1.5 rounded-lg transition-colors inline-flex items-center justify-center shadow-sm" title="Padam"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+        `;
+      }
+
+      html += `
+        <tr class="hover:bg-gray-50/50 transition-colors">
+          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 flex items-center justify-between">
+            <span>${label}</span>
+            ${deleteAction}
+          </td>
+          <td class="px-4 py-4 text-center">
+            <input type="checkbox" id="perm-${role}-population" ${p.population ? 'checked' : ''} ${disabledAttr} class="rounded text-blue-600 focus:ring-blue-500 h-4 w-4 border-gray-300">
+          </td>
+          <td class="px-4 py-4 text-center">
+            <input type="checkbox" id="perm-${role}-idcard" ${p.idcard ? 'checked' : ''} ${disabledAttr} class="rounded text-blue-600 focus:ring-blue-500 h-4 w-4 border-gray-300">
+          </td>
+          <td class="px-4 py-4 text-center">
+            <input type="checkbox" id="perm-${role}-grouping" ${p.grouping ? 'checked' : ''} ${disabledAttr} class="rounded text-blue-600 focus:ring-blue-500 h-4 w-4 border-gray-300">
+          </td>
+          <td class="px-4 py-4 text-center">
+            <input type="checkbox" id="perm-${role}-finance" ${p.finance ? 'checked' : ''} ${disabledAttr} class="rounded text-blue-600 focus:ring-blue-500 h-4 w-4 border-gray-300">
+          </td>
+          <td class="px-4 py-4 text-center">
+            <input type="checkbox" id="perm-${role}-report" ${p.report ? 'checked' : ''} ${disabledAttr} class="rounded text-blue-600 focus:ring-blue-500 h-4 w-4 border-gray-300">
+          </td>
+        </tr>`;
+    });
+
+    tbody.innerHTML = html;
+  }
+
+  function addNewRole() {
+    Swal.fire({
+      title: 'TambahPerananBaru',
+      input: 'text',
+      inputLabel: 'Nama Peranan (ataubahasa Thai)',
+      inputPlaceholder: 'Contohnya Supervisor, Manager, Auditor',
+      showCancelButton: true,
+      confirmButtonText: 'Tambah',
+      cancelButtonText: 'Batal',
+      inputValidator: (value) => {
+        if (!value) {
+          return 'Sila nyatakanNama Peranan';
+        }
+        const trimmed = value.trim();
+        if (activePermissionsCache && activePermissionsCache[trimmed]) {
+          return 'adaPeranan inisudahdalamSistem';
+        }
+      }
+    }).then((result) => {
+      if (result.isConfirmed) {
+        const newRole = result.value.trim();
+        if (!activePermissionsCache) {
+          activePermissionsCache = {};
+        }
+        activePermissionsCache[newRole] = {
+          population: false,
+          idcard: false,
+          grouping: false,
+          finance: false,
+          report: false
+        };
+        renderPermissionsTable(activePermissionsCache);
+      }
+    });
+  }
+  window.addNewRole = addNewRole;
+
+  function deleteRole(role) {
+    Swal.fire({
+      title: `PadamPeranan ${role}?`,
+      text: `padaatauTidakMahuPadamPeranan ini?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Ya, Padam',
+      cancelButtonText: 'Batal'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        if (activePermissionsCache && activePermissionsCache[role]) {
+          delete activePermissionsCache[role];
+          renderPermissionsTable(activePermissionsCache);
+        }
+      }
+    });
+  }
+  window.deleteRole = deleteRole;
+
+  function savePermissionsFromUI() {
+    if (!activePermissionsCache) return;
+    const roles = Object.keys(activePermissionsCache);
+    const newPerms = {};
+
+    roles.forEach(role => {
+      if (role === 'Admin') {
+        newPerms[role] = { population: true, idcard: true, grouping: true, finance: true, report: true };
+      } else {
+        newPerms[role] = {
+          population: document.getElementById(`perm-${role}-population`).checked,
+          idcard:     document.getElementById(`perm-${role}-idcard`).checked,
+          grouping:   document.getElementById(`perm-${role}-grouping`).checked,
+          finance:    document.getElementById(`perm-${role}-finance`).checked,
+          report:     document.getElementById(`perm-${role}-report`).checked
+        };
+      }
+    });
+
+    Swal.fire({ title: 'SedangSimpanHak Akses...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res.success) {
+          Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false });
+          // eteTetapanBaruutama Dashboard 
+          if (typeof window.initDashboard === 'function') {
+            window.initDashboard();
+          }
+        } else {
+          Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+        }
+      })
+      .withFailureHandler(function(err) {
+        Swal.fire({ icon: 'error', title: 'Terdapat ralat', text: err.message });
+      })
+      .saveMenuPermissions(newPerms);
+  }
+</script>

@@ -1,0 +1,64 @@
+<div id="verify2FAView" class="hidden flex items-center justify-center min-h-screen px-4 bg-gradient-to-br from-green-50 to-gray-100">
+  <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md text-center border border-white/50">
+    <div class="bg-gradient-to-tr from-green-500 to-green-400 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5 shadow-lg shadow-green-500/30 transform rotate-3">
+      <svg class="w-8 h-8 text-white -rotate-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+    </div>
+    <h2 class="text-2xl font-semibold text-gray-900 mb-2 tracking-tight">Verifikasi 2 Langkah</h2>
+    <p class="text-sm text-gray-500 mb-8">Demi keamanan, masukkan 6 digit kode verifikasi yang telah dikirim ke perangkat Anda.</p>
+    
+    <form id="2faForm" onsubmit="handle2FA(event)" class="space-y-6">
+      <div>
+        <input class="block w-full text-center text-3xl tracking-[0.75em] font-mono rounded-xl border-gray-200 shadow-sm focus:border-green-500 focus:ring-green-500/20 p-4 border bg-gray-50/50 transition-all outline-none" id="code2fa" type="text" maxlength="6" placeholder="------" oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
+        <p class="text-xs text-gray-400 mt-3">(Kode telah berhasil dikirim ke perangkat Anda)</p>
+      </div>
+      <div class="space-y-3 mt-8">
+        <button class="w-full flex justify-center py-3 px-4 border border-transparent rounded-xl shadow-md shadow-green-500/20 text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-4 focus:ring-green-500/20 transition-all active:scale-[0.98]" type="submit" id="verifyBtn">
+          Verifikasi Kode
+        </button>
+        <button type="button" onclick="showLogin()" class="w-full text-sm font-medium text-gray-500 hover:text-gray-700 py-2 transition-colors">
+          Kembali ke halaman masuk
+        </button>
+      </div>
+    </form>
+    
+  </div>
+</div>
+
+<script>
+  // Fungsi untukPeriksaKod 2FA masih Backend
+  function handle2FA(e) {
+    e.preventDefault();
+    const btn = document.getElementById('verifyBtn');
+    const originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = 'Memeriksa...';
+    
+    const code = document.getElementById('code2fa').value;
+    
+    google.script.run
+      .withSuccessHandler(function(response) {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+        
+        if(response.success) {
+          Swal.fire({
+            icon: 'success',
+            title: 'Verifikasi Berjaya',
+            text: 'Selamat datang di Sistem Manajemen Data Sekolah',
+            timer: 1500,
+            showConfirmButton: false
+          });
+          setTimeout(initDashboard, 1500);
+        } else {
+          Swal.fire({
+            icon: 'error',
+            title: 'Kode Tidak Valid',
+            text: response.message,
+            confirmButtonColor: '#10b981',
+            confirmButtonText: 'Coba Lagi'
+          });
+        }
+      })
+      .verify2FACode(currentUser.username, code);
+  }
+</script>

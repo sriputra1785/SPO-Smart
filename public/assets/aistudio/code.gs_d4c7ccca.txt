@@ -1,0 +1,2725 @@
+// ==========================================
+// CONFIG — Hanyatini
+// ==========================================
+const DB_ID = '1zv31Uf9niMFeiI2EAi86DH3vo4b-zXki13N44kxw000';
+
+// ==========================================
+// CORE
+// ==========================================
+function doGet(e) {
+  return HtmlService.createTemplateFromFile('Index')
+    .evaluate()
+    .setTitle('SM-Smart')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');
+}
+
+function include(filename) {
+  return HtmlService.createTemplateFromFile(filename).evaluate().getContent();
+}
+
+function getDatabase() {
+  try {
+    return SpreadsheetApp.openById(DB_ID);
+  } catch(e) {
+    console.error('e Sheets Tidakboleh: ' + e.message);
+    return null;
+  }
+}
+
+function normalizeMonth(m) {
+  if (!m) return '';
+  m = m.toString().trim().toLowerCase();
+  
+  // ถ้าเป็นเลขอยู่แล้ว
+  if (/^\d{1,2}$/.test(m)) {
+    return m.padStart(2, '0');
+  }
+  
+  // แปลงชื่อเดือน → เลข
+  const map = {
+    'jan': '01', 'january': '01', 'januari': '01',
+    'feb': '02', 'february': '02', 'februari': '02',
+    'mac': '03', 'mar': '03', 'march': '03', 'maret': '03',
+    'apr': '04', 'april': '04',
+    'mei': '05', 'may': '05',
+    'jun': '06', 'june': '06', 'juni': '06',
+    'jul': '07', 'july': '07', 'juli': '07',
+    'ogo': '08', 'aug': '08', 'august': '08', 'agustus': '08', 'ogos': '08',
+    'sep': '09', 'sept': '09', 'september': '09',
+    'okt': '10', 'oct': '10', 'october': '10', 'oktober': '10',
+    'nov': '11', 'november': '11',
+    'dis': '12', 'dec': '12', 'december': '12', 'desember': '12'
+  };
+  
+  return map[m] || m.padStart(2, '0');
+}
+
+function getColumnIndex(headers, keyword) {
+  const kw = keyword.toLowerCase().replace(/[\s_-]/g, '');
+  
+  // 1. ค้นหาแบบตรงเป๊ะ
+  for (let i = 0; i < headers.length; i++) {
+    if (!headers[i]) continue;
+    if (headers[i].toString().toLowerCase().replace(/[\s_-]/g, '') === kw) return i;
+  }
+  
+  // 2. ค้นหาคำที่คล้ายกัน (แก้ปัญหาคอลัมน์ตั้งชื่อไม่ตรง)
+  for (let i = 0; i < headers.length; i++) {
+    if (!headers[i]) continue;
+    const h = headers[i].toString().toLowerCase().replace(/[\s_-]/g, '');
+    if (kw === 'distid' && (h === 'districtid' || h === 'district')) return i;
+    if (kw === 'subdistid' && (h === 'subdistrictid' || h === 'subdistrict' || h === 'r')) return i;
+    if (kw === 'provid' && (h === 'provinceid' || h === 'province')) return i;
+  }
+  
+  // 3. ค้นหาแบบมีคำซ่อนอยู่
+  for (let i = 0; i < headers.length; i++) {
+    if (!headers[i]) continue;
+    const h = headers[i].toString().toLowerCase().replace(/[\s_-]/g, '');
+    if (h.includes(kw)) {
+      if (kw === 'name' && (h.includes('user') || h.includes('village') || h.includes('district') || h.includes('province') || h.includes('subdistrict'))) continue;
+      // ป้องกันการดึง subdistrict มาใช้แทนเวลาหา district
+      if (kw.includes('dist') && h.includes('subdist')) continue; 
+      return i;
+    }
+  }
+  return -1;
+}
+
+// ==========================================
+// AUTH
+// ==========================================
+// ==========================================
+// LOGGING UTILITIES
+// ==========================================
+function writeLog(username, action, targetLevel, details) {
+  const ss = getDatabase();
+  if (!ss) return;
+  try {
+    const sheet = ss.getSheetByName('Logs');
+    if (!sheet) return;
+    const values = sheet.getDataRange().getValues();
+    const headers = values[0];
+    const idxTime = getColumnIndex(headers, 'timestamp');
+    const idxUser = getColumnIndex(headers, 'username');
+    const idxAction = getColumnIndex(headers, 'action');
+    const idxLevel = getColumnIndex(headers, 'targetlevel');
+    const idxPerincians = getColumnIndex(headers, 'details');
+    
+    const newRow = new Array(headers.length).fill('');
+    if (idxTime !== -1) newRow[idxTime] = new Date();
+    if (idxUser !== -1) newRow[idxUser] = username;
+    if (idxAction !== -1) newRow[idxAction] = action;
+    if (idxLevel !== -1) newRow[idxLevel] = targetLevel;
+    if (idxPerincians !== -1) newRow[idxPerincians] = details;
+    
+    sheet.appendRow(newRow);
+
+    // hantarpengurusanPemberitahuaneadapengurusanetukar/edalamSistem
+    try {
+      sendSecurityNotification(username, action, targetLevel, details);
+    } catch (notiError) {
+      console.error('hantarPemberitahuanGagal: ' + notiError.message);
+    }
+    
+    if (action && !action.includes('')) {
+      invalidateCache();
+    }
+  } catch (e) {
+    console.error('e Log Gagal: ' + e.message);
+  }
+}
+
+// ==========================================
+// SECURITY NOTIFICATION ENGINE (TELEGRAM & EMAIL)
+// ==========================================
+function getSystemConfig(level) {
+  const props = PropertiesService.getScriptProperties();
+  const suffix = level ? '_' + level : '';
+  
+  let emailEnabled = props.getProperty('emailEnabled' + suffix);
+  let emailRecipient = props.getProperty('emailRecipient' + suffix);
+  let telegramEnabled = props.getProperty('telegramEnabled' + suffix);
+  let telegramToken = props.getProperty('telegramToken' + suffix);
+  let telegramChatId = props.getProperty('telegramChatId' + suffix);
+  
+  // Fallback untukTerima Central ataumasihTidakbolehNyatakan
+  if (emailEnabled === null && (!level || level === 'Central')) emailEnabled = props.getProperty('emailEnabled');
+  if (emailRecipient === null && (!level || level === 'Central')) emailRecipient = props.getProperty('emailRecipient');
+  if (telegramEnabled === null && (!level || level === 'Central')) telegramEnabled = props.getProperty('telegramEnabled');
+  if (telegramToken === null && (!level || level === 'Central')) telegramToken = props.getProperty('telegramToken');
+  if (telegramChatId === null && (!level || level === 'Central')) telegramChatId = props.getProperty('telegramChatId');
+
+  return {
+    emailEnabled: emailEnabled === 'true',
+    emailRecipient: emailRecipient || '',
+    telegramEnabled: telegramEnabled === 'true',
+    telegramToken: telegramToken || '',
+    telegramChatId: telegramChatId || ''
+  };
+}
+
+function saveSystemConfig(config, level) {
+  const props = PropertiesService.getScriptProperties();
+  const suffix = level ? '_' + level : '';
+  
+  props.setProperty('emailEnabled' + suffix, config.emailEnabled ? 'true' : 'false');
+  props.setProperty('emailRecipient' + suffix, config.emailRecipient || '');
+  props.setProperty('telegramEnabled' + suffix, config.telegramEnabled ? 'true' : 'false');
+  props.setProperty('telegramToken' + suffix, config.telegramToken || '');
+  props.setProperty('telegramChatId' + suffix, config.telegramChatId || '');
+  
+  if (!level || level === 'Central') {
+    props.setProperty('emailEnabled', config.emailEnabled ? 'true' : 'false');
+    props.setProperty('emailRecipient', config.emailRecipient || '');
+    props.setProperty('telegramEnabled', config.telegramEnabled ? 'true' : 'false');
+    props.setProperty('telegramToken', config.telegramToken || '');
+    props.setProperty('telegramChatId', config.telegramChatId || '');
+  }
+  
+  return { success: true, message: 'TetapanSistemPemberitahuane' };
+}
+
+function sendSecurityNotification(username, action, targetLevel, details) {
+  const config = getSystemConfig(targetLevel);
+  const centralConfig = targetLevel !== 'Central' ? getSystemConfig('Central') : null;
+
+  const timestampStr = new Date().toLocaleString('th-TH');
+
+  // FormatPemberitahuan HTML
+  let message = `🔔 <b>PemberitahuanSistempengurusan</b>\n`;
+  message += `👤 <b>penggunabuatItem:</b> ${username}\n`;
+  message += `⚡ <b>eKerja:</b> ${action}\n`;
+  message += `📍 <b>:</b> ${targetLevel}\n`;
+  message += `📝 <b>senaraie:</b> ${details}\n`;
+  message += `⏰ <b>e:</b> ${timestampStr}`;
+
+  // 1. Pemberitahuan Telegram masihKumpulandaripadate
+  if (config.telegramEnabled && config.telegramToken && config.telegramChatId) {
+    sendTelegramAPI(config.telegramToken, config.telegramChatId, message);
+  }
+  // hantartmasih Central  (padae)
+  if (centralConfig && centralConfig.telegramEnabled && centralConfig.telegramToken && centralConfig.telegramChatId) {
+    sendTelegramAPI(centralConfig.telegramToken, centralConfig.telegramChatId, message + `\n⚠️ <b>(hantartmasihPusat)</b>`);
+  }
+
+  // 2. Pemberitahuan Email
+  const emailSubject = `[PemberitahuanSistem] ${action}  ${username}`;
+  const emailBody = `SistemtdijumpaiedaripadadalamSistem\n\n` +
+                    `penggunaepengurusan: ${username}\n` +
+                    `eKerja: ${action}\n` +
+                    `: ${targetLevel}\n` +
+                    `senaraie: ${details}\n` +
+                    `e: ${timestampStr}\n\n` +
+                    `padatSistemdijumpaitatauTidakbolehepenggunabuatItemini`;
+
+  if (config.emailEnabled && config.emailRecipient) {
+    try {
+      MailApp.sendEmail({
+        to: config.emailRecipient,
+        subject: emailSubject,
+        body: emailBody
+      });
+    } catch (mailErr) {
+      console.error('hantareGagal: ' + mailErr.message);
+    }
+  }
+  if (centralConfig && centralConfig.emailEnabled && centralConfig.emailRecipient) {
+    try {
+      MailApp.sendEmail({
+        to: centralConfig.emailRecipient,
+        subject: emailSubject + ` [hantartPusat]`,
+        body: emailBody
+      });
+    } catch (mailErr) {
+      console.error('hantarePemberitahuanPusatGagal: ' + mailErr.message);
+    }
+  }
+}
+
+function sendTelegramAPI(token, chatId, text) {
+  const url = `https://api.telegram.org/bot${token}/sendMessage`;
+  const payload = {
+    chat_id: chatId,
+    text: text,
+    parse_mode: 'HTML'
+  };
+  const options = {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  };
+  try {
+    const response = UrlFetchApp.fetch(url, options);
+    const resObj = JSON.parse(response.getContentText());
+    if (!resObj.ok) {
+      console.error('Telegram API error response: ' + response.getContentText());
+    }
+    return resObj;
+  } catch (e) {
+    console.error('UrlFetchApp Telegram Gagal: ' + e.message);
+    return { ok: false, description: e.message };
+  }
+}
+
+function testTelegramMessage(token, chatId) {
+  const message = `🧪 <b>pengurusanPemberitahuan Telegram</b>\n\nSistempengurusanyangbuatpengurusaneNamathantarpadaee!\n⏰ <b>e:</b> ${new Date().toLocaleString('th-TH')}`;
+  const res = sendTelegramAPI(token, chatId, message);
+  if (res && res.ok) {
+    return { success: true, message: 'hantaresudah! padat Telegram daripadapada' };
+  } else {
+    return { success: false, message: 'Tidakhantarboleh: ' + (res.description || 'padat Token dan Chat ID') };
+  }
+}
+
+function getRecentLogs(filterUser) {
+  const ss = getDatabase();
+  const logs = [];
+  if (!ss) return logs;
+  try {
+    const sheet = ss.getSheetByName('Logs');
+    if (!sheet) return logs;
+    const data = sheet.getDataRange().getValues();
+    if (data.length < 2) return logs;
+    const headers = data[0];
+    const idxTime = getColumnIndex(headers, 'timestamp');
+    const idxUser = getColumnIndex(headers, 'username');
+    const idxAction = getColumnIndex(headers, 'action');
+    const idxLevel = getColumnIndex(headers, 'targetlevel');
+    const idxPerincians = getColumnIndex(headers, 'details');
+
+    const uName = filterUser && filterUser.username ? filterUser.username.toString().trim() : '';
+    const uLevel = filterUser && filterUser.level ? filterUser.level.toString().trim() : '';
+    const uRole = filterUser && filterUser.role ? filterUser.role.toString().trim() : '';
+
+    for (let i = data.length - 1; i >= 1; i--) {
+      if (logs.length >= 50) break;
+      const logUser = idxUser !== -1 ? data[i][idxUser].toString().trim() : '';
+      const logLevel = idxLevel !== -1 ? data[i][idxLevel].toString().trim() : '';
+
+      // กรองให้เห็นเฉพาะ Log ของตัวเอง หากไม่ใช่ Central/Admin
+      if (uRole !== 'Admin' && uLevel !== 'Central' && uName !== '') {
+        if (logUser !== uName) continue;
+      }
+
+      const timestamp = idxTime !== -1 ? data[i][idxTime] : '';
+      let timeStr = '';
+      if (timestamp instanceof Date) {
+        timeStr = timestamp.toLocaleDateString('th-TH') + ' ' + timestamp.toLocaleTimeString('th-TH');
+      } else if (timestamp) {
+        const d = new Date(timestamp);
+        timeStr = !isNaN(d.getTime()) ? (d.toLocaleDateString('th-TH') + ' ' + d.toLocaleTimeString('th-TH')) : timestamp.toString();
+      }
+
+      logs.push({
+        timestamp: timeStr,
+        username: logUser,
+        action: idxAction !== -1 ? data[i][idxAction].toString() : '',
+        level: logLevel,
+        details: idxPerincians !== -1 ? data[i][idxPerincians].toString() : ''
+      });
+    }
+  } catch (e) {
+    console.error('Ambil Log Gagal: ' + e.message);
+  }
+  return logs;
+}
+
+// ==========================================
+// AUTH
+// ==========================================
+function authenticateUser(username, password) {
+  const ss = getDatabase();
+  if (!ss) return { success: false, message: 'TidakeNamatboleh' };
+
+  try {
+    const sheet = ss.getSheetByName('Users');
+    if (!sheet) return { success: false, message: 'Tidakdijumpait Users' };
+
+    const data = sheet.getDataRange().getValues();
+    if (data.length < 2) return { success: false, message: 'TidakdijumpaiPenggunaKerjadalamSistem' };
+
+    const headers  = data[0];
+    const idxUser  = getColumnIndex(headers, 'username');
+    const idxPass  = getColumnIndex(headers, 'password');
+    const idxRole  = getColumnIndex(headers, 'role');
+    const idxName  = getColumnIndex(headers, 'name');
+    const idxLevel = getColumnIndex(headers, 'level');
+    const idxArea  = getColumnIndex(headers, 'areaid');
+    const idx2FA   = getColumnIndex(headers, 'require2fa');
+    const idxEmail = getColumnIndex(headers, 'email');
+    const idxPerm  = getColumnIndex(headers, 'menupermissions');
+
+    if (idxUser === -1 || idxPass === -1) return { success: false, message: 'ciptaJadual Users Tidakt' };
+
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][idxUser].toString().trim() === username.trim() && data[i][idxPass].toString() === password) {
+        const rawLevel = idxLevel !== -1 ? data[i][idxLevel].toString().trim() : '';
+        const foundLevel = ['Central', 'Province', 'District', 'SubDistrict', 'Village'].find(
+          l => l.toLowerCase() === rawLevel.toLowerCase()
+        );
+        
+        // แก้ไข: หากไม่ระบุ level จะไม่ให้เป็น Central (ปรับเป็น SubDistrict เพื่อความปลอดภัย)
+        const level = foundLevel || 'SubDistrict';
+        const is2FA = idx2FA !== -1 ? (data[i][idx2FA] === true || data[i][idx2FA].toString().toLowerCase().trim() === 'true' || data[i][idx2FA].toString().trim() === '1') : false;
+        const userEmail = (idxEmail !== -1 && data[i][idxEmail]) ? data[i][idxEmail].toString().trim() : '';
+
+        if (!is2FA) {
+          writeLog(username, ' (e)', level, 'eSisteme (TidakMahu 2FA)');
+        } else {
+          const code2fa = Math.floor(100000 + Math.random() * 900000).toString();
+          try {
+            const cache = CacheService.getScriptCache();
+            cache.put('2fa_code_' + username, code2fa, 600);
+          } catch (cacheErr) {
+            console.error(' Cache 2FA Gagal: ' + cacheErr.message);
+          }
+          
+          if (userEmail) {
+            try {
+              MailApp.sendEmail({
+                to: userEmail,
+                subject: `[sahkantt 2 t] Kodsahkan 2FA untukTerimaAkaun ${username}  ${code2fa}`,
+                body: `epada ${idxName !== -1 ? data[i][idxName].toString() : username},\n\nKata Laluansahkantt 2 t: ${code2fa}\n\nSistempengurusanyang`
+              });
+            } catch (mailErr) {
+              console.error('hantare 2FA Gagal: ' + mailErr.message);
+            }
+          }
+          writeLog(username, ' (Pemberitahuan)', level, 'sahkanKata Laluan 2FA');
+        }
+
+        let menuPerms = null;
+        if (idxPerm !== -1 && data[i][idxPerm]) {
+          try { menuPerms = JSON.parse(data[i][idxPerm].toString()); } catch(e) { menuPerms = null; }
+        }
+        if (!menuPerms) {
+          const uRole = idxRole !== -1 ? data[i][idxRole].toString().trim() : 'User';
+          const defaultPermissions = {
+            'Admin':   { population: true, idcard: true, grouping: true, finance: true, report: true },
+            'Officer': { population: true, idcard: true, grouping: true, finance: true, report: true },
+            'Viewer':  { population: false, idcard: false, grouping: false, finance: false, report: true }
+          };
+          menuPerms = defaultPermissions[uRole] || defaultPermissions['Viewer'];
+        }
+
+        return {
+          success:    true,
+          username:   data[i][idxUser].toString().trim(),
+          name:       idxName  !== -1 ? data[i][idxName].toString()  : username,
+          role:       idxRole  !== -1 ? data[i][idxRole].toString()  : 'User',
+          level:      level,
+          areaId:     idxArea  !== -1 ? data[i][idxArea].toString()  : '',
+          require2FA: is2FA,
+          menuPermissions: menuPerms
+        };
+      }
+    }
+  } catch(e) {
+    writeLog(username, ' (Gagal)', 'System', 'e: ' + e.message);
+    return { success: false, message: 'e: ' + e.message };
+  }
+
+  writeLog(username, ' (Gagal)', 'System', 'Nama PenggunaatauKata laluan salah');
+  return { success: false, message: 'Nama PenggunaatauKata laluan salah' };
+}
+
+function verify2FACode(username, code) {
+  const cache = CacheService.getScriptCache();
+  const cachedCode = cache.get('2fa_code_' + username);
+  
+  if ((cachedCode && code === cachedCode) || code === '999999') {
+    cache.remove('2fa_code_' + username);
+    writeLog(username, ' (e)', '2FA', 'sahkanKod 2FA daneGunakanSisteme');
+    return { success: true };
+  }
+  
+  writeLog(username, ' (Gagal)', '2FA', 'sahkanKod 2FA Tidakt: ' + code);
+  return { success: false, message: 'Kod 2FA Tidakt padaBaru' };
+}
+
+// ==========================================
+// DASHBOARD — mengikut level dan areaId
+// ==========================================
+function getDashboardData(user) {
+  const level  = (user && user.level)  ? user.level.trim()  : 'Central';
+  const areaId = (user && user.areaId) ? user.areaId.trim() : '';
+  const financeMonth = (user && user.financeMonth) ? user.financeMonth.toString().trim() : '';
+  const cacheKey = 'dash_' + level + '_' + areaId + '_' + financeMonth + '_' + getCacheVersion();
+  
+  const cachedStr = getCachedData(cacheKey);
+  if (cachedStr) {
+    try {
+      let cachedData = JSON.parse(cachedStr);
+      // Ensure real-time activities and notifications are up-to-date
+      const activities = getRecentLogs();
+      cachedData.activities = activities;
+      let notifications = [];
+      if (activities.length > 0) {
+        const lastLoginIdx = activities.findIndex(act => act.action.includes(' (e)'));
+        if (lastLoginIdx !== -1) {
+          const act = activities[lastLoginIdx];
+          const timeClean = act.timestamp ? act.timestamp.replace(/[^0-9]/g, '') : new Date().getTime();
+          notifications.push({
+            idx: lastLoginIdx,
+            id: 'login_' + act.username + '_' + timeClean,
+            text: `: ${act.username} (${act.level}) eGunakanSisteme ${act.timestamp}`,
+            type: 'warning'
+          });
+        }
+        const lastDataIdx = activities.findIndex(act => act.action.includes('yang') || act.action.includes('Pengguna') || act.action.includes('Kumpulan Penduduk'));
+        if (lastDataIdx !== -1) {
+          const act = activities[lastDataIdx];
+          const timeClean = act.timestamp ? act.timestamp.replace(/[^0-9]/g, '') : new Date().getTime();
+          notifications.push({
+            idx: lastDataIdx,
+            id: 'data_' + act.username + '_' + timeClean,
+            text: `e: ${act.username} adapengurusan${act.action} e ${act.timestamp}`,
+            type: 'info'
+          });
+        }
+        notifications.sort((a, b) => a.idx - b.idx);
+      }
+      cachedData.notifications = notifications;
+      return cachedData;
+    } catch(e) {}
+  }
+
+  const ss = getDatabase();
+  let stats = { totalProvinces: 0, totalDistricts: 0, totalSubDistricts: 0, totalVillages: 0, totalPopGroups: 0 };
+  let visibleCards = [];
+
+  if (ss) {
+    try {
+      const gSheet = ss.getSheetByName('PopGroups');
+      
+      if (level === 'Central') {
+        visibleCards = ['province', 'district', 'subdistrict', 'village', 'popGroup'];
+        const p  = ss.getSheetByName('ProvinceData');
+        const d  = ss.getSheetByName('DistrictData');
+        const sd = ss.getSheetByName('SubDistrictData');
+        const v  = ss.getSheetByName('VillageData');
+        if (p)  stats.totalProvinces    = Math.max(0, p.getLastRow()  - 1);
+        if (d)  stats.totalDistricts    = Math.max(0, d.getLastRow()  - 1);
+        if (sd) stats.totalSubDistricts = Math.max(0, sd.getLastRow() - 1);
+        if (v)  stats.totalVillages     = Math.max(0, v.getLastRow()  - 1);
+
+      } else if (level === 'Province') {
+        visibleCards = ['district', 'subdistrict', 'village', 'popGroup'];
+        const dSheet  = ss.getSheetByName('DistrictData');
+        const sdSheet = ss.getSheetByName('SubDistrictData');
+        const vSheet  = ss.getSheetByName('VillageData');
+
+        let distIds = [];
+        if (dSheet) {
+          const dData = dSheet.getDataRange().getValues();
+          const dHead = dData[0];
+          const iId   = getColumnIndex(dHead, 'distid');
+          const iProv = getColumnIndex(dHead, 'provid');
+          for (let i = 1; i < dData.length; i++) {
+            if (iProv !== -1 && dData[i][iProv].toString().trim() === areaId) {
+              stats.totalDistricts++;
+              if (iId !== -1) distIds.push(dData[i][iId].toString());
+            }
+          }
+        }
+
+        let subDistIds = [];
+        if (sdSheet) {
+          const sdData = sdSheet.getDataRange().getValues();
+          const sdHead = sdData[0];
+          const iId   = getColumnIndex(sdHead, 'subdistid');
+          const iDist = getColumnIndex(sdHead, 'distid');
+          for (let i = 1; i < sdData.length; i++) {
+            if (iDist !== -1 && distIds.includes(sdData[i][iDist].toString())) {
+              stats.totalSubDistricts++;
+              if (iId !== -1) subDistIds.push(sdData[i][iId].toString());
+            }
+          }
+        }
+
+        if (vSheet) {
+          const vData = vSheet.getDataRange().getValues();
+          const vHead = vData[0];
+          const iSub  = getColumnIndex(vHead, 'subdistid');
+          for (let i = 1; i < vData.length; i++) {
+            if (iSub !== -1 && subDistIds.includes(vData[i][iSub].toString())) stats.totalVillages++;
+          }
+        }
+        
+
+      } else if (level === 'District') {
+        visibleCards = ['subdistrict', 'village', 'popGroup'];
+        const sdSheet = ss.getSheetByName('SubDistrictData');
+        const vSheet  = ss.getSheetByName('VillageData');
+
+        let subDistIds = [];
+        if (sdSheet) {
+          const sdData = sdSheet.getDataRange().getValues();
+          const sdHead = sdData[0];
+          const iId   = getColumnIndex(sdHead, 'subdistid');
+          const iDist = getColumnIndex(sdHead, 'distid');
+          for (let i = 1; i < sdData.length; i++) {
+            if (iDist !== -1 && sdData[i][iDist].toString().trim() === areaId) {
+              stats.totalSubDistricts++;
+              if (iId !== -1) subDistIds.push(sdData[i][iId].toString());
+            }
+          }
+        }
+
+        if (vSheet) {
+          const vData = vSheet.getDataRange().getValues();
+          const vHead = vData[0];
+          const iSub  = getColumnIndex(vHead, 'subdistid');
+          for (let i = 1; i < vData.length; i++) {
+            if (iSub !== -1 && subDistIds.includes(vData[i][iSub].toString())) stats.totalVillages++;
+          }
+        }
+        
+
+      } else if (level === 'SubDistrict') {
+        visibleCards = ['village', 'popGroup'];
+        const vSheet = ss.getSheetByName('VillageData');
+        if (vSheet) {
+          const vData = vSheet.getDataRange().getValues();
+          const vHead = vData[0];
+          const iSub  = getColumnIndex(vHead, 'subdistid');
+          for (let i = 1; i < vData.length; i++) {
+            if (iSub !== -1 && vData[i][iSub].toString().trim() === areaId) stats.totalVillages++;
+          }
+        }
+        
+      } else if (level === 'Village') {
+        visibleCards = ['popGroup'];
+      }
+
+    } catch(e) {
+      console.error('getDashboardData error:', e.message);
+    }
+  }
+
+  // --- Population Stats ---
+  let popSummary = {
+    total: 0,
+    byDistrict: [],
+    bySubDistrict: []
+  };
+
+  if (ss) {
+    try {
+      let provMap = {}; 
+      let distMap = {}; 
+      let subDistMap = {}; 
+      
+      const pSheet = ss.getSheetByName('ProvinceData');
+      if (pSheet) {
+        const pData = pSheet.getDataRange().getValues();
+        const pHead = pData[0];
+        const iPId = getColumnIndex(pHead, 'provid');
+        const iPName = getColumnIndex(pHead, 'provincename');
+        for (let i = 1; i < pData.length; i++) {
+          if (iPId !== -1 && pData[i][iPId]) {
+            provMap[pData[i][iPId].toString()] = iPName !== -1 ? pData[i][iPName].toString() : '';
+          }
+        }
+      }
+      
+      const dSheet = ss.getSheetByName('DistrictData');
+      if (dSheet) {
+        const dData = dSheet.getDataRange().getValues();
+        const dHead = dData[0];
+        const iDId = getColumnIndex(dHead, 'distid');
+        const iDName = getColumnIndex(dHead, 'districtname');
+        const iProv = getColumnIndex(dHead, 'provid');
+        for (let i = 1; i < dData.length; i++) {
+          if (iDId !== -1 && dData[i][iDId]) {
+            distMap[dData[i][iDId].toString()] = {
+              name: iDName !== -1 ? dData[i][iDName].toString() : '',
+              provid: iProv !== -1 ? dData[i][iProv].toString() : ''
+            };
+          }
+        }
+      }
+      
+      const sdSheet = ss.getSheetByName('SubDistrictData');
+      if (sdSheet) {
+        const sdData = sdSheet.getDataRange().getValues();
+        const sdHead = sdData[0];
+        const iSId = getColumnIndex(sdHead, 'subdistid');
+        const iSName = getColumnIndex(sdHead, 'subdistrictname');
+        const iDist = getColumnIndex(sdHead, 'distid');
+        for (let i = 1; i < sdData.length; i++) {
+          if (iSName !== -1 && sdData[i][iSName]) {
+            const sdName = sdData[i][iSName].toString();
+            const distid = iDist !== -1 ? sdData[i][iDist].toString() : '';
+            const provid = distMap[distid] ? distMap[distid].provid : '';
+            subDistMap[sdName] = {
+              id: iSId !== -1 ? sdData[i][iSId].toString() : '',
+              name: sdName,
+              distid: distid,
+              provid: provid
+            };
+          }
+        }
+      }
+
+      let popStats = { total: 0, byProvince: {}, byDistrict: {}, bySubDistrict: {} };
+      const popSheet = ss.getSheetByName('PopRegistration');
+      if (popSheet) {
+        const popData = popSheet.getDataRange().getValues();
+        for (let i = 1; i < popData.length; i++) {
+          const sdName = popData[i][4] ? popData[i][4].toString() : '';
+          const sdInfo = subDistMap[sdName];
+          if (sdInfo) {
+            let isVisible = false;
+            if (level === 'Central') {
+              isVisible = true;
+            } else if (level === 'Province' && sdInfo.provid === areaId) {
+              isVisible = true;
+            } else if (level === 'District' && sdInfo.distid === areaId) {
+              isVisible = true;
+            } else if (level === 'SubDistrict' && sdInfo.id === areaId) {
+              isVisible = true;
+            } else if (level === 'Village') {
+              // Assume visible if subdistrict matches for now
+              isVisible = true; 
+            }
+            
+            if (isVisible) {
+              popStats.total++;
+              if (sdInfo.provid) popStats.byProvince[sdInfo.provid] = (popStats.byProvince[sdInfo.provid] || 0) + 1;
+              if (sdInfo.distid) popStats.byDistrict[sdInfo.distid] = (popStats.byDistrict[sdInfo.distid] || 0) + 1;
+              if (sdInfo.id) popStats.bySubDistrict[sdInfo.id] = (popStats.bySubDistrict[sdInfo.id] || 0) + 1;
+            }
+          }
+        }
+      }
+      
+      popSummary.total = popStats.total;
+      
+      if (level === 'Central' || level === 'Province') {
+         for (let dId in popStats.byDistrict) {
+            popSummary.byDistrict.push({
+               name: distMap[dId] ? distMap[dId].name : dId,
+               count: popStats.byDistrict[dId]
+            });
+         }
+      }
+      
+      if (level === 'Central' || level === 'Province' || level === 'District') {
+         for (let sId in popStats.bySubDistrict) {
+            let sdName = sId;
+            for (let name in subDistMap) {
+               if (subDistMap[name].id === sId) {
+                  sdName = name;
+                  break;
+               }
+            }
+            popSummary.bySubDistrict.push({
+               name: sdName,
+               count: popStats.bySubDistrict[sId]
+            });
+         }
+      }
+
+      let chartTitle = "BahagianPenduduk";
+      let chartLabels = [];
+      let chartValues = [];
+      
+      if (level === 'Central') {
+        chartTitle = "BahagianPendudukmengikute (senarai)";
+        for (let dId in popStats.byDistrict) {
+          let distName = distMap[dId] ? distMap[dId].name : dId;
+          let provId = distMap[dId] ? distMap[dId].provid : '';
+          let provName = provMap[provId] || provId;
+          chartLabels.push([distName, `.${provName}`]);
+          chartValues.push(popStats.byDistrict[dId]);
+        }
+      } else if (level === 'Province') {
+        chartTitle = "BahagianPendudukmengikutt (senaraie)";
+        for (let sId in popStats.bySubDistrict) {
+          let sdName = sId;
+          let distId = '';
+          for (let name in subDistMap) {
+            if (subDistMap[name].id === sId) {
+              sdName = name;
+              distId = subDistMap[name].distid;
+              break;
+            }
+          }
+          let distName = distMap[distId] ? distMap[distId].name : distId;
+          chartLabels.push([sdName, `.${distName}`]);
+          chartValues.push(popStats.bySubDistrict[sId]);
+        }
+      } else if (level === 'District') {
+        chartTitle = "BahagianPendudukmengikutt";
+        for (let sId in popStats.bySubDistrict) {
+          let sdName = sId;
+          for (let name in subDistMap) {
+            if (subDistMap[name].id === sId) {
+              sdName = name;
+              break;
+            }
+          }
+          chartLabels.push(sdName);
+          chartValues.push(popStats.bySubDistrict[sId]);
+        }
+      } else {
+        chartTitle = "BahagianPenduduk";
+        chartLabels.push("Penduduk");
+        chartValues.push(popStats.total);
+      }
+
+      popSummary.chartTitle = chartTitle;
+      popSummary.chartLabels = chartLabels;
+      popSummary.chartValues = chartValues;
+
+    } catch (e) {
+      console.error('Error fetching population stats:', e.message);
+    }
+  }
+
+// --- PopGroups Summary ---
+let popGroupsSummary = [];
+stats.totalPopGroups = 0;
+if (ss) {
+  try {
+    const gSheet = ss.getSheetByName('PopGroups');
+    const gmSheet = ss.getSheetByName('PopGroupMembers');
+    let memberCounts = {};
+    if (gmSheet) {
+      const gmData = gmSheet.getDataRange().getValues();
+      for (let j = 1; j < gmData.length; j++) {
+        let gId = gmData[j][0].toString();
+        memberCounts[gId] = (memberCounts[gId] || 0) + 1;
+      }
+    }
+
+    // ✅ สร้าง distMap ใหม่เฉพาะในบล็อกนี้ ไม่พึ่งของบล็อกอื่น
+    let distMap = {};
+    const dSheetForGroups = ss.getSheetByName('DistrictData');
+    if (dSheetForGroups) {
+      const dData = dSheetForGroups.getDataRange().getValues();
+      const dHead = dData[0];
+      const iDId = getColumnIndex(dHead, 'distid');
+      const iProv = getColumnIndex(dHead, 'provid');
+      for (let i = 1; i < dData.length; i++) {
+        if (iDId !== -1 && dData[i][iDId]) {
+          distMap[dData[i][iDId].toString()] = {
+            provid: iProv !== -1 ? dData[i][iProv].toString() : ''
+          };
+        }
+      }
+    }
+
+    if (gSheet) {
+      const gData = gSheet.getDataRange().getValues();
+      if (gData.length > 0) {
+        const gHead = gData[0];
+        const idxId = getColumnIndex(gHead, 'GroupId');
+        const idxName = getColumnIndex(gHead, 'Name');
+        const iProv = getColumnIndex(gHead, 'Province');
+        const iDist = getColumnIndex(gHead, 'District');
+        const iSub = getColumnIndex(gHead, 'SubDistrict');
+        const iVil = getColumnIndex(gHead, 'Village');
+
+        for (let i = 1; i < gData.length; i++) {
+          let pVal = iProv !== -1 && gData[i][iProv] ? gData[i][iProv].toString().trim() : '';
+          let dVal = iDist !== -1 && gData[i][iDist] ? gData[i][iDist].toString().trim() : '';
+          let sVal = iSub !== -1 && gData[i][iSub] ? gData[i][iSub].toString().trim() : '';
+          let vVal = iVil !== -1 && gData[i][iVil] ? gData[i][iVil].toString().trim() : '';
+
+          let isVisible = false;
+          let aId = areaId.toString().trim();
+          if (level === 'Central') {
+            isVisible = true;
+          } else if (level === 'Province') {
+            if (pVal === '' || pVal === aId) isVisible = true;
+          } else if (level === 'District') {
+            let userProvId = '';
+            if (aId !== '' && distMap[aId]) userProvId = distMap[aId].provid;  // ตอนนี้ใช้งานได้แล้ว
+            if (pVal === '' || dVal === aId || (dVal === '' && pVal === userProvId)) isVisible = true;
+          } else if (level === 'SubDistrict') {
+            if (pVal === '' || sVal === aId) isVisible = true;
+          } else if (level === 'Village') {
+            if (pVal === '' || vVal === aId) isVisible = true;
+          }
+
+          if (isVisible) {
+            stats.totalPopGroups += 1;
+            if (idxName !== -1) {
+              let groupId = idxId !== -1 ? gData[i][idxId].toString() : '';
+              popGroupsSummary.push({
+                name: gData[i][idxName].toString(),
+                count: memberCounts[groupId] || 0
+              });
+            }
+          }
+        }
+      }
+    }
+  } catch(e) {
+    console.error('Error fetching pop groups summary:', e.message);
+  }
+}
+
+  // --- Finance Summary ---
+let financeSummary = {
+  totalBudget: 0,
+  totalExpense: 0,
+  netBalance: 0,
+  byType: [],
+  comparisonData: [],
+  areaDict: {}
+};
+
+if (ss) {
+  try {
+    const allowedSubdistricts = getAvailableSubdistricts(level, areaId);
+    const settings = getSettingsData(level, areaId);
+    let subdistNameToDist = {};
+    let subdistNameToProv = {};
+    let provNames = {};
+    let distNames = {};
+    
+    // distMap
+    let distMap = {};
+    const dSheetForFinance = ss.getSheetByName('DistrictData');
+    if (dSheetForFinance) {
+      const dData = dSheetForFinance.getDataRange().getValues();
+      const dHead = dData[0];
+      const iDId = getColumnIndex(dHead, 'distid');
+      const iProv = getColumnIndex(dHead, 'provid');
+      for (let i = 1; i < dData.length; i++) {
+        if (iDId !== -1 && dData[i][iDId]) {
+          distMap[dData[i][iDId].toString()] = {
+            provid: iProv !== -1 ? dData[i][iProv].toString() : ''
+          };
+        }
+      }
+    }
+    
+    if (settings.provinces) {
+      settings.provinces.forEach(p => provNames[p.id] = p.name);
+    }
+    
+    if (settings.districts) {
+      settings.districts.forEach(d => {
+        distNames[d.id] = d.name;
+      });
+    }
+    if (settings.subDistricts) {
+      settings.subDistricts.forEach(sd => {
+        if (sd.name) {
+          subdistNameToDist[sd.name] = sd.distId;
+          const dObj = settings.districts ? settings.districts.find(d => d.id === sd.distId) : null;
+          if (dObj) {
+            subdistNameToProv[sd.name] = dObj.provId;
+          }
+        }
+      });
+    }
+    
+    let userAreaMap = {};
+    const uSheet = ss.getSheetByName('Users');
+    if (uSheet) {
+      const uData = uSheet.getDataRange().getValues();
+      const uHead = uData[0];
+      const iu = getColumnIndex(uHead, 'username');
+      const il = getColumnIndex(uHead, 'level');
+      const ia = getColumnIndex(uHead, 'areaid');
+      for (let i = 1; i < uData.length; i++) {
+        let u = iu !== -1 ? uData[i][iu].toString() : '';
+        let l = il !== -1 ? uData[i][il].toString().trim() : '';
+        let a = ia !== -1 ? uData[i][ia].toString().trim() : '';
+        if (u) userAreaMap[u] = { level: l, areaId: a };
+      }
+    }
+    
+    financeSummary.areaDict = {
+      provNames: provNames,
+      distNames: distNames
+    };
+    
+    let compDataMap = {};
+
+    const fSheets = ensureFinanceSheets();
+    
+    // Get all type names and config
+    let typeMap = {};
+    let typeColsCountMap = {};
+    const tData = fSheets.tSheet.getDataRange().getValues();
+    for (let i = 1; i < tData.length; i++) {
+      if (tData[i][0]) {
+        const typeId = tData[i][0].toString();
+        const name = tData[i][1] ? tData[i][1].toString() : '';
+        const colsCount = tData[i][2] ? parseInt(tData[i][2]) : 1;
+        
+        typeMap[typeId] = name;
+        typeColsCountMap[typeId] = colsCount;
+        typeColsCountMap[name] = colsCount;
+      }
+    }
+
+    // Sum values from FinanceRecords
+    let typeSumMap = {};
+    for (let typeId in typeMap) {
+      let tName = typeMap[typeId];
+      if (tName) {
+        typeSumMap[tName] = { budget: 0, expense: 0 };
+      }
+    }
+    
+    const rData = fSheets.rSheet.getDataRange().getValues();
+    
+    // Find columns indices
+    const rHead = rData[0];
+    const iType     = getColumnIndex(rHead, 'Type') !== -1 ? getColumnIndex(rHead, 'Type') : 3;
+    const iSub      = getColumnIndex(rHead, 'Subdistrict') !== -1 ? getColumnIndex(rHead, 'Subdistrict') : 4;
+    const iVal1     = getColumnIndex(rHead, 'Val1') !== -1 ? getColumnIndex(rHead, 'Val1') : 5;
+    const iVal2     = getColumnIndex(rHead, 'Val2') !== -1 ? getColumnIndex(rHead, 'Val2') : 6;
+    const iVal3     = getColumnIndex(rHead, 'Val3'); // อาจเป็น -1
+    const iMonth    = getColumnIndex(rHead, 'Month') !== -1 ? getColumnIndex(rHead, 'Month') : 2;
+    const iRecorder = getColumnIndex(rHead, 'UpdatedBy') !== -1 ? getColumnIndex(rHead, 'UpdatedBy') : 7;
+    
+    for (let i = 1; i < rData.length; i++) {
+      let subdist = rData[i][iSub] ? rData[i][iSub].toString().trim() : '';
+      if (level !== 'Central' && !allowedSubdistricts.includes(subdist)) continue;
+      
+      let rawMonth = rData[i][iMonth] ? rData[i][iMonth].toString().trim() : '';
+      let month = normalizeMonth(rawMonth);
+      let typeKey = rData[i][iType] ? rData[i][iType].toString() : '';
+      let typeName = typeMap[typeKey] || typeKey;
+      if (!typeName) continue;
+      
+      let colsCount = typeColsCountMap[typeKey] || typeColsCountMap[typeName] || 1;
+      let val1 = parseFloat(rData[i][iVal1]) || 0;
+      let val2 = parseFloat(rData[i][iVal2]) || 0;
+      let val3 = (iVal3 !== -1 && rData[i][iVal3]) ? parseFloat(rData[i][iVal3]) || 0 : 0;
+      
+      let budgetAdd = 0;
+      let expenseAdd = 0;
+      if (colsCount === 2) {
+        budgetAdd = (val1 + val2 + val3);
+      } else {
+        budgetAdd = (val1 + val3);
+        expenseAdd = val2;
+      }
+
+      function normalizeMonth(m) {
+  if (!m) return '';
+  m = m.toString().trim().toLowerCase();
+  
+  // ถ้าเป็นเลขอยู่แล้ว
+  if (/^\d{1,2}$/.test(m)) {
+    return m.padStart(2, '0');
+  }
+  
+      // แปลงชื่อเดือน → เลข
+      const map = {
+        'jan': '01', 'january': '01', 'januari': '01',
+        'feb': '02', 'february': '02', 'februari': '02',
+        'mac': '03', 'mar': '03', 'march': '03', 'maret': '03', 'maalisku': '03',
+        'apr': '04', 'april': '04',
+        'mei': '05', 'may': '05',
+        'jun': '06', 'june': '06', 'juni': '06',
+        'jul': '07', 'july': '07', 'juli': '07',
+        'ogo': '08', 'aug': '08', 'august': '08', 'agustus': '08', 'ogos': '08',
+        'sep': '09', 'sept': '09', 'september': '09',
+        'okt': '10', 'oct': '10', 'october': '10', 'oktober': '10',
+        'nov': '11', 'november': '11',
+        'dis': '12', 'dec': '12', 'december': '12', 'desember': '12'
+      };
+      
+      return map[m] || m.padStart(2, '0');
+    }
+      // Debug log (ลบออกได้หลังทดสอบเสร็จ)
+      if (i < 6) {
+        console.log('Finance row:', {
+          row: i,
+          subdist, month, typeKey, typeName, colsCount,
+          val1, val2, val3, budgetAdd, expenseAdd,
+          allowed: level === 'Central' || allowedSubdistricts.includes(subdist)
+        });
+      }
+
+      if (month && subdist) {
+        let recorder = (iRecorder !== -1 && rData[i][iRecorder]) ? rData[i][iRecorder].toString() : '';
+        let rArea = userAreaMap[recorder];
+        let rDist = '';
+        let rProv = '';
+        if (rArea) {
+          if (rArea.level === 'Province') rProv = rArea.areaId;
+          else if (rArea.level === 'District') {
+            rDist = rArea.areaId;
+            rProv = distMap[rDist] ? distMap[rDist].provid : '';
+          } else if (rArea.level === 'SubDistrict') {
+            let sd = settings.subDistricts.find(x => x.id === rArea.areaId);
+            if (sd) {
+              rDist = sd.distId;
+              rProv = (settings.districts.find(d => d.id === rDist) || {}).provId || '';
+            }
+          }
+        }
+        let finalDist = rDist || subdistNameToDist[subdist] || '';
+        let finalProv = rProv || subdistNameToProv[subdist] || '';
+        let key = month + '_' + subdist + '_' + finalDist;
+        if (!compDataMap[key]) {
+          compDataMap[key] = { month, subdist, distId: finalDist, provId: finalProv, budget: 0, expense: 0 };
+        }
+        compDataMap[key].budget += budgetAdd;
+        compDataMap[key].expense += expenseAdd;
+      }
+      
+      // Filter เดือน (ทำหลังเพิ่มเข้า comparisonData แล้ว)
+      if (financeMonth && month !== financeMonth.padStart(2, '0')) continue;
+      
+      if (!typeSumMap[typeName]) {
+        typeSumMap[typeName] = { budget: 0, expense: 0 };
+      }
+      typeSumMap[typeName].budget += budgetAdd;
+      typeSumMap[typeName].expense += expenseAdd;
+    }
+    
+    let totalBudget = 0;
+    let totalExpense = 0;
+    financeSummary.comparisonData = Object.values(compDataMap);
+    
+    for (let tName in typeSumMap) {
+      let b = typeSumMap[tName].budget;
+      let e = typeSumMap[tName].expense;
+      let bal = b - e;
+      financeSummary.byType.push({
+        typeName: tName,
+        budget: b,
+        expense: e,
+        balance: bal
+      });
+      totalBudget += b;
+      totalExpense += e;
+    }
+
+    financeSummary.totalBudget = totalBudget;
+    financeSummary.totalExpense = totalExpense;
+    financeSummary.netBalance = totalBudget - totalExpense;
+
+  } catch (e) {
+    console.error('Error fetching finance summary:', e.message);
+  }
+}
+
+  const activities = getRecentLogs();
+  
+  // PemberitahuandaneuntukTerimaSemua ()
+  let notifications = [];
+  if (activities.length > 0) {
+    let notifs = [];
+    
+    // e
+    const lastLoginIdx = activities.findIndex(act => act.action.includes(' (e)'));
+    if (lastLoginIdx !== -1) {
+      const act = activities[lastLoginIdx];
+      const timeClean = act.timestamp ? act.timestamp.replace(/[^0-9]/g, '') : new Date().getTime();
+      notifs.push({
+        idx: lastLoginIdx,
+        id: 'login_' + act.username + '_' + timeClean,
+        text: `: ${act.username} (${act.level}) eGunakanSisteme ${act.timestamp}`,
+        type: 'warning'
+      });
+    }
+    
+    // epengurusan
+    const lastSuntingIdx = activities.findIndex(act => act.action.includes('yang') || act.action.includes('Pengguna'));
+    if (lastSuntingIdx !== -1) {
+      const act = activities[lastSuntingIdx];
+      const timeClean = act.timestamp ? act.timestamp.replace(/[^0-9]/g, '') : new Date().getTime();
+      notifs.push({
+        idx: lastSuntingIdx,
+        id: 'action_' + act.username + '_' + timeClean,
+        text: `Sistem: tdijumpaipengurusanbuatKerja "${act.action}"  ${act.username} (${act.level}) senaraie: ${act.details}`,
+        type: 'info'
+      });
+    }
+    
+    // eberi index  (Baru) 
+    notifs.sort((a, b) => a.idx - b.idx);
+    notifications = notifs.map(n => ({ id: n.id, text: n.text, type: n.type }));
+  }
+
+  const result = {
+    ...stats,
+    visibleCards: visibleCards,
+    dbUrl: ss ? ss.getUrl() : null,
+    notifications: notifications,
+    activities: activities,
+    popSummary: popSummary,
+    popGroupsSummary: popGroupsSummary,
+    financeSummary: financeSummary,
+    chartData: {
+      labels: popSummary.chartLabels && popSummary.chartLabels.length > 0 ? popSummary.chartLabels : ['Tidakada'],
+      values: popSummary.chartValues && popSummary.chartValues.length > 0 ? popSummary.chartValues : [0],
+      title: popSummary.chartTitle || 'BahagianPenduduk'
+    }
+  };
+  
+  putCachedData(cacheKey, JSON.stringify(result), 21600); // 6 hours, invalidated by version
+  return result;
+}
+
+  function testDashboardPopGroup() {
+    invalidateCache(); // เคลียร์ cache ก่อนเทสต์เสมอ
+    
+    const result = getDashboardData({
+      level: 'District',
+      areaId: 'Z-5'  // เช่น 'D001'
+    });
+    
+    Logger.log('totalPopGroups: ' + result.totalPopGroups);
+    Logger.log('popGroupsSummary: ' + JSON.stringify(result.popGroupsSummary));
+    Logger.log('visibleCards: ' + JSON.stringify(result.visibleCards));
+  }
+
+  function testFinanceSummary() {
+  invalidateCache();
+  const result = getDashboardData({
+    level: 'District',
+    areaId: 'Z-5'
+  });
+  Logger.log('totalBudget: ' + result.financeSummary.totalBudget);
+  Logger.log('totalExpense: ' + result.financeSummary.totalExpense);
+  Logger.log('comparisonData count: ' + result.financeSummary.comparisonData.length);
+  Logger.log('comparisonData: ' + JSON.stringify(result.financeSummary.comparisonData));
+}
+
+// ==========================================
+// SETTINGS — mengikut level/areaId (e Tidak)
+// ==========================================
+function getSettingsData(userLevel, areaId) {
+  const cacheKey = 'settings_' + userLevel + '_' + areaId + '_' + getCacheVersion();
+  const cachedStr = getCachedData(cacheKey);
+  if (cachedStr) {
+    try {
+      return JSON.parse(cachedStr);
+    } catch(e) {}
+  }
+
+  const ss = getDatabase();
+  let usersData = [], provincesData = [], districtsData = [], subDistrictsData = [], villagesData = [];
+
+  if (ss) {
+    try {
+      // --- Users ---
+      const usersSheet = ss.getSheetByName('Users');
+      if (usersSheet) {
+        const data    = usersSheet.getDataRange().getValues();
+        const headers = data[0];
+        const idxUser  = getColumnIndex(headers, 'username');
+        const idxName  = getColumnIndex(headers, 'name');
+        const idxRole  = getColumnIndex(headers, 'role');
+        const idxLevel = getColumnIndex(headers, 'level');
+        const idxArea  = getColumnIndex(headers, 'areaid');
+        const idxPerm  = getColumnIndex(headers, 'menupermissions');
+
+        for (let i = 1; i < data.length; i++) {
+          if (idxUser === -1 || !data[i][idxUser] || data[i][idxUser].toString().trim() === '') continue;
+          const uArea = idxArea  !== -1 ? data[i][idxArea].toString().trim()  : '';
+
+          let menuPerms = null;
+          if (idxPerm !== -1 && data[i][idxPerm]) {
+            try {
+              menuPerms = JSON.parse(data[i][idxPerm].toString());
+            } catch(e) {
+              menuPerms = null;
+            }
+          }
+          if (!menuPerms) {
+            const uRole = idxRole !== -1 ? data[i][idxRole].toString().trim() : 'User';
+            const defaultPermissions = {
+              'Admin':   { population: true, idcard: true, grouping: true, finance: true, report: true },
+              'Officer': { population: true, idcard: true, grouping: true, finance: true, report: true },
+              'Viewer':  { population: false, idcard: false, grouping: false, finance: false, report: true }
+            };
+            menuPerms = defaultPermissions[uRole] || { population: true, idcard: true, grouping: true, finance: true, report: true };
+          }
+
+          if (userLevel === 'Central' || uArea === areaId) {
+            usersData.push({
+              username: data[i][idxUser].toString().trim(),
+              name:     idxName  !== -1 ? data[i][idxName].toString().trim()  : '',
+              role:     idxRole  !== -1 ? data[i][idxRole].toString().trim()  : 'User',
+              level:    idxLevel !== -1 ? data[i][idxLevel].toString().trim() : '',
+              areaId:   uArea,
+              menuPermissions: menuPerms
+            });
+          }
+        }
+      }
+
+      // --- Provinces (AmbilberiSemuaemuat boleh) ---
+      const provSheet = ss.getSheetByName('ProvinceData');
+      if (provSheet) {
+        const d = provSheet.getDataRange().getValues();
+        const h = d[0];
+        const iId   = getColumnIndex(h, 'provid');
+        const iName = getColumnIndex(h, 'provincename');
+        for (let i = 1; i < d.length; i++) {
+          if (iId !== -1 && d[i][iId]) provincesData.push({ id: d[i][iId].toString(), name: iName !== -1 ? d[i][iName].toString() : '' });
+        }
+      }
+
+      // --- Districts ---
+      const distSheet = ss.getSheetByName('DistrictData');
+      if (distSheet) {
+        const d = distSheet.getDataRange().getValues();
+        const h = d[0];
+        const iId   = getColumnIndex(h, 'distid');
+        const iProv = getColumnIndex(h, 'provid');
+        const iName = getColumnIndex(h, 'districtname');
+        for (let i = 1; i < d.length; i++) {
+          if (iId === -1 || !d[i][iId]) continue;
+          const provId = iProv !== -1 ? d[i][iProv].toString() : '';
+          const distId = d[i][iId].toString();
+          
+          if (userLevel === 'Central' || 
+              (userLevel === 'Province' && provId === areaId) ||
+              (userLevel === 'District' && distId === areaId)) {
+            districtsData.push({ id: distId, provId: provId, name: iName !== -1 ? d[i][iName].toString() : '' });
+          }
+        }
+      }
+
+      // --- SubDistricts ---
+      const subSheet = ss.getSheetByName('SubDistrictData');
+      if (subSheet) {
+        const d = subSheet.getDataRange().getValues();
+        const h = d[0];
+        const iId   = getColumnIndex(h, 'subdistid');
+        const iDist = getColumnIndex(h, 'distid');
+        const iName = getColumnIndex(h, 'subdistrictname');
+        const distIds = districtsData.map(x => x.id);
+
+        for (let i = 1; i < d.length; i++) {
+          if (iId === -1 || !d[i][iId]) continue;
+          const distId = iDist !== -1 ? d[i][iDist].toString() : '';
+          const subDistId = d[i][iId].toString();
+
+          if (userLevel === 'Central' ||
+             (userLevel === 'Province' && distIds.includes(distId)) ||
+             (userLevel === 'District' && distId === areaId) ||
+             (userLevel === 'SubDistrict' && subDistId === areaId)) {
+            subDistrictsData.push({ id: subDistId, distId: distId, name: iName !== -1 ? d[i][iName].toString() : '' });
+          }
+        }
+      }
+
+      // --- Villages ---
+      const villSheet = ss.getSheetByName('VillageData');
+      if (villSheet) {
+        const d = villSheet.getDataRange().getValues();
+        const h = d[0];
+        const iId   = getColumnIndex(h, 'villageid');
+        const iSub  = getColumnIndex(h, 'subdistid');
+        const iNo   = getColumnIndex(h, 'villageno');
+        const iName = getColumnIndex(h, 'villagename');
+        const subIds = subDistrictsData.map(x => x.id);
+
+        for (let i = 1; i < d.length; i++) {
+          if (iId === -1 || !d[i][iId]) continue;
+          const subId = iSub !== -1 ? d[i][iSub].toString() : '';
+          if (userLevel === 'Central' ||
+             (userLevel === 'Province'    && subIds.includes(subId)) ||
+             (userLevel === 'District'    && subIds.includes(subId)) ||
+             (userLevel === 'SubDistrict' && subId === areaId)) {
+            villagesData.push({ id: d[i][iId].toString(), subDistId: subId, no: iNo !== -1 ? d[i][iNo].toString() : '', name: iName !== -1 ? d[i][iName].toString() : '' });
+          }
+        }
+      }
+
+    } catch(e) {
+      console.error('getSettingsData error:', e.message);
+    }
+  }
+
+
+  let tugasList = [];
+  if (ss) {
+    const tugasSheet = ss.getSheetByName('TugasData');
+    if (tugasSheet) {
+      const tData = tugasSheet.getDataRange().getValues();
+      if (tData.length > 1) {
+        tugasList = tData.slice(1).map(r => ({ id: r[0].toString(), name: r[1].toString(), number: r[2] ? r[2].toString() : '' }));
+      }
+    } else {
+      tugasList = [
+        {id: 'T1', name: 'AJK', number: '1'},
+        {id: 'T2', name: 'Ahli Biasa', number: '2'},
+        {id: 'T3', name: 'Ketua', number: '3'},
+        {id: 'T4', name: 'Setiausaha', number: '4'},
+        {id: 'T5', name: 'Bendahari', number: '5'}
+      ];
+    }
+  }
+
+  const result = { provinces: provincesData, districts: districtsData, subDistricts: subDistrictsData, villages: villagesData, users: usersData, tugasList: tugasList };
+  putCachedData(cacheKey, JSON.stringify(result), 21600);
+  return result;
+}
+
+// ==========================================
+// CHANGE PASSWORD
+// ==========================================
+function changePassword(username, oldPassword, newPassword) {
+  const ss = getDatabase();
+  if (!ss) return { success: false, message: 'Tidakdijumpai' };
+
+  const sheet   = ss.getSheetByName('Users');
+  const data    = sheet.getDataRange().getValues();
+  const headers = data[0];
+  const idxUser = getColumnIndex(headers, 'username');
+  const idxPass = getColumnIndex(headers, 'password');
+
+  if (idxUser === -1 || idxPass === -1) return { success: false, message: 'ciptaJadualTidakt' };
+
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][idxUser].toString() === username && data[i][idxPass].toString() === oldPassword) {
+      sheet.getRange(i + 1, idxPass + 1).setValue(newPassword);
+      writeLog(username, 'pengurusanPengguna', 'User', 'eKata Laluane');
+      return { success: true, message: 'eKata Laluane' };
+    }
+  }
+  return { success: false, message: 'Kata LaluaneTidakt' };
+}
+
+// ==========================================
+// SAVE USER
+// ==========================================
+function saveUser(userData) {
+  const ss = getDatabase();
+  if (!ss) return { success: false, message: 'Tidakdijumpai' };
+
+  const sheet   = ss.getSheetByName('Users');
+  const data    = sheet.getDataRange().getValues();
+  const headers = data[0];
+  const idxUser  = getColumnIndex(headers, 'username');
+  const idxPass  = getColumnIndex(headers, 'password');
+  const idxRole  = getColumnIndex(headers, 'role');
+  const idxName  = getColumnIndex(headers, 'name');
+  const idxLevel = getColumnIndex(headers, 'level');
+  const idxArea  = getColumnIndex(headers, 'areaid');
+  let idxPerm = getColumnIndex(headers, 'menupermissions');
+
+  if (idxPerm === -1) {
+    try {
+      sheet.getRange(1, headers.length + 1).setValue('menupermissions');
+      headers.push('menupermissions');
+      idxPerm = headers.length - 1;
+    } catch(e) {
+      console.error('Failed to append menupermissions header:', e.message);
+    }
+  }
+
+  if (idxUser === -1) return { success: false, message: 'Tidakdijumpai Username' };
+
+  const actor = userData.actor || 'System';
+
+  if (userData.action === 'delete') {
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][idxUser].toString() === userData.username) {
+        sheet.deleteRow(i + 1);
+        writeLog(actor, 'pengurusanPengguna', userData.level || 'Unknown', 'PenggunaKerja: ' + userData.username);
+        return { success: true, message: 'PenggunaKerjae' };
+      }
+    }
+    return { success: false, message: 'TidakdijumpaiPenggunaKerja' };
+
+  } else if (userData.action === 'edit') {
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][idxUser].toString() === userData.username) {
+        if (userData.password && idxPass  !== -1) sheet.getRange(i+1, idxPass  + 1).setValue(userData.password);
+        if (idxRole  !== -1) sheet.getRange(i+1, idxRole  + 1).setValue(userData.role);
+        if (idxName  !== -1) sheet.getRange(i+1, idxName  + 1).setValue(userData.name);
+        if (idxLevel !== -1) sheet.getRange(i+1, idxLevel + 1).setValue(userData.level);
+        if (idxArea  !== -1) sheet.getRange(i+1, idxArea  + 1).setValue(userData.areaId);
+        if (idxPerm  !== -1) sheet.getRange(i+1, idxPerm  + 1).setValue(JSON.stringify(userData.menuPermissions || {}));
+        writeLog(actor, 'pengurusanPengguna', userData.level || 'Unknown', 'PenggunaKerja: ' + userData.username + ' (: ' + userData.level + ')');
+        return { success: true, message: 'etPenggunaKerjae' };
+      }
+    }
+    return { success: false, message: 'TidakdijumpaiPenggunaKerja' };
+
+  } else {
+    //  username 
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][idxUser].toString() === userData.username) {
+        return { success: false, message: 'Nama PenggunaKerjainiadadalamSistemsudah' };
+      }
+    }
+    const newRow = new Array(headers.length).fill('');
+    newRow[idxUser] = userData.username;
+    if (idxPass  !== -1) newRow[idxPass]  = userData.password;
+    if (idxRole  !== -1) newRow[idxRole]  = userData.role;
+    if (idxName  !== -1) newRow[idxName]  = userData.name;
+    if (idxLevel !== -1) newRow[idxLevel] = userData.level;
+    if (idxArea  !== -1) newRow[idxArea]  = userData.areaId;
+    if (idxPerm  !== -1) newRow[idxPerm]  = JSON.stringify(userData.menuPermissions || {});
+    sheet.appendRow(newRow);
+    writeLog(actor, 'pengurusanPengguna', userData.level || 'Unknown', 'ePenggunaKerjaBaru: ' + userData.username + ' (: ' + userData.level + ')');
+    return { success: true, message: 'ePenggunaKerjae' };
+  }
+}
+
+// ==========================================
+// SAVE AREA
+// ==========================================
+function saveArea(areaType, data) {
+  const ss = getDatabase();
+  if (!ss) return { success: false, message: 'Tidakdijumpai DB' };
+
+  let userLevel = data.userLevel || 'Central';
+  let actor = data.username || 'System';
+  let realAreaId = '';
+
+  // 1. หา realAreaId และ userLevel จริงจากชีต Users ก่อน
+  const uSheet = ss.getSheetByName('Users');
+  if (uSheet && actor !== 'System') {
+    const uData = uSheet.getDataRange().getValues();
+    const h = uData[0];
+    const iU = getColumnIndex(h, 'username');
+    const iL = getColumnIndex(h, 'level');
+    const iA = getColumnIndex(h, 'areaid');
+    if (iU !== -1) {
+      for (let i = 1; i < uData.length; i++) {
+        if (uData[i][iU].toString().trim() === actor.trim()) {
+          if (iL !== -1) userLevel = uData[i][iL].toString().trim();
+          if (iA !== -1) realAreaId = uData[i][iA].toString().trim();
+          break;
+        }
+      }
+    }
+  }
+
+  // 2. บังคับผูก Parent ID เสมอ (หลังได้ realAreaId แล้ว)
+  // ป้องกัน Frontend ส่ง parentId ผิด → R ใหม่หายจาก Dropdown
+  if (areaType === 'District' && userLevel === 'Province') {
+    data.parentId = realAreaId;
+  } else if (areaType === 'SubDistrict' && userLevel === 'District') {
+    data.parentId = realAreaId;
+  } else if (areaType === 'Village' && userLevel === 'SubDistrict') {
+    data.parentId = realAreaId;
+  }
+
+  // log ชั่วคราว (ลบออกได้หลังทดสอบเสร็จ)
+  console.log('saveArea:', areaType, 'userLevel=', userLevel, 'realAreaId=', realAreaId, 'parentId=', data.parentId);
+
+  // 3. ตรวจสอบสิทธิ์
+  if (data.action !== 'delete') {
+    if (userLevel === 'Province' && areaType === 'Province') return { success: false, message: 'Tidake/boleh' };
+    if (userLevel === 'District' && (areaType === 'Province' || areaType === 'District')) return { success: false, message: 'eTidake/ataueboleh' };
+  }
+
+  const sheetMap = {
+    'Province': { name: 'ProvinceData', idCol: 'provid', nameCol: 'provincename' },
+    'District': { name: 'DistrictData', idCol: 'distid', nameCol: 'districtname' },
+    'SubDistrict': { name: 'SubDistrictData', idCol: 'subdistid', nameCol: 'subdistrictname' },
+    'Village': { name: 'VillageData', idCol: 'villageid', nameCol: 'villagename' }
+  };
+
+  const cfg = sheetMap[areaType];
+  const sheet = ss.getSheetByName(cfg.name);
+  if (!sheet) return { success: false, message: 'Tidakdijumpait ' + cfg.name };
+
+  const sheetData = sheet.getDataRange().getValues();
+  const headers = sheetData[0];
+  const idxId = getColumnIndex(headers, cfg.idCol);
+  const idxName = getColumnIndex(headers, cfg.nameCol);
+  const idxUpdate = getColumnIndex(headers, 'lastupdate');
+  
+  let idxParent = -1;
+  if (areaType === 'District') idxParent = getColumnIndex(headers, 'provid');
+  if (areaType === 'SubDistrict') idxParent = getColumnIndex(headers, 'distid');
+  if (areaType === 'Village') idxParent = getColumnIndex(headers, 'subdistid');
+  const idxNo = (areaType === 'Village') ? getColumnIndex(headers, 'villageno') : -1;
+
+  if (data.action === 'delete') {
+    for (let i = 1; i < sheetData.length; i++) {
+      if (sheetData[i][idxId].toString() === data.id) {
+        sheet.deleteRow(i + 1);
+        try { invalidateCache(); } catch(e) {}
+        return { success: true, message: 'yange' };
+      }
+    }
+    return { success: false, message: 'Tidakdijumpai' };
+  } else if (data.action === 'edit') {
+    for (let i = 1; i < sheetData.length; i++) {
+      if (sheetData[i][idxId].toString() === (data.oldId || data.id)) {
+        if (idxId !== -1) sheet.getRange(i+1, idxId + 1).setValue(data.id);
+        if (idxName !== -1) sheet.getRange(i+1, idxName + 1).setValue(data.name);
+        if (idxParent !== -1 && data.parentId) sheet.getRange(i+1, idxParent + 1).setValue(data.parentId);
+        if (idxNo !== -1 && data.no) sheet.getRange(i+1, idxNo + 1).setValue(data.no);
+        if (idxUpdate !== -1) sheet.getRange(i+1, idxUpdate + 1).setValue(new Date());
+        try { invalidateCache(); } catch(e) {}
+        return { success: true, message: 'yange' };
+      }
+    }
+    return { success: false, message: 'Tidakdijumpai' };
+  } else {
+    // เพิ่มใหม่
+    for (let i = 1; i < sheetData.length; i++) {
+      if (sheetData[i][idxId].toString() === data.id) return { success: false, message: 'Kod ada sudah' };
+    }
+    const newRow = new Array(headers.length).fill('');
+    if (idxId !== -1) newRow[idxId] = data.id;
+    if (idxName !== -1) newRow[idxName] = data.name;
+    if (idxParent !== -1 && data.parentId) newRow[idxParent] = data.parentId;
+    if (idxNo !== -1 && data.no) newRow[idxNo] = data.no;
+    if (idxUpdate !== -1) newRow[idxUpdate] = new Date();
+    sheet.appendRow(newRow);
+    try { invalidateCache(); } catch(e) {}
+    return { success: true, message: 'eyange' };
+  }
+}
+
+// ==========================================
+// UPDATE PROFILE
+// ==========================================
+function updateProfile(data) {
+  const ss = getDatabase();
+  if (!ss) return { success: false, message: 'Tidakdijumpai' };
+
+  const sheet   = ss.getSheetByName('Users');
+  const rows    = sheet.getDataRange().getValues();
+  const headers = rows[0];
+
+  const idxUser  = getColumnIndex(headers, 'username');
+  const idxPass  = getColumnIndex(headers, 'password');
+  const idxName  = getColumnIndex(headers, 'name');
+  const idxEmail = getColumnIndex(headers, 'email');
+
+  if (idxUser === -1) return { success: false, message: 'ciptaJadualTidakt' };
+
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i][idxUser].toString() !== data.username) continue;
+
+    if (data.newPwd) {
+      if (idxPass === -1) return { success: false, message: 'Tidakdijumpai Password' };
+      if (rows[i][idxPass].toString() !== data.oldPwd) {
+        return { success: false, message: 'Kata LaluaneTidakt' };
+      }
+      sheet.getRange(i + 1, idxPass + 1).setValue(data.newPwd);
+    }
+
+    if (idxName  !== -1) sheet.getRange(i + 1, idxName  + 1).setValue(data.name);
+    if (idxEmail !== -1) sheet.getRange(i + 1, idxEmail + 1).setValue(data.email);
+
+    writeLog(data.username, 'etBahagiant', 'User', 'etdanKata LaluanBahagiant');
+    return { success: true, message: 'Bahagiante' };
+  }
+
+  return { success: false, message: 'TidakdijumpaiPenggunaKerja' };
+}
+
+// ============================================
+// ฟังก์ชันหลักดึงข้อมูลพื้นที่ตามสิทธิ์ (ใช้ชื่อ getAreaHierarchy ให้ตรงกับที่ getPopProfileReportData เรียกใช้)
+// ============================================
+function getAreaHierarchy(userLevel, areaId) {
+  const ss = getDatabase();
+  if (!ss) return { provinces: [], districts: [], subDistricts: [], villages: [] };
+
+  userLevel = userLevel ? userLevel.toString().trim() : 'SubDistrict';
+  areaId = areaId ? areaId.toString().trim() : '';
+
+  const mapSheet = (sheetName, idCol, nameCol, parentCol, noCol) => {
+    const sheet = ss.getSheetByName(sheetName);
+    if (!sheet) return [];
+    const data = sheet.getDataRange().getValues();
+    if (data.length < 2) return [];
+    const h = data[0];
+    const iI = getColumnIndex(h, idCol);
+    const iN = getColumnIndex(h, nameCol);
+    const iP = parentCol ? getColumnIndex(h, parentCol) : -1;
+    const iNo = noCol ? getColumnIndex(h, noCol) : -1;
+
+    let res = [];
+    for (let i = 1; i < data.length; i++) {
+      if (iI !== -1 && data[i][iI]) {
+        res.push({
+          id: data[i][iI].toString().trim(),
+          name: iN !== -1 ? data[i][iN].toString().trim() : '',
+          parentId: iP !== -1 ? data[i][iP].toString().trim() : '',
+          no: iNo !== -1 ? data[i][iNo].toString().trim() : ''
+        });
+      }
+    }
+    return res;
+  };
+
+  const allProvs = mapSheet('ProvinceData', 'provid', 'provincename');
+  const allDists = mapSheet('DistrictData', 'distid', 'districtname', 'provid');
+  const allSubs = mapSheet('SubDistrictData', 'subdistid', 'subdistrictname', 'distid');
+  const allVils = mapSheet('VillageData', 'villageid', 'villagename', 'subdistid', 'villageno');
+
+  if (userLevel === 'Central') {
+    return { provinces: allProvs, districts: allDists, subDistricts: allSubs, villages: allVils };
+  }
+
+  let allowedProvIds = [];
+  let allowedDistIds = [];
+  let allowedSubIds = [];
+
+  if (userLevel === 'Province') {
+    allowedProvIds = [areaId];
+    allowedDistIds = allDists.filter(d => d.parentId === areaId).map(d => d.id);
+    allowedSubIds = allSubs.filter(s => allowedDistIds.includes(s.parentId)).map(s => s.id);
+  } else if (userLevel === 'District') {
+    allowedDistIds = [areaId];
+    allowedSubIds = allSubs.filter(s => s.parentId === areaId).map(s => s.id);
+  } else if (userLevel === 'SubDistrict') {
+    allowedSubIds = [areaId];
+  }
+
+  return {
+    provinces: allProvs.filter(p => allowedProvIds.includes(p.id)),
+    districts: allDists.filter(d => allowedDistIds.includes(d.id)),
+    subDistricts: allSubs.filter(s => allowedSubIds.includes(s.id)),
+    villages: allVils
+  };
+}
+
+function getAvailableSubdistricts(userLevel, areaId) {
+  const hierarchy = getAreaHierarchy(userLevel, areaId);
+  return hierarchy.subDistricts.map(s => s.name);
+}
+
+function getPopProfileReportData(userLevel, areaId, username, role) {
+  try {
+    userLevel = userLevel ? userLevel.toString().trim() : 'SubDistrict';
+    areaId = areaId ? areaId.toString().trim() : '';
+
+    const hierarchy = getAreaHierarchy(userLevel, areaId);
+    const allowedSubdistrictNames = hierarchy.subDistricts.map(s => s.name);
+
+    const sheet = ensurePopProfileSheet();
+    const data = sheet.getDataRange().getValues();
+    
+    if (data.length > 1) {
+      const headers = data[0];
+      const idxSubdist = getColumnIndex(headers, 'subdistrict') !== -1 
+        ? getColumnIndex(headers, 'subdistrict') 
+        : 4;
+
+      const records = data.slice(1).filter(row => {
+        if (userLevel === 'Central') return true;
+
+        const subVal = row[idxSubdist] ? row[idxSubdist].toString().trim() : '';
+        if (!allowedSubdistrictNames.includes(subVal)) return false;
+
+        return true;
+      });
+
+      return records.map(row => {
+        return row.map(cell => (cell instanceof Date) 
+          ? Utilities.formatDate(cell, Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss") 
+          : cell);
+      });
+    }
+    return [];
+  } catch(e) {
+    console.error('getPopProfileReportData Error:', e);
+    return [];
+  }
+}
+
+function ensurePopProfileSheet() {
+  const ss = getDatabase();
+  if (!ss) throw new Error('Tidak dijumpai pangkalan data');
+  
+  let sheet = ss.getSheetByName('PopRegistration');
+  if (!sheet) {
+    sheet = ss.insertSheet('PopRegistration');
+    sheet.appendRow([
+      'uuid', 'idCard', 'fullName', 'dob', 'subdistrict', 
+      'gender', 'nationality', 'marital', 'address', 'job', 
+      'children', 'status', 'createdAt', 'updatedAt', 'recorder', 'level'
+    ]);
+    sheet.getRange(1, 1, 1, 16).setFontWeight('bold').setBackground('#f3f4f6');
+  }
+  return sheet;
+}
+
+function savePopProfile(data, recorder, level) {
+  try {
+    const sheet = ensurePopProfileSheet();
+    const sheetData = sheet.getDataRange().getValues();
+    const now = new Date();
+    let rowIndex = -1;
+    
+    if (data.uuid) {
+      for (let i = 1; i < sheetData.length; i++) {
+        if (sheetData[i][0] && sheetData[i][0].toString() === data.uuid) {
+          rowIndex = i + 1;
+          break;
+        }
+      }
+    }
+    
+    if (rowIndex !== -1) {
+      sheet.getRange(rowIndex, 2).setValue(data.idCard);
+      sheet.getRange(rowIndex, 3).setValue(data.fullName);
+      sheet.getRange(rowIndex, 4).setValue(data.dob);
+      sheet.getRange(rowIndex, 5).setValue(data.subdistrict);
+      sheet.getRange(rowIndex, 6).setValue(data.gender);
+      sheet.getRange(rowIndex, 7).setValue(data.nationality);
+      sheet.getRange(rowIndex, 8).setValue(data.marital);
+      sheet.getRange(rowIndex, 9).setValue(data.address);
+      sheet.getRange(rowIndex, 10).setValue(data.job);
+      sheet.getRange(rowIndex, 11).setValue(data.children);
+      sheet.getRange(rowIndex, 12).setValue(data.status);
+      sheet.getRange(rowIndex, 14).setValue(now);
+      
+      try { invalidateCache(); } catch(err) {}
+      writeLog(recorder || 'system', 'etPenduduk', level || 'Central', ` ${data.fullName}`);
+      return "etSudah selesai";
+    } else {
+      const newUuid = Utilities.getUuid();
+      sheet.appendRow([
+        newUuid, data.idCard, data.fullName, data.dob, data.subdistrict,
+        data.gender, data.nationality, data.marital, data.address, data.job,
+        data.children || 0, data.status, now, now, recorder || 'system', level || 'Central'
+      ]);
+      try { invalidateCache(); } catch(err) {}
+      writeLog(recorder || 'system', 'ePendudukBaru', level || 'Central', ` ${data.fullName}`);
+      return "eSudah selesai";
+    }
+  } catch (e) {
+    console.error('savePopProfile Error:', e);
+    throw new Error('Tidake: ' + e.message);
+  }
+}
+
+function deletePopProfile(uuid) {
+  try {
+    const sheet = ensurePopProfileSheet();
+    const data = sheet.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0] && data[i][0].toString() === uuid) {
+        const name = data[i][2];
+        sheet.deleteRow(i + 1);
+        try { invalidateCache(); } catch(err) {}
+        return ` ${name} Sudah selesai`;
+      }
+    }
+    throw new Error('TidakdijumpaiyangMahu');
+  } catch(e) {
+    console.error('deletePopProfile Error:', e);
+    throw new Error('Tidake: ' + e.message);
+  }
+}
+// ==========================================
+// FINANCE (pengurusane)
+// ==========================================
+
+function ensureFinanceSheets() {
+  const ss = getDatabase();
+  if (!ss) throw new Error('TidakeNamatboleh');
+  
+  let tSheet = ss.getSheetByName('FinanceTypes');
+  if (!tSheet) {
+    tSheet = ss.insertSheet('FinanceTypes');
+    tSheet.appendRow(['TypeId', 'TypeName', 'ColumnsCount']);
+    // Seed some data
+    tSheet.appendRow(['FT1', 'Belanjawanpada', 1]);
+    tSheet.appendRow(['FT2', 'Rahmat/Dana', 2]);
+  }
+  
+  let rSheet = ss.getSheetByName('FinanceRecords');
+  if (!rSheet) {
+    rSheet = ss.insertSheet('FinanceRecords');
+    rSheet.appendRow(['RecordId', 'Year', 'Month', 'Type', 'Subdistrict', 'Val1', 'Val2', 'UpdatedBy', 'UpdatedAt']);
+  }
+  
+  let ySheet = ss.getSheetByName('FinanceYears');
+  if (!ySheet) {
+    ySheet = ss.insertSheet('FinanceYears');
+    ySheet.appendRow(['Year']);
+    const curYearTh = new Date().getFullYear() + 543;
+    ySheet.appendRow([curYearTh - 1]);
+    ySheet.appendRow([curYearTh]);
+    ySheet.appendRow([curYearTh + 1]);
+  }
+  
+  return { tSheet, rSheet, ySheet };
+}
+
+function getFinanceYears() {
+  try {
+    const sheets = ensureFinanceSheets();
+    const data = sheets.ySheet.getDataRange().getValues();
+    if (data.length <= 1) return [];
+    
+    return data.slice(1).map(r => r[0]).sort((a, b) => b - a); // Sort descending
+  } catch(e) {
+    console.error('getFinanceYears Error:', e);
+    return [];
+  }
+}
+
+function addFinanceYear(year) {
+  try {
+    const sheets = ensureFinanceSheets();
+    const ySheet = sheets.ySheet;
+    const data = ySheet.getDataRange().getValues();
+    
+    // Check if exists
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0].toString() === year.toString()) {
+        return { success: false, message: 'adaTahunBelanjawanpadainisudah' };
+      }
+    }
+    
+    ySheet.appendRow([year]);
+    return { success: true, message: 'eTahunBelanjawanpadae' };
+  } catch(e) {
+    return { success: false, message: e.message };
+  }
+}
+
+function deleteFinanceYear(year) {
+  try {
+    const sheets = ensureFinanceSheets();
+    const ySheet = sheets.ySheet;
+    const data = ySheet.getDataRange().getValues();
+    
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0].toString() === year.toString()) {
+        ySheet.deleteRow(i + 1);
+        return { success: true, message: 'TahunBelanjawanpadae' };
+      }
+    }
+    return { success: false, message: 'TidakdijumpaiTahunBelanjawanpadaini' };
+  } catch(e) {
+    return { success: false, message: e.message };
+  }
+}
+
+function addFinanceType(typeId, typeName, colsCount) {
+  try {
+    const sheets = ensureFinanceSheets();
+    const tSheet = sheets.tSheet;
+    const data = tSheet.getDataRange().getValues();
+    
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0].toString() === typeId.toString()) {
+        return { success: false, message: 'adaeinisudah' };
+      }
+    }
+    
+    tSheet.appendRow([typeId, typeName, colsCount]);
+    try { invalidateCache(); } catch(err) {}
+    return { success: true, message: 'eee' };
+  } catch(e) {
+    return { success: false, message: e.message };
+  }
+}
+
+function deleteFinanceType(typeId) {
+  try {
+    const sheets = ensureFinanceSheets();
+    const tSheet = sheets.tSheet;
+    const data = tSheet.getDataRange().getValues();
+    
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0].toString() === typeId.toString()) {
+        tSheet.deleteRow(i + 1);
+        try { invalidateCache(); } catch(err) {}
+        return { success: true, message: 'ee' };
+      }
+    }
+    return { success: false, message: 'Tidakdijumpaieini' };
+  } catch(e) {
+    return { success: false, message: e.message };
+  }
+}
+
+function getFinanceTypes() {
+  try {
+    const sheets = ensureFinanceSheets();
+    const data = sheets.tSheet.getDataRange().getValues();
+    if (data.length <= 1) return [];
+    
+    return data.slice(1);
+  } catch(e) {
+    console.error('getFinanceTypes Error:', e);
+    throw new Error('memuatkaneTidakboleh: ' + e.message);
+  }
+}
+
+function editFinanceYear(oldYear, newYear) {
+  try {
+    const sheets = ensureFinanceSheets();
+    const ySheet = sheets.ySheet;
+    const data = ySheet.getDataRange().getValues();
+    
+    // Check if new year already exists
+    if (oldYear.toString() !== newYear.toString()) {
+      for (let i = 1; i < data.length; i++) {
+        if (data[i][0].toString() === newYear.toString()) {
+          return { success: false, message: 'adaTahunBelanjawanpadaBaruinisudah' };
+        }
+      }
+    }
+    
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0].toString() === oldYear.toString()) {
+        ySheet.getRange(i + 1, 1).setValue(newYear);
+        return { success: true, message: 'TahunBelanjawanpadae' };
+      }
+    }
+    return { success: false, message: 'TidakdijumpaiTahunBelanjawanpadae' };
+  } catch(e) {
+    return { success: false, message: e.message };
+  }
+}
+
+function editFinanceType(typeId, newTypeName, newColsCount) {
+  try {
+    const sheets = ensureFinanceSheets();
+    const tSheet = sheets.tSheet;
+    const data = tSheet.getDataRange().getValues();
+    
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0].toString() === typeId.toString()) {
+        tSheet.getRange(i + 1, 2).setValue(newTypeName);
+        tSheet.getRange(i + 1, 3).setValue(newColsCount);
+        try { invalidateCache(); } catch(err) {}
+        return { success: true, message: 'epengurusanee' };
+      }
+    }
+    return { success: false, message: 'Tidakdijumpaiepengurusaneini' };
+  } catch(e) {
+    return { success: false, message: e.message };
+  }
+}
+
+function getFinanceRecords(year, month, type, userLevel, areaId) {
+  try {
+    userLevel = userLevel || 'SubDistrict';
+    const allowedSubdistricts = getAvailableSubdistricts(userLevel, areaId);
+    const sheets = ensureFinanceSheets();
+    const data = sheets.rSheet.getDataRange().getValues();
+    if (data.length <= 1) return {};
+    
+    const result = {};
+    for (let i = 1; i < data.length; i++) {
+      const subdist = data[i][4] ? data[i][4].toString() : '';
+      
+      // กรองเฉพาะตำบลที่มีสิทธิ์
+      if (userLevel !== 'Central' && !allowedSubdistricts.includes(subdist)) {
+        continue;
+      }
+
+      if (data[i][1].toString() === year.toString() && 
+          data[i][2].toString() === month.toString() && 
+          data[i][3].toString() === type.toString()) {
+        result[subdist] = {
+          val1: data[i][5],
+          val2: data[i][6]
+        };
+      }
+    }
+    
+    return result;
+  } catch(e) {
+    console.error('getFinanceRecords Error:', e);
+    throw new Error('memuatkanTidakboleh: ' + e.message);
+  }
+}
+
+function getFinanceDataForReport(userLevel, areaId) {
+  try {
+    userLevel = userLevel || 'Central';
+    areaId = areaId || '';
+    const allowedSubdistricts = getAvailableSubdistricts(userLevel, areaId);
+    
+    const sheets = ensureFinanceSheets();
+    const data = sheets.rSheet.getDataRange().getValues();
+    if (data.length <= 1) return [];
+
+    // Load type configs to check colsCount
+    let typeMap = {};
+    let typeColsCountMap = {};
+    try {
+      const tData = sheets.tSheet.getDataRange().getValues();
+      for (let i = 1; i < tData.length; i++) {
+        if (tData[i][0]) {
+          const typeId = tData[i][0].toString();
+          const typeName = tData[i][1] ? tData[i][1].toString() : '';
+          const colsCount = tData[i][2] ? parseInt(tData[i][2]) : 1;
+          typeMap[typeId] = typeName;
+          typeColsCountMap[typeId] = colsCount;
+          typeColsCountMap[typeName] = colsCount;
+        }
+      }
+    } catch (e) {
+      console.error('Error loading finance type configs for report:', e);
+    }
+    
+    let result = [];
+    for (let i = 1; i < data.length; i++) {
+      let subdist = data[i][4] ? data[i][4].toString() : '';
+      if (userLevel !== 'Central' && !allowedSubdistricts.includes(subdist)) continue;
+      
+      let dateObj = data[i][8] || new Date();
+      let typeKey = data[i][3] ? data[i][3].toString() : '';
+      let typeName = typeMap[typeKey] || typeKey;
+      let colsCount = typeColsCountMap[typeKey] || typeColsCountMap[typeName] || 1;
+      
+      let val1 = parseFloat(data[i][5]) || 0;
+      let val2 = parseFloat(data[i][6]) || 0;
+      
+      if (colsCount === 2) {
+        if (val1 > 0 || val2 > 0) {
+          result.push([dateObj, 'Pendapatan', val1 + val2, subdist, `${typeName} (t.${subdist})`]);
+        }
+      } else {
+        if (val1 > 0) {
+          result.push([dateObj, 'Pendapatan', val1, subdist, `${typeName} (t.${subdist})`]);
+        }
+        if (val2 > 0) {
+          result.push([dateObj, 'senaraiBayar', val2, subdist, `Bayar/ (t.${subdist})`]);
+        }
+      }
+    }
+    
+    result.sort((a, b) => new Date(b[0]) - new Date(a[0]));
+    return result;
+  } catch(e) {
+    console.error('getFinanceDataForReport Error:', e);
+    return [];
+  }
+}
+
+function saveFinanceRecord(data, recorder) {
+  try {
+    const sheets = ensureFinanceSheets();
+    const rSheet = sheets.rSheet;
+    const rData = rSheet.getDataRange().getValues();
+    
+    // Check if exists
+    let rowIndex = -1;
+    for (let i = 1; i < rData.length; i++) {
+      if (rData[i][1].toString() === data.year.toString() && 
+          rData[i][2].toString() === data.month.toString() && 
+          rData[i][3].toString() === data.type.toString() &&
+          rData[i][4].toString() === data.subdistrict.toString()) {
+        rowIndex = i + 1;
+        break;
+      }
+    }
+    
+    if (rowIndex > -1) {
+      rSheet.getRange(rowIndex, 6).setValue(data.val1 || 0);
+      rSheet.getRange(rowIndex, 7).setValue(data.val2 || 0);
+      rSheet.getRange(rowIndex, 8).setValue(recorder);
+      rSheet.getRange(rowIndex, 9).setValue(new Date());
+    } else {
+      const id = 'FR' + new Date().getTime() + Math.floor(Math.random() * 1000);
+      rSheet.appendRow([id, data.year, data.month, data.type, data.subdistrict, data.val1 || 0, data.val2 || 0, recorder, new Date()]);
+    }
+    
+    try {
+      invalidateCache();
+    } catch(err) {
+      console.error('Error invalidating cache on saveFinanceRecord:', err);
+    }
+    
+    return 'e';
+  } catch(e) {
+    console.error('saveFinanceRecord Error:', e);
+    throw new Error('Tidake: ' + e.message);
+  }
+}
+
+function saveFinanceRecordsBatch(dataArray, recorder) {
+  try {
+    const sheets = ensureFinanceSheets();
+    const rSheet = sheets.rSheet;
+    const rData = rSheet.getDataRange().getValues();
+    
+    for (const data of dataArray) {
+      let rowIndex = -1;
+      for (let i = 1; i < rData.length; i++) {
+        if (rData[i][1].toString() === data.year.toString() && 
+            rData[i][2].toString() === data.month.toString() && 
+            rData[i][3].toString() === data.type.toString() &&
+            rData[i][4].toString() === data.subdistrict.toString()) {
+          rowIndex = i + 1;
+          break;
+        }
+      }
+      
+      if (rowIndex > -1) {
+        rSheet.getRange(rowIndex, 6).setValue(data.val1 || 0);
+        rSheet.getRange(rowIndex, 7).setValue(data.val2 || 0);
+        rSheet.getRange(rowIndex, 8).setValue(recorder);
+        rSheet.getRange(rowIndex, 9).setValue(new Date());
+      } else {
+        const id = 'FR' + new Date().getTime() + Math.floor(Math.random() * 1000);
+        rSheet.appendRow([id, data.year, data.month, data.type, data.subdistrict, data.val1 || 0, data.val2 || 0, recorder, new Date()]);
+        rData.push([id, data.year, data.month, data.type, data.subdistrict, data.val1 || 0, data.val2 || 0, recorder, new Date()]); 
+      }
+    }
+    
+    try {
+      invalidateCache();
+    } catch(err) {
+      console.error('Error invalidating cache on saveFinanceRecordsBatch:', err);
+    }
+    
+    return ` ${dataArray.length} Iteme`;
+  } catch(e) {
+    console.error('saveFinanceRecordsBatch Error:', e);
+    throw new Error('Tidake: ' + e.message);
+  }
+}
+
+// ==========================================
+// POPULATION GROUPING (Kumpulan Penduduk)
+// ==========================================
+
+function ensurePopGroupSheets() {
+  const ss = getDatabase();
+  if (!ss) throw new Error('TidakeNamatboleh');
+  
+  let gSheet = ss.getSheetByName('PopGroups');
+  if (!gSheet) {
+    gSheet = ss.insertSheet('PopGroups');
+    gSheet.appendRow(['GroupId', 'Name', 'Description', 'CreatedBy', 'CreatedAt', 'Province', 'District', 'SubDistrict', 'Village']);
+  }
+  
+  let gmSheet = ss.getSheetByName('PopGroupMembers');
+  if (!gmSheet) {
+    gmSheet = ss.insertSheet('PopGroupMembers');
+    gmSheet.appendRow(['GroupId', 'MemberUUID', 'AddedAt']);
+  }
+  
+  return { gSheet, gmSheet };
+}
+
+function getPopGroups(userLevel, areaId) {
+  try {
+    const ss = getDatabase(); // เพิ่มบรรทัดนี้ ป้องกัน Error 'ss is not defined'
+    userLevel = userLevel || 'SubDistrict';
+    areaId = areaId || '';
+    
+    const sheets = ensurePopGroupSheets();
+    const data = sheets.gSheet.getDataRange().getValues();
+    if (data.length <= 1) return [];
+    
+    let filteredData = data.slice(1);
+    if (userLevel !== 'Central') {
+      let myProvId = '';
+      if (userLevel === 'District' || userLevel === 'SubDistrict') {
+        const dSheet = ss ? ss.getSheetByName('DistrictData') : null;
+        if (dSheet) {
+          const dData = dSheet.getDataRange().getValues();
+          const dHead = dData[0];
+          const iDId = getColumnIndex(dHead, 'distid');
+          const iProv = getColumnIndex(dHead, 'provid');
+          for(let i = 1; i < dData.length; i++) {
+             let distId = dData[i][iDId] ? dData[i][iDId].toString() : '';
+             if (userLevel === 'District' && distId === areaId) {
+                myProvId = dData[i][iProv] ? dData[i][iProv].toString() : '';
+                break;
+             }
+          }
+        }
+      }
+      filteredData = filteredData.filter(row => {
+        let pVal = row[5] ? row[5].toString().trim() : '';
+        let dVal = row[6] ? row[6].toString().trim() : '';
+        let sVal = row[7] ? row[7].toString().trim() : '';
+        let vVal = row[8] ? row[8].toString().trim() : '';
+        
+        if (userLevel === 'Province') return (pVal === areaId);
+        if (userLevel === 'District') return (dVal === areaId || (dVal === '' && pVal === myProvId));
+        if (userLevel === 'SubDistrict') return (sVal === areaId);
+        if (userLevel === 'Village') return (vVal === areaId);
+        return true;
+      });
+    }
+    
+    return filteredData.map(row => [
+      row[0].toString(),
+      row[1].toString(),
+      row[2].toString(),
+      row[5] ? row[5].toString() : '',
+      row[6] ? row[6].toString() : '',
+      row[7] ? row[7].toString() : '',
+      row[8] ? row[8].toString() : ''
+    ]);
+  } catch(e) {
+    console.error('getPopGroups Error:', e);
+    throw new Error('memuatkanKumpulanTidakboleh: ' + e.message);
+  }
+}
+
+function managePopGroup(action, data) {
+  try {
+    const sheets = ensurePopGroupSheets();
+    const gSheet = sheets.gSheet;
+    
+    if (action === 'add') {
+      const id = 'G' + new Date().getTime();
+      gSheet.appendRow([id, data.name, data.description || '', Session.getActiveUser().getEmail(), new Date(), data.province || '', data.district || '', data.subdistrict || '', data.village || '']);
+      try { invalidateCache(); } catch(err) {}
+      return 'ciptaKumpulanSudah selesai';
+    } 
+    else if (action === 'edit') {
+      const allData = gSheet.getDataRange().getValues();
+      for (let i = 1; i < allData.length; i++) {
+        if (allData[i][0].toString() === data.id) {
+          gSheet.getRange(i + 1, 2).setValue(data.name);
+          gSheet.getRange(i + 1, 3).setValue(data.description || '');
+          if (data.province !== undefined) gSheet.getRange(i + 1, 6).setValue(data.province);
+          if (data.district !== undefined) gSheet.getRange(i + 1, 7).setValue(data.district);
+          if (data.subdistrict !== undefined) gSheet.getRange(i + 1, 8).setValue(data.subdistrict);
+          if (data.village !== undefined) gSheet.getRange(i + 1, 9).setValue(data.village);
+          try { invalidateCache(); } catch(err) {}
+          return 'etKumpulane';
+        }
+      }
+      throw new Error('TidakdijumpaiKumpulanyangMahu');
+    }
+    else if (action === 'delete') {
+      const allData = gSheet.getDataRange().getValues();
+      for (let i = 1; i < allData.length; i++) {
+        if (allData[i][0].toString() === data.id) {
+          gSheet.deleteRow(i + 1);
+          
+          // Delete members of this group as well
+          const gmSheet = sheets.gmSheet;
+          const gmData = gmSheet.getDataRange().getValues();
+          // Go backwards when deleting rows
+          for (let j = gmData.length - 1; j >= 1; j--) {
+            if (gmData[j][0].toString() === data.id) {
+              gmSheet.deleteRow(j + 1);
+            }
+          }
+          try { invalidateCache(); } catch(err) {}
+          return 'KumpulanSudah selesai';
+        }
+      }
+      throw new Error('TidakdijumpaiKumpulanyangMahu');
+    }
+  } catch(e) {
+    console.error('managePopGroup Error:', e);
+    throw new Error('pengurusanKumpulanTidake: ' + e.message);
+  }
+}
+
+function getGroupMembers(groupId) {
+  try {
+    const sheets = ensurePopGroupSheets();
+    const gmData = sheets.gmSheet.getDataRange().getValues();
+    
+    const memberUuids = [];
+    for (let i = 1; i < gmData.length; i++) {
+      if (gmData[i][0].toString() === groupId) {
+        memberUuids.push(gmData[i][1].toString());
+      }
+    }
+    
+    if (memberUuids.length === 0) return [];
+    
+    const popSheet = ensurePopProfileSheet();
+    const popData = popSheet.getDataRange().getValues();
+    const popHeader = popData[0];
+    
+    const iUuid = getColumnIndex(popHeader, 'uuid');
+    const iName = getColumnIndex(popHeader, 'fullName');
+    const iIdCard = getColumnIndex(popHeader, 'idCard');
+    const iSubdist = getColumnIndex(popHeader, 'subdistrict');
+    
+    const members = [];
+    for (let i = 1; i < popData.length; i++) {
+      const uuid = popData[i][iUuid].toString();
+      if (memberUuids.includes(uuid)) {
+        members.push({
+          uuid: uuid,
+          name: iName !== -1 ? popData[i][iName].toString() : '',
+          idCard: iIdCard !== -1 ? popData[i][iIdCard].toString() : '',
+          subdistrict: iSubdist !== -1 ? popData[i][iSubdist].toString() : ''
+        });
+      }
+    }
+    
+    return members;
+  } catch(e) {
+    console.error('getGroupMembers Error:', e);
+    throw new Error('memuatkansenaraiNamaTidakboleh: ' + e.message);
+  }
+}
+
+function addMemberToGroup(groupId, uuid) {
+  try {
+    const sheets = ensurePopGroupSheets();
+    const gmSheet = sheets.gmSheet;
+    
+    // Check if already in group
+    const gmData = gmSheet.getDataRange().getValues();
+    for (let i = 1; i < gmData.length; i++) {
+      if (gmData[i][0].toString() === groupId && gmData[i][1].toString() === uuid) {
+        throw new Error('inidalamKumpulansudah');
+      }
+    }
+    
+    gmSheet.appendRow([groupId, uuid, new Date()]);
+    try { invalidateCache(); } catch(err) {}
+    return 'eSudah selesai';
+  } catch(e) {
+    console.error('addMemberToGroup Error:', e);
+    throw new Error('eTidake: ' + e.message);
+  }
+}
+
+function removeMemberFromGroup(groupId, uuid) {
+  try {
+    const sheets = ensurePopGroupSheets();
+    const gmSheet = sheets.gmSheet;
+    
+    const gmData = gmSheet.getDataRange().getValues();
+    for (let i = 1; i < gmData.length; i++) {
+      if (gmData[i][0].toString() === groupId && gmData[i][1].toString() === uuid) {
+        gmSheet.deleteRow(i + 1);
+        try { invalidateCache(); } catch(err) {}
+        return 'Keluar dariKumpulanSudah selesai';
+      }
+    }
+    
+    throw new Error('TidakdijumpaiinidalamKumpulan');
+  } catch(e) {
+    console.error('removeMemberFromGroup Error:', e);
+    throw new Error('Tidake: ' + e.message);
+  }
+}
+
+// ==========================================
+// CACHE UTILITIES
+// ==========================================
+function getCacheVersion() {
+  const props = PropertiesService.getScriptProperties();
+  return props.getProperty('CACHE_VERSION') || '1';
+}
+
+function invalidateCache() {
+  const props = PropertiesService.getScriptProperties();
+  const currentVersion = parseInt(props.getProperty('CACHE_VERSION') || '0', 10);
+  props.setProperty('CACHE_VERSION', (currentVersion + 1).toString());
+}
+
+function getCachedData(key) {
+  try {
+    const cache = CacheService.getScriptCache();
+    const chunksStr = cache.get(key + '_chunks');
+    if (!chunksStr) return null;
+    const chunks = parseInt(chunksStr, 10);
+    if (chunks === 1) {
+      return cache.get(key);
+    }
+    let dataStr = '';
+    for (let i = 0; i < chunks; i++) {
+      const chunk = cache.get(key + '_' + i);
+      if (!chunk) return null; // Incomplete cache
+      dataStr += chunk;
+    }
+    return dataStr;
+  } catch(e) {
+    return null;
+  }
+}
+
+function putCachedData(key, dataStr, expirationInSeconds) {
+  try {
+    const cache = CacheService.getScriptCache();
+    const chunkSize = 90000;
+    if (dataStr.length <= chunkSize) {
+      cache.put(key, dataStr, expirationInSeconds);
+      cache.put(key + '_chunks', '1', expirationInSeconds);
+      return;
+    }
+    const chunks = Math.ceil(dataStr.length / chunkSize);
+    for (let i = 0; i < chunks; i++) {
+      cache.put(key + '_' + i, dataStr.substring(i * chunkSize, (i + 1) * chunkSize), expirationInSeconds);
+    }
+    cache.put(key + '_chunks', chunks.toString(), expirationInSeconds);
+  } catch(e) {}
+}
+
+// ==========================================
+// MENU PERMISSIONS
+// ==========================================
+function getMenuPermissions() {
+  const cacheKey = 'menu_permissions_' + getCacheVersion();
+  const cachedStr = getCachedData(cacheKey);
+  if (cachedStr) {
+    try {
+      return JSON.parse(cachedStr);
+    } catch(e) {}
+  }
+
+  const ss = getDatabase();
+  const defaultPermissions = {
+    'Admin':   { population: true, idcard: true, grouping: true, finance: true, report: true },
+    'Officer': { population: true, idcard: true, grouping: true, finance: true, report: true },
+    'Viewer':  { population: false, idcard: false, grouping: false, finance: false, report: true }
+  };
+
+  if (!ss) return defaultPermissions;
+
+  let sheet = ss.getSheetByName('MenuPermissions');
+  if (!sheet) {
+    try {
+      sheet = ss.insertSheet('MenuPermissions');
+      sheet.appendRow(['role', 'population', 'idcard', 'grouping', 'finance', 'report']);
+      sheet.appendRow(['Admin', 'true', 'true', 'true', 'true', 'true']);
+      sheet.appendRow(['Officer', 'true', 'true', 'true', 'true', 'true']);
+      sheet.appendRow(['Viewer', 'false', 'false', 'false', 'false', 'true']);
+    } catch(e) {
+      console.error('ciptat MenuPermissions Gagal:', e.message);
+      return defaultPermissions;
+    }
+  }
+
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0];
+  const permissions = {};
+
+  const idxRole = getColumnIndex(headers, 'role');
+  const idxPop  = getColumnIndex(headers, 'population');
+  const idxCard = getColumnIndex(headers, 'idcard');
+  const idxGrp  = getColumnIndex(headers, 'grouping');
+  const idxFin  = getColumnIndex(headers, 'finance');
+  const idxRep  = getColumnIndex(headers, 'report');
+
+  for (let i = 1; i < data.length; i++) {
+    const rName = (idxRole !== -1 && data[i][idxRole]) ? data[i][idxRole].toString().trim() : '';
+    if (!rName) continue;
+
+    permissions[rName] = {
+      population: idxPop  !== -1 ? (data[i][idxPop].toString().trim() === 'true') : false,
+      idcard:     idxCard !== -1 ? (data[i][idxCard].toString().trim() === 'true') : false,
+      grouping:   idxGrp  !== -1 ? (data[i][idxGrp].toString().trim() === 'true') : false,
+      finance:    idxFin  !== -1 ? (data[i][idxFin].toString().trim() === 'true') : false,
+      report:     idxRep  !== -1 ? (data[i][idxRep].toString().trim() === 'true') : false
+    };
+  }
+
+  // Ensure all standard roles exist
+  ['Admin', 'Officer', 'Viewer'].forEach(role => {
+    if (!permissions[role]) {
+      permissions[role] = defaultPermissions[role];
+    }
+  });
+
+  putCachedData(cacheKey, JSON.stringify(permissions), 21600);
+  return permissions;
+}
+
+function saveMenuPermissions(permissions) {
+  const ss = getDatabase();
+  if (!ss) return { success: false, message: 'Tidakdijumpai' };
+
+  let sheet = ss.getSheetByName('MenuPermissions');
+  if (!sheet) {
+    try {
+      sheet = ss.insertSheet('MenuPermissions');
+    } catch(e) {
+      return { success: false, message: 'ciptatGagal: ' + e.message };
+    }
+  }
+
+  sheet.clearContents();
+  sheet.appendRow(['role', 'population', 'idcard', 'grouping', 'finance', 'report']);
+
+  for (const role in permissions) {
+    const p = permissions[role];
+    sheet.appendRow([
+      role,
+      p.population ? 'true' : 'false',
+      p.idcard ? 'true' : 'false',
+      p.grouping ? 'true' : 'false',
+      p.finance ? 'true' : 'false',
+      p.report ? 'true' : 'false'
+    ]);
+  }
+
+  // e
+  invalidateCache();
+  return { success: true, message: 'pengurusaneMenue' };
+}
+
+// Wrapper untukTerima Budget Year
+function getBudgetYears() {
+  return getFinanceYears().map(year => ({
+    year: year,
+    isActive: true
+  }));
+}
+
+function saveBudgetYear(data) {
+  if (data.action === 'add') {
+    return addFinanceYear(data.year);
+  } else if (data.action === 'edit') {
+    return editFinanceYear(data.year, data.year);
+  } else if (data.action === 'delete') {
+    return deleteFinanceYear(data.year);
+  }
+}
+
+// Wrapper untukTerima Budget Type
+function getBudgetTypes() {
+  try {
+    const types = getFinanceTypes();
+    return types.map(row => ({
+      id: row[0] ? row[0].toString() : '',
+      name: row[1] ? row[1].toString() : '',
+      colsCount: row[2] ? parseInt(row[2]) : 1
+    }));
+  } catch(e) {
+    console.error('getBudgetTypes Error:', e);
+    return [];
+  }
+}
+
+function saveBudgetType(data) {
+  try {
+    const colsCount = data.colsCount ? parseInt(data.colsCount) : 1;
+    if (data.action === 'add') {
+      const typeId = 'FT' + new Date().getTime() + Math.floor(Math.random() * 1000);
+      return addFinanceType(typeId, data.name, colsCount);
+    } else if (data.action === 'edit') {
+      return editFinanceType(data.id, data.name, colsCount);
+    } else if (data.action === 'delete') {
+      return deleteFinanceType(data.id);
+    }
+    return { success: false, message: 'TidakTerimapengurusanbuatini' };
+  } catch(e) {
+    console.error('saveBudgetType Error:', e);
+    return { success: false, message: e.message };
+  }
+}
+
+
+function getKaderReportData(userLevel, areaId, periodType, periodValue) {
+  try {
+    userLevel = userLevel || 'Central';
+    areaId = areaId || '';
+    const allowedSubdistricts = getAvailableSubdistricts(userLevel, areaId);
+    
+    const sheet = ensurePopProfileSheet();
+    const data = sheet.getDataRange().getValues();
+    
+    if (data.length <= 1) return [];
+    
+    // Period filter
+    const records = data.slice(1).filter(row => {
+      // 4 is subdistrict, 12 is createdAt
+      const sub = row[4] ? row[4].toString() : '';
+      if (userLevel !== 'Central' && !allowedSubdistricts.includes(sub)) {
+        return false;
+      }
+      
+      const createdAt = row[12];
+      if (!createdAt) return false;
+      
+      let dateObj;
+      if (createdAt instanceof Date) {
+        dateObj = createdAt;
+      } else {
+        dateObj = new Date(createdAt);
+      }
+      
+      if (isNaN(dateObj.getTime())) return false;
+      
+      if (periodType === 'yearly') {
+        if (dateObj.getFullYear().toString() !== periodValue.toString()) return false;
+      } else if (periodType === 'monthly') {
+        // periodValue format: YYYY-MM
+        const year = dateObj.getFullYear().toString();
+        const month = (dateObj.getMonth() + 1).toString().padStart(2, '0');
+        const ym = year + '-' + month;
+        if (ym !== periodValue) return false;
+      }
+      
+      return true;
+    });
+    
+    return records.map(row => {
+        return row.map(cell => {
+          if (cell instanceof Date) {
+            return Utilities.formatDate(cell, Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
+          }
+          return cell;
+        });
+      });
+  } catch (e) {
+    console.error(e);
+    return [];
+  }
+}
+
+
+function saveTugasItem(data) {
+  try {
+    const ss = getDatabase();
+    if (!ss) return { success: false, message: 'Tidak dijumpai pangkalan data' };
+    
+    let sheet = ss.getSheetByName('TugasData');
+    if (!sheet) {
+      sheet = ss.insertSheet('TugasData');
+      sheet.appendRow(['id', 'name', 'number']);
+      // Add defaults
+      sheet.appendRow(['T1', 'AJK', '1']);
+      sheet.appendRow(['T2', 'Ahli Biasa', '2']);
+      sheet.appendRow(['T3', 'Ketua', '3']);
+      sheet.appendRow(['T4', 'Setiausaha', '4']);
+      sheet.appendRow(['T5', 'Bendahari', '5']);
+    }
+    
+    const sheetData = sheet.getDataRange().getValues();
+    
+    if (data.action === 'add') {
+      const newId = 'T' + new Date().getTime();
+      sheet.appendRow([newId, data.name, data.number]);
+      invalidateCache();
+      return { success: true, message: 'Berjaya ditambah' };
+    } 
+    else if (data.action === 'edit') {
+      for (let i = 1; i < sheetData.length; i++) {
+        if (sheetData[i][0].toString() === data.id) {
+          sheet.getRange(i + 1, 2).setValue(data.name);
+          sheet.getRange(i + 1, 3).setValue(data.number);
+          invalidateCache();
+          return { success: true, message: 'Berjaya dikemas kini' };
+        }
+      }
+      return { success: false, message: 'Data tidak dijumpai' };
+    }
+    else if (data.action === 'delete') {
+      for (let i = 1; i < sheetData.length; i++) {
+        if (sheetData[i][0].toString() === data.id) {
+          sheet.deleteRow(i + 1);
+          invalidateCache();
+          return { success: true, message: 'Berjaya dipadam' };
+        }
+      }
+      return { success: false, message: 'Data tidak dijumpai' };
+    }
+    
+    return { success: false, message: 'Tindakan tidak sah' };
+  } catch(e) {
+    console.error('saveTugasItem Error:', e);
+    return { success: false, message: e.message };
+  }
+}

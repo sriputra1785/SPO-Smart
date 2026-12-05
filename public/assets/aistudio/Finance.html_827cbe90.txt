@@ -1,0 +1,636 @@
+<div id="financeContent" class="hidden max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+  <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100/80">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+      <div class="flex items-center">
+        <div class="bg-emerald-100 p-4 rounded-xl mr-4 text-emerald-600">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        </div>
+        <div>
+          <h4 class="text-xl font-bold text-emerald-600 m-0">Simpan DataKewangan</h4>
+          <p class="text-gray-500 text-sm m-0">SimpanBelanjawanKumpul harian R</p>
+        </div>
+      </div>
+      <button id="btn-save-all" class="inline-flex items-center justify-center px-6 py-2.5 border border-transparent text-sm font-medium rounded-full text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm w-full md:w-auto transition-colors" onclick="saveAllFinance()">
+        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+        SimpanSemua
+      </button>
+    </div>
+
+    <!-- Filters -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6 bg-gray-50 p-4 rounded-xl border border-gray-100">
+      <div class="col-span-1 md:col-span-1">
+        <label class="block text-sm font-bold text-gray-600 mb-1">Tahun Kewangan</label>
+        <select id="f-year" class="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm shadow-sm" onchange="loadFinanceRows()">
+        </select>
+      </div>
+      <div class="col-span-1 md:col-span-1">
+        <label class="block text-sm font-bold text-gray-600 mb-1">Bulan</label>
+        <select id="f-month" class="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm shadow-sm" onchange="loadFinanceRows()">
+          <option>01</option><option>02</option><option>03</option><option>04</option><option>05</option><option>06</option><option>07</option><option>08</option><option>09</option><option>10</option><option>11</option><option>12</option>
+        </select>
+      </div>
+      <div class="col-span-1 md:col-span-2">
+        <label class="block text-sm font-bold text-gray-600 mb-1">JenisKewangan</label>
+        <select id="f-type" class="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm shadow-sm" onchange="toggleFinanceCols()">
+          <option value="">-- MemuatkanJenis --</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div id="finance-table-container" class="overflow-x-auto bg-white rounded-xl border border-gray-100">
+      <table class="min-w-full divide-y divide-gray-200">
+        <thead class="bg-gray-800 text-white">
+          <tr>
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider w-16">#</th>
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">R</th>
+            <th scope="col" id="h-val1" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider w-48">Jumlah Wang</th>
+            <th scope="col" id="h-val2" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider w-48" style="display:none;">JumlahTambahTambah</th>
+            <th scope="col" id="h-total" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider w-40" style="display:none;">Jumlah Keseluruhan</th>
+            <th scope="col" class="px-6 py-3 text-center text-xs font-medium uppercase tracking-wider w-24">Simpan</th>
+          </tr>
+        </thead>
+        <tbody id="finance-rows" class="bg-white divide-y divide-gray-200">
+          <tr><td colspan="6" class="px-6 py-8 text-center text-gray-500 text-sm italic">Sedang menyediakanData...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+<!-- Modal TetapanKewangan -->
+<div id="financeSettingsModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-gray-100">
+    <div class="flex items-center justify-between p-5 border-b border-gray-100">
+      <h3 class="text-lg font-bold text-gray-900 flex items-center">
+        <svg class="w-5 h-5 mr-2 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        TetapkanTahun Kewangan & JenisKewangan
+      </h3>
+      <button onclick="closeFinanceSettingsModal()" class="text-gray-400 hover:text-gray-600 transition-colors">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+      </button>
+    </div>
+    
+    <div class="p-6 overflow-y-auto space-y-6">
+      <!-- Tahun Kewangan -->
+      <div>
+        <h4 class="font-bold text-gray-800 mb-3 border-l-4 border-emerald-500 pl-2">Urus Tahun Kewangan</h4>
+        <div class="flex space-x-2 mb-3">
+          <input type="number" id="newFinYear" placeholder="Contohnya 2568" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+          <button onclick="addNewFinanceYear()" class="px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-lg hover:bg-emerald-700 transition-colors whitespace-nowrap">TambahTahun</button>
+        </div>
+        <div id="finYearsList" class="flex flex-wrap gap-2">
+          <div class="text-sm text-gray-500 italic">Memuatkan...</div>
+        </div>
+      </div>
+      
+      <hr class="border-gray-100">
+      
+      <!-- JenisKewangan -->
+      <div>
+        <h4 class="font-bold text-gray-800 mb-3 border-l-4 border-blue-500 pl-2">TindakanJenisKewangan</h4>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-2 mb-3">
+          <input type="text" id="newFinTypeId" placeholder="Kod Contohnya FT3" class="col-span-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-blue-500 focus:border-blue-500 outline-none">
+          <input type="text" id="newFinTypeName" placeholder="NamaJenisKewangan" class="col-span-2 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-blue-500 focus:border-blue-500 outline-none">
+          <select id="newFinTypeCols" class="col-span-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-blue-500 focus:border-blue-500 outline-none">
+            <option value="1">1 Lajur (Pendapatan)</option>
+            <option value="2">2 Lajur (Terima/Bayar)</option>
+          </select>
+        </div>
+        <button onclick="addNewFinanceType()" class="w-full mb-3 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">TambahJenisKewanganBaru</button>
+        
+        <div class="border border-gray-200 rounded-lg overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50 text-gray-600">
+              <tr>
+                <th class="px-3 py-2 text-left text-xs font-medium uppercase">Kod</th>
+                <th class="px-3 py-2 text-left text-xs font-medium uppercase">NamaJenis</th>
+                <th class="px-3 py-2 text-center text-xs font-medium uppercase">Format</th>
+                <th class="px-3 py-2 text-center text-xs font-medium uppercase w-16">Padam</th>
+              </tr>
+            </thead>
+            <tbody id="finTypesList" class="bg-white divide-y divide-gray-100 text-sm">
+              <tr><td colspan="4" class="text-center py-4 text-gray-500 italic">Memuatkan...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+  let financeTypes = [];
+  let financeTypesSettingsCache = [];
+
+  function initFinance() {
+  Swal.fire({ 
+    title: 'Memuatkan DataWilayah...', 
+    text: 'Sila tunggu sebentar', 
+    allowOutsideClick: false, 
+    didOpen: () => { Swal.showLoading() } 
+  });
+  
+  google.script.run
+    .withSuccessHandler(data => {
+      Swal.close();
+      settingsDataCache = data;          // เขียนทับเสมอ
+      setupFinanceUI();
+    })
+    .withFailureHandler(err => {
+      Swal.fire('Gagal', 'memuatkanDataWilayahTidakBerjaya: ' + err.message, 'error');
+    })
+    .getSettingsData(currentUser.level, currentUser.areaId);
+}
+
+  function setupFinanceUI() {
+    const now = new Date();
+    const curYearTh = now.getFullYear() + 543;
+    const curMonth = now.toLocaleString('th-TH', { month: 'long' });
+    
+    // Add settings button for Central
+    const headerTitle = document.querySelector('#financeContent h2');
+    if (headerTitle && currentUser.level === 'Central' && !document.getElementById('btnFinanceSettings')) {
+      const btn = document.createElement('button');
+      btn.id = 'btnFinanceSettings';
+      btn.className = 'ml-4 px-3 py-1.5 bg-gray-100 text-gray-700 text-sm rounded-lg hover:bg-gray-200 transition-colors font-medium flex items-center';
+      btn.innerHTML = '<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg> Tetapkan';
+      btn.onclick = openFinanceSettingsModal;
+      headerTitle.parentElement.appendChild(btn);
+      headerTitle.parentElement.classList.add('flex', 'items-center', 'justify-between');
+    }
+    
+    const yearSelect = document.getElementById('f-year');
+    yearSelect.innerHTML = '<option value="">Memuatkan...</option>';
+    
+    google.script.run
+      .withSuccessHandler(years => {
+        yearSelect.innerHTML = '';
+        if(years && years.length > 0) {
+          years.forEach(y => {
+            const opt = document.createElement('option');
+            opt.value = y; opt.text = y;
+            yearSelect.appendChild(opt);
+          });
+        } else {
+           [curYearTh - 1, curYearTh, curYearTh + 1].forEach(y => {
+              const opt = document.createElement('option');
+              opt.value = y; opt.text = y;
+              yearSelect.appendChild(opt);
+           });
+        }
+        
+        // Select current year if exists, else first option
+        let hasCurYear = false;
+        for (let i = 0; i < yearSelect.options.length; i++) {
+            if (yearSelect.options[i].value == curYearTh) {
+                yearSelect.selectedIndex = i;
+                hasCurYear = true;
+                break;
+            }
+        }
+        if (!hasCurYear && yearSelect.options.length > 0) {
+            yearSelect.selectedIndex = 0;
+        }
+      })
+      .getFinanceYears();
+    
+    const monthSelect = document.getElementById('f-month');
+    for (let i = 0; i < monthSelect.options.length; i++) {
+        if (monthSelect.options[i].text === curMonth) {
+            monthSelect.selectedIndex = i;
+            break;
+        }
+    }
+
+    google.script.run
+      .withFailureHandler(err => {
+        document.getElementById('f-type').innerHTML = '<option value="">memuatkanGagal</option>';
+        Swal.fire('Error', err.message, 'error');
+      })
+      .withSuccessHandler(list => {
+        financeTypes = list;
+        const select = document.getElementById('f-type');
+        if(list && list.length > 0) {
+          select.innerHTML = list.map(t => `<option value="${t[1]}">${t[1]}</option>`).join('');
+          toggleFinanceCols();
+        } else {
+          select.innerHTML = '<option value="">masihTidakTetapkanJenis</option>';
+        }
+      })
+      .getFinanceTypes();
+  }
+
+  function toggleFinanceCols() {
+    const typeName = document.getElementById('f-type').value;
+    if(!typeName) return;
+    const selected = financeTypes.find(t => t[1] === typeName);
+    const col2Header = document.getElementById('h-val2');
+    const totalHeader = document.getElementById('h-total');
+    
+    const isTwoCols = (selected && selected[2] == 2);
+    col2Header.style.display = isTwoCols ? '' : 'none';
+    totalHeader.style.display = isTwoCols ? '' : 'none';
+
+    if (typeName === 'Rahmat/Dana') {
+      document.getElementById('h-val1').innerText = 'Rahmat';
+      document.getElementById('h-val2').innerText = 'Dana';
+    } else {
+      document.getElementById('h-val1').innerText = isTwoCols ? 'Jumlah Wang Utama' : 'Jumlah Wang Keseluruhan';
+      document.getElementById('h-val2').innerText = 'JumlahTambahTambah';
+    }
+    
+    loadFinanceRows();
+  }
+
+  function calculateRowTotal(input) {
+    const tr = input.closest('tr');
+    const v1 = parseFloat(tr.querySelector('.val1').value) || 0;
+    const v2 = tr.querySelector('.val2') ? (parseFloat(tr.querySelector('.val2').value) || 0) : 0;
+    const totalDisplay = tr.querySelector('.row-total');
+    if (totalDisplay) {
+      totalDisplay.innerText = (v1 + v2).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    }
+  }
+
+function loadFinanceRows() {
+  const year = document.getElementById('f-year').value;
+  const month = document.getElementById('f-month').value;
+  const type = document.getElementById('f-type').value;
+  const tbody = document.getElementById('finance-rows');
+  if (!type) return;
+
+  tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-emerald-600 text-sm">SedangMengambil data...</td></tr>';
+  document.getElementById('finance-table-container').classList.add('opacity-50', 'pointer-events-none');
+
+  const user = window.currentUser || currentUser || {};
+  let allSubs = settingsDataCache?.subDistricts || [];
+
+  // === กรองตามสิทธิ์ผู้ใช้ ===
+  let subs = allSubs;
+  if (user.level === 'District') {
+    subs = allSubs.filter(s => s.distId === user.areaId);
+  } else if (user.level === 'SubDistrict') {
+    subs = allSubs.filter(s => s.id === user.areaId);
+  } else if (user.level === 'Province') {
+    // หา district ที่อยู่ภายใต้ province นี้
+    const myDistIds = (settingsDataCache.districts || [])
+      .filter(d => d.provId === user.areaId)
+      .map(d => d.id);
+    subs = allSubs.filter(s => myDistIds.includes(s.distId));
+  }
+  // Central = ใช้ทั้งหมด
+
+  google.script.run
+    .withSuccessHandler(savedData => {
+      document.getElementById('finance-table-container').classList.remove('opacity-50', 'pointer-events-none');
+      const isTwo = document.getElementById('h-val2').style.display !== 'none';
+      
+      if (subs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-red-500 text-sm">TidakdijumpaiData R</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = subs.map((s, i) => {
+        const subName = s.name;
+        const existing = savedData[subName] || { val1: '', val2: '' };
+        const v1 = parseFloat(existing.val1) || 0;
+        const v2 = parseFloat(existing.val2) || 0;
+        const total = v1 + v2;
+
+        return `
+          <tr data-sub="${subName}" class="hover:bg-gray-50 transition-colors">
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${i+1}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${subName}</td>
+            <td class="px-6 py-4 whitespace-nowrap">
+              <input type="number" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:bg-white text-right font-semibold text-gray-900 outline-none transition-all val1" value="${existing.val1}" oninput="calculateRowTotal(this)" placeholder="0">
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap" style="display:${isTwo?'':'none'}">
+              <input type="number" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:bg-white text-right font-semibold text-gray-900 outline-none transition-all val2" value="${existing.val2}" oninput="calculateRowTotal(this)" placeholder="0">
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-right" style="display:${isTwo?'':'none'}">
+              <span class="text-sm font-bold text-emerald-600 row-total">${total.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-center">
+              <button class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 text-blue-600 hover:bg-blue-200 transition-colors" onclick="saveFinRow(this, '${subName}')">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg>
+              </button>
+            </td>
+          </tr>`;
+      }).join('');
+    })
+    .withFailureHandler(err => {
+      document.getElementById('finance-table-container').classList.remove('opacity-50', 'pointer-events-none');
+      tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-red-500 text-sm">Gagal memuatkan data</td></tr>';
+      console.error(err);
+    })
+    .getFinanceRecords(year, month, type, user.level, user.areaId);
+}
+
+  function saveFinRow(btn, sub) {
+    const tr = btn.closest('tr');
+    const data = { 
+      year: document.getElementById('f-year').value, month: document.getElementById('f-month').value, 
+      type: document.getElementById('f-type').value, subdistrict: sub, 
+      val1: tr.querySelector('.val1').value, val2: tr.querySelector('.val2') ? tr.querySelector('.val2').value : 0 
+    };
+    btn.disabled = true;
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = '<svg class="animate-spin h-4 w-4 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>';
+    const recorder = currentUser ? currentUser.email : 'system';
+    
+    google.script.run
+      .withFailureHandler(err => {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        Swal.fire({ icon: 'error', title: 'Gagal', text: err.message, confirmButtonText: 'OK', customClass: { confirmButton: 'bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2 rounded-full font-medium' }, buttonsStyling: false });
+      })
+      .withSuccessHandler(res => {
+        btn.disabled = false;
+        btn.classList.remove('bg-blue-100', 'text-blue-600', 'hover:bg-blue-200');
+        btn.classList.add('bg-emerald-100', 'text-emerald-600', 'hover:bg-emerald-200');
+        btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
+        setTimeout(() => { 
+          btn.classList.add('bg-blue-100', 'text-blue-600', 'hover:bg-blue-200');
+          btn.classList.remove('bg-emerald-100', 'text-emerald-600', 'hover:bg-emerald-200');
+          btn.innerHTML = originalHtml;
+        }, 2000);
+      })
+      .saveFinanceRecord(data, recorder);
+  }
+
+  function saveAllFinance() {
+    const year = document.getElementById('f-year').value;
+    const month = document.getElementById('f-month').value;
+    const type = document.getElementById('f-type').value;
+    const rows = document.querySelectorAll('#finance-rows tr[data-sub]');
+    if(!type || rows.length === 0) return;
+
+    Swal.fire({
+      title: 'SimpanSemua?',
+      text: 'Adakah anda mahuSimpanBelanjawanSemuaRdalamJadualiniYaatauTidak',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Ya, SimpanSemua',
+      cancelButtonText: 'Batal',
+      customClass: {
+        confirmButton: 'bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2 rounded-full font-medium',
+        cancelButton: 'bg-gray-100 hover:bg-gray-200 text-gray-700 px-6 py-2 rounded-full font-medium ml-2',
+        actions: 'mt-6'
+      },
+      buttonsStyling: false
+    }).then(result => {
+      if(result.isConfirmed) {
+        Swal.fire({ title: 'SedangSimpan Data...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+        const dataArray = Array.from(rows).map(tr => ({
+          year, month, type, subdistrict: tr.dataset.sub,
+          val1: tr.querySelector('.val1').value, val2: tr.querySelector('.val2') ? tr.querySelector('.val2').value : 0
+        }));
+        const recorder = currentUser ? currentUser.email : 'system';
+        
+        google.script.run
+          .withFailureHandler(err => {
+            Swal.fire({ icon: 'error', title: 'Gagal', text: err.message, confirmButtonText: 'OK', customClass: { confirmButton: 'bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2 rounded-full font-medium' }, buttonsStyling: false });
+          })
+          .withSuccessHandler(res => {
+            Swal.fire({ icon: 'success', title: 'Berjaya', text: res, timer: 1500, showConfirmButton: false });
+            loadFinanceRows();
+          })
+          .saveFinanceRecordsBatch(dataArray, recorder);
+      }
+    });
+  }
+
+  // --- Settings ---
+  function openFinanceSettingsModal() {
+    document.getElementById('financeSettingsModal').classList.remove('hidden');
+    loadFinanceSettingsData();
+  }
+  
+  function closeFinanceSettingsModal() {
+    document.getElementById('financeSettingsModal').classList.add('hidden');
+    // Reload main UI to reflect any changes
+    setupFinanceUI();
+    loadFinanceTypes();
+  }
+  
+  function loadFinanceSettingsData() {
+    // Load Years
+    document.getElementById('finYearsList').innerHTML = '<div class="text-sm text-gray-500 italic">Memuatkan...</div>';
+    google.script.run
+      .withSuccessHandler(years => {
+        const list = document.getElementById('finYearsList');
+        if(!years || years.length === 0) {
+          list.innerHTML = '<div class="text-sm text-gray-500 italic">Tiada DataTahun Kewangan</div>';
+        } else {
+          list.innerHTML = years.map(y => `
+            <div class="inline-flex items-center bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-lg px-3 py-1 text-sm font-medium">
+              <span class="cursor-pointer hover:underline mr-1" onclick="editFinYear('${y}')" title="eSunting">${y}</span>
+              <button onclick="removeFinanceYear('${y}')" class="ml-2 text-emerald-400 hover:text-emerald-600 focus:outline-none" title="Padam">&times;</button>
+            </div>
+          `).join('');
+        }
+      })
+      .getFinanceYears();
+      
+    // Load Types
+    document.getElementById('finTypesList').innerHTML = '<tr><td colspan="4" class="text-center py-4 text-gray-500 italic">Memuatkan...</td></tr>';
+    google.script.run
+      .withSuccessHandler(types => {
+        financeTypesSettingsCache = types || [];
+        const list = document.getElementById('finTypesList');
+        if(!types || types.length === 0) {
+          list.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-gray-500 italic">Tiada DataJenisKewangan</td></tr>';
+        } else {
+          list.innerHTML = types.map(t => `
+            <tr class="hover:bg-gray-50">
+              <td class="px-3 py-2 text-gray-700">${t[0]}</td>
+              <td class="px-3 py-2 text-gray-900 font-medium">${t[1]}</td>
+              <td class="px-3 py-2 text-center text-gray-500">${t[2] == 1 ? '1 Lajur' : '2 Lajur'}</td>
+              <td class="px-3 py-2 text-center flex justify-center space-x-1.5">
+                <button onclick="editFinType('${t[0]}')" class="text-blue-500 hover:text-blue-700 p-1 bg-blue-50 rounded hover:bg-blue-100 transition-colors" title="Sunting">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                </button>
+                <button onclick="removeFinanceType('${t[0]}')" class="text-red-500 hover:text-red-700 p-1 bg-red-50 rounded hover:bg-red-100 transition-colors" title="Padam">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                </button>
+              </td>
+            </tr>
+          `).join('');
+        }
+      })
+      .getFinanceTypes();
+  }
+  
+  function addNewFinanceYear() {
+    const year = document.getElementById('newFinYear').value;
+    if(!year) return;
+    
+    Swal.fire({ title: 'SedangTambah...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+    google.script.run
+      .withSuccessHandler(res => {
+        if(res.success) {
+          Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false });
+          document.getElementById('newFinYear').value = '';
+          loadFinanceSettingsData();
+        } else {
+          Swal.fire('Gagal', res.message, 'error');
+        }
+      })
+      .addFinanceYear(year);
+  }
+  
+  function editFinYear(oldYear) {
+    Swal.fire({
+      title: 'SuntingTahun Kewangan',
+      input: 'text',
+      inputValue: oldYear,
+      inputLabel: 'NyatakanTahun KewanganBaru',
+      showCancelButton: true,
+      confirmButtonText: 'Simpan',
+      cancelButtonText: 'Batal',
+      inputValidator: (value) => {
+        if (!value) {
+          return 'Sila nyatakanTahun Kewangan!';
+        }
+        if (isNaN(value)) {
+          return 'Sila nyatakanetesahaja!';
+        }
+      }
+    }).then((result) => {
+      if (result.isConfirmed) {
+        Swal.fire({ title: 'SedangSunting...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res.success) {
+              Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false });
+              loadFinanceSettingsData();
+            } else {
+              Swal.fire('Gagal', res.message, 'error');
+            }
+          })
+          .editFinanceYear(oldYear, result.value);
+      }
+    });
+  }
+
+  function removeFinanceYear(year) {
+    if(confirm(`MahuPadamTahun ${year} YaatauTidak?`)) {
+      Swal.fire({ title: 'SedangPadam...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+      google.script.run
+        .withSuccessHandler(res => {
+          if(res.success) {
+            Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false });
+            loadFinanceSettingsData();
+          } else {
+            Swal.fire('Gagal', res.message, 'error');
+          }
+        })
+        .deleteFinanceYear(year);
+    }
+  }
+  
+  function addNewFinanceType() {
+    const id = document.getElementById('newFinTypeId').value;
+    const name = document.getElementById('newFinTypeName').value;
+    const cols = document.getElementById('newFinTypeCols').value;
+    
+    if(!id || !name) {
+      Swal.fire('Pemberitahuan', 'Sila IsiKoddanNamaJenis', 'warning');
+      return;
+    }
+    
+    Swal.fire({ title: 'SedangTambah...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+    google.script.run
+      .withSuccessHandler(res => {
+        if(res.success) {
+          Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false });
+          document.getElementById('newFinTypeId').value = '';
+          document.getElementById('newFinTypeName').value = '';
+          loadFinanceSettingsData();
+        } else {
+          Swal.fire('Gagal', res.message, 'error');
+        }
+      })
+      .addFinanceType(id, name, cols);
+  }
+  
+  function editFinType(typeId, currentName, currentCols) {
+    if ((!currentName || !currentCols) && financeTypesSettingsCache) {
+      const match = financeTypesSettingsCache.find(t => t[0].toString() === typeId.toString());
+      if (match) {
+        currentName = match[1];
+        currentCols = match[2];
+      }
+    }
+    currentName = currentName || '';
+    currentCols = currentCols || 1;
+
+    Swal.fire({
+      title: 'SuntingJenisKewangan',
+      html: `
+        <div class="text-left space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">KodJenis (SuntingTidakboleh)</label>
+            <input id="edit-t-id" class="w-full px-4 py-2 bg-gray-100 border border-gray-200 rounded-lg text-sm outline-none" value="${typeId}" disabled>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">NamaJenisKewangan</label>
+            <input id="edit-t-name" class="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none" value="${currentName}">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">JumlahLajurIsiData</label>
+            <select id="edit-t-cols" class="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none">
+              <option value="1" ${currentCols == 1 ? 'selected' : ''}>1 Lajur (Belanjawanutama)</option>
+              <option value="2" ${currentCols == 2 ? 'selected' : ''}>2 Lajur (Belanjawan + Belanjawansokongan)</option>
+            </select>
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Simpan',
+      cancelButtonText: 'Batal',
+      preConfirm: () => {
+        const name = document.getElementById('edit-t-name').value.trim();
+        const cols = document.getElementById('edit-t-cols').value;
+        if (!name) {
+          Swal.showValidationMessage('Sila nyatakanNamaJenisKewangan!');
+          return false;
+        }
+        return { name, cols };
+      }
+    }).then((result) => {
+      if (result.isConfirmed) {
+        Swal.fire({ title: 'SedangSimpan...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res.success) {
+              Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false });
+              loadFinanceSettingsData();
+            } else {
+              Swal.fire('Gagal', res.message, 'error');
+            }
+          })
+          .editFinanceType(typeId, result.value.name, result.value.cols);
+      }
+    });
+  }
+
+  function removeFinanceType(id) {
+    if(confirm(`MahuPadamJenis ${id} YaatauTidak?`)) {
+      Swal.fire({ title: 'SedangPadam...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+      google.script.run
+        .withSuccessHandler(res => {
+          if(res.success) {
+            Swal.fire({ icon: 'success', title: 'Berjaya', text: res.message, timer: 1500, showConfirmButton: false });
+            loadFinanceSettingsData();
+          } else {
+            Swal.fire('Gagal', res.message, 'error');
+          }
+        })
+        .deleteFinanceType(id);
+    }
+  }
+</script>

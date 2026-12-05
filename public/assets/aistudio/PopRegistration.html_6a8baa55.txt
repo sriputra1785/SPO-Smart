@@ -1,0 +1,270 @@
+<main id="populationContent" class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6 hidden">
+  <div class="bg-white rounded-2xl shadow-sm p-6 sm:p-8 border border-gray-100/80 mb-6">
+    <div class="flex items-center mb-6">
+      <div class="bg-blue-50 p-3.5 rounded-xl mr-4 text-blue-600">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path></svg>
+      </div>
+      <div>
+        <h4 class="text-xl font-bold text-blue-700 m-0" id="form-title">Pendaftaran Penduduk Individu</h4>
+        <p class="text-gray-500 text-sm m-0">Simpan data profil individu ke dalam basis data pusat</p>
+      </div>
+    </div>
+    
+    <form id="popProfileForm" class="space-y-6">
+      <input type="hidden" name="uuid" id="p-uuid">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div>
+          <label class="block text-sm font-bold text-gray-600 mb-1">No. Kad Pengenalan</label>
+          <input type="text" name="idCard" id="p-idcard" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white" required maxlength="13" placeholder="Contohnya 1234567890123">
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-gray-600 mb-1">Nama-Bin</label>
+          <input type="text" name="fullName" id="p-name" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white" required placeholder="Nama penuh">
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-gray-600 mb-1">Tarikh Lahir</label>
+          <input type="date" name="dob" id="p-dob" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white" required>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
+        <div>
+          <label class="block text-sm font-bold text-gray-600 mb-1">R Tempat Tinggal</label>
+          <select name="subdistrict" id="prof-sub" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white" required>
+            <option value="">-- Pilih R --</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-gray-600 mb-1">Jantina</label>
+          <select name="gender" id="p-gender" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white">
+            <option value="Lelaki">Lelaki</option><option value="Perempuan">Perempuan</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-gray-600 mb-1">Lulusan Belajar</label>
+          <select name="nationality" id="p-nation" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white">
+            <option value="Tidak sk.">Tidak sk.</option><option value="sk.Rendah">sk.Rendah</option><option value="sk.Menengah">sk.Menengah</option><option value="BA.">BA.</option><option value="pdk.">pdk.</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-gray-600 mb-1">Status Perkahwinan</label>
+          <select name="marital" id="p-marital" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white">
+            <option value="Belum">Belum</option><option value="Kahwin">Kahwin</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-sm font-bold text-gray-600 mb-1">Alamat Semasa</label>
+        <textarea name="address" id="p-address" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white" rows="3" placeholder="Nombor rumah, kampung, jalan..."></textarea>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div>
+          <label class="block text-sm font-bold text-gray-600 mb-1">Kerja</label>
+          <input type="text" name="job" id="p-job" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white" placeholder="Sebutkan pekerjaan">
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-gray-600 mb-1">Jumlah Anak</label>
+          <input type="number" name="children" id="p-children" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white" value="0">
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-gray-600 mb-1">Tugas</label>
+          <select name="status" id="p-status" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white">
+            <option value="">Memuat...</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-col md:flex-row gap-3 pt-6 border-t border-gray-100">
+        <button type="submit" id="btn-submit" class="flex-1 order-1 md:order-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl shadow-sm transition-all flex justify-center items-center">
+          <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg>
+          <span id="btn-submit-text">Simpan Data Individu</span>
+        </button>
+        <button type="button" onclick="resetPopForm()" class="md:flex-none order-2 md:order-1 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-medium py-3 px-6 rounded-xl transition-all">
+          Batal/Bersihkan
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow-sm p-6 sm:p-8 border border-gray-100/80">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+      <h5 class="text-lg font-bold text-gray-900 flex items-center">
+        <svg class="w-5 h-5 mr-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+        Daftar Penduduk Terdaftar
+      </h5>
+      <div class="relative w-full md:w-72">
+        <svg class="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        <input type="text" id="search-list" class="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-full text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-gray-50" placeholder="Cari nama/NIK..." oninput="filterProfileList(this.value)">
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-gray-50/80 text-gray-500 text-sm border-b border-gray-100">
+            <th class="py-3 px-4 font-semibold w-12 text-center rounded-tl-xl">#</th>
+            <th class="py-3 px-4 font-semibold">Nama Penuh</th>
+            <th class="py-3 px-4 font-semibold">NIK</th>
+            <th class="py-3 px-4 font-semibold">R</th>
+            <th class="py-3 px-4 font-semibold w-24 text-center rounded-tr-xl">Kelola</th>
+          </tr>
+        </thead>
+        <tbody id="profile-list-tbody" class="text-sm divide-y divide-gray-50">
+          <tr><td colspan="5" class="text-center py-8 text-gray-400">Mempersiapkan data...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script>
+(function() {
+  let profileData = [];
+
+  function getUserInfo() {
+    return {
+      level: window.currentUser ? window.currentUser.level : '',
+      areaId: window.currentUser ? window.currentUser.areaId : '',
+      username: window.currentUser ? window.currentUser.username : '',
+      role: window.currentUser ? window.currentUser.role : ''
+    };
+  }
+
+  window.loadPopProfiles = function() {
+    const tbody = document.getElementById('profile-list-tbody');
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8"><div class="inline-block animate-spin w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full mr-2 align-middle"></div><span class="text-gray-500 align-middle">Sedang menarik data...</span></td></tr>';
+    
+    const user = getUserInfo();
+    google.script.run
+      .withSuccessHandler(data => { profileData = data || []; renderProfileList(profileData); })
+      .withFailureHandler(err => { tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8 text-red-500">Terdapat ralat saat memuat data</td></tr>'; })
+      .getPopProfileReportData(user.level, user.areaId, user.username, user.role);
+  };
+
+  window.renderProfileList = function(data) {
+    const tbody = document.getElementById('profile-list-tbody');
+    if (!data || data.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8 text-gray-400">Tidak ada data</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.map((r, i) => `
+      <tr class="hover:bg-gray-50/50 transition-colors">
+        <td class="py-3 px-4 text-gray-400 text-center font-medium">${i+1}</td>
+        <td class="py-3 px-4 font-bold text-gray-900">${r[2] || '-'}</td>
+        <td class="py-3 px-4 text-gray-500 font-mono text-xs">${r[1] || '-'}</td>
+        <td class="py-3 px-4"><span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-700 border border-gray-200">${r[4] || '-'}</span></td>
+        <td class="py-3 px-4 text-center">
+          <div class="inline-flex space-x-1">
+            <button class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" onclick="editPopProfile(${i})" title="Sunting"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg></button>
+            <button class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors" onclick="deletePopProfile('${r[0]}')" title="Padam"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  };
+
+  window.filterProfileList = function(query) {
+    const q = query.toLowerCase();
+    renderProfileList(profileData.filter(p => (p[2] && p[2].toString().toLowerCase().includes(q)) || (p[1] && p[1].toString().includes(q))));
+  };
+
+  window.editPopProfile = function(index) {
+    const p = profileData[index];
+    if (!p) return;
+    document.getElementById('p-uuid').value = p[0] || '';
+    document.getElementById('p-idcard').value = p[1] || '';
+    document.getElementById('p-name').value = p[2] || '';
+    if (p[3]) { try { const d = new Date(p[3]); if (!isNaN(d.getTime())) document.getElementById('p-dob').value = d.toISOString().split('T')[0]; } catch(e) {} }
+    document.getElementById('prof-sub').value = p[4] || '';
+    document.getElementById('p-gender').value = p[5] || 'Lelaki';
+    document.getElementById('p-nation').value = p[6] || 'Tidak sk.';
+    document.getElementById('p-marital').value = p[7] || 'Belum';
+    document.getElementById('p-address').value = p[8] || '';
+    document.getElementById('p-job').value = p[9] || '';
+    document.getElementById('p-children').value = p[10] || 0;
+    document.getElementById('p-status').value = p[11] || '';
+    document.getElementById('form-title').innerText = 'Sunting Data Individu';
+    document.getElementById('btn-submit-text').innerText = 'Perbarui Data';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  window.deletePopProfile = function(uuid) {
+    Swal.fire({ title: 'Konfirmasi Padam Data?', text: "Anda tidak dapat memulihkan data ini!", icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444', cancelButtonColor: '#94a3b8', confirmButtonText: 'Ya, hapus!', cancelButtonText: 'Batal' }).then((result) => {
+      if (result.isConfirmed) {
+        Swal.fire({ title: 'Sedang menghapus data...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+        google.script.run.withSuccessHandler(res => { Swal.fire({ icon: 'success', title: 'Berjaya Dihapus', text: res, timer: 1500, showConfirmButton: false }); loadPopProfiles(); }).deletePopProfile(uuid);
+      }
+    });
+  };
+
+  window.resetPopForm = function() {
+    document.getElementById('popProfileForm').reset();
+    document.getElementById('p-uuid').value = '';
+    document.getElementById('form-title').innerText = 'Pendaftaran Penduduk Individu';
+    document.getElementById('btn-submit-text').innerText = 'Simpan Data Individu';
+  };
+
+  function populateTugasDropdown() {
+    const statusSelect = document.getElementById('p-status');
+    if (!statusSelect) return;
+    const user = getUserInfo();
+    if (window.settingsDataCache && window.settingsDataCache.tugasList) {
+      statusSelect.innerHTML = window.settingsDataCache.tugasList.map(t => '<option value="' + t.name + '">' + t.name + '</option>').join('');
+    } else {
+      google.script.run.withSuccessHandler(data => { window.settingsDataCache = data; statusSelect.innerHTML = data.tugasList.map(t => '<option value="' + t.name + '">' + t.name + '</option>').join(''); }).getSettingsData(user.level, user.areaId);
+    }
+  }
+
+window.initPopProfile = function() {
+  populateTugasDropdown();
+  
+  const select = document.getElementById('prof-sub');
+  if (!select) return;
+  
+  select.innerHTML = '<option value="">Memuat data...</option>';
+  
+  const user = getUserInfo();
+  console.log('initPopProfile → level:', user.level, '| areaId:', user.areaId);
+  
+  if (!user.level || !user.areaId) {
+    select.innerHTML = '<option value="">-- Tidak dapat mengenalpasti kawasan --</option>';
+    return;
+  }
+  
+  google.script.run
+    .withSuccessHandler(function(data) {
+      window.settingsDataCache = data;
+      
+      const subs = (data.subDistricts || []).map(s => s.name);
+      console.log('subDistricts ของ', user.areaId, ':', subs);
+      
+      if (subs.length === 0) {
+        select.innerHTML = '<option value="">-- Tiada R --</option>';
+      } else {
+        select.innerHTML = '<option value="">-- Pilih R --</option>' + 
+          subs.map(s => `<option value="${s}">${s}</option>`).join('');
+      }
+    })
+    .withFailureHandler(function(err) {
+      select.innerHTML = '<option value="">Ralat memuat R</option>';
+      console.error(err);
+    })
+    .getSettingsData(user.level, user.areaId);
+    
+  loadPopProfiles();
+};
+
+  document.getElementById('popProfileForm').onsubmit = function(e) {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(this));
+    const user = getUserInfo();
+    const recorder = user.username || 'system';
+    Swal.fire({ title: 'Sedang menyimpan data...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+    google.script.run.withSuccessHandler(res => { Swal.fire({ icon: 'success', title: 'Berjaya Disimpan', text: res, timer: 1500, showConfirmButton: false }); resetPopForm(); loadPopProfiles(); }).withFailureHandler(err => { Swal.fire({ icon: 'error', title: 'Terjadi Kesalahan', text: err.message || err }); }).savePopProfile(data, recorder, user.level);
+  };
+
+  // บังคับแสดงหน้าเมื่อถูกเรียก
+  document.getElementById('populationContent')?.classList.remove('hidden');
+})();
+</script>

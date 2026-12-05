@@ -1,0 +1,6 @@
+{
+  "name": "SM-Smart — Regional & Student Management System",
+  "description": "Full-stack regional, student/population, group, finance, and reporting management system migrated from Google Apps Script to GitHub-ready React + Express.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

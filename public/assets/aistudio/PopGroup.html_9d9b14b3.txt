@@ -1,0 +1,564 @@
+<div id="groupingContent" class="hidden max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    
+    <!-- BahagianItemKumpulan (Left Column) -->
+    <div class="lg:col-span-4 h-[calc(100vh-12rem)] flex flex-col bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
+      <div class="p-5 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
+        <h5 class="font-bold text-gray-900 flex items-center">
+          <svg class="w-5 h-5 mr-2 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+          Kelompok Penduduk
+        </h5>
+        <button onclick="createNewGroup()" class="inline-flex items-center justify-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-full text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition-colors">
+          <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+          Buat Kelompok
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-0">
+        <div id="group-list" class="divide-y divide-gray-100">
+          <div class="p-8 text-center text-sm text-gray-400 italic">Memuat kelompok...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BahagianPerinciandalamKumpulan (Right Column) -->
+    <div class="lg:col-span-8 h-[calc(100vh-12rem)] flex flex-col relative">
+      
+      <!-- Card when group is selected -->
+      <div id="group-detail-card" class="hidden flex-col h-full bg-white rounded-2xl shadow-sm border border-gray-100/80 overflow-hidden">
+        <div class="p-5 border-b border-gray-100 bg-gray-50/50 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+          <div>
+            <h5 id="selected-group-name" class="font-bold text-lg text-gray-900 m-0">Nama Kelompok</h5>
+            <p id="selected-group-desc" class="text-sm text-gray-500 mt-1">Perincian Kelompok</p>
+          </div>
+          <button onclick="openAddMemberModal()" class="inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-full text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-colors whitespace-nowrap">
+            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path></svg>
+            Tambah Anggota dari Registri
+          </button>
+        </div>
+        <div class="flex-1 overflow-x-auto overflow-y-auto">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50 sticky top-0 z-10">
+              <tr>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Nama Penuh</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">NIK</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">R</th>
+                <th scope="col" class="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider w-24">Kelola</th>
+              </tr>
+            </thead>
+            <tbody id="member-list-tbody" class="bg-white divide-y divide-gray-100">
+              <!-- senaraiNamaahli akanTampilkanyang -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      
+      <!-- Empty state when no group is selected -->
+      <div id="no-group-selected" class="flex flex-col items-center justify-center h-full p-10 text-center bg-white rounded-2xl shadow-sm border border-gray-100/80 border-dashed">
+        <div class="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mb-4">
+          <svg class="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+        </div>
+        <h5 class="text-base font-medium text-gray-500">Silakan pilih kelompok untuk mengelola anggota</h5>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentGroupId = null;
+  let allGroups = [];
+
+  function initPopGroup() {
+    if (!settingsDataCache) {
+      Swal.fire({ title: 'Memuat data wilayah...', text: 'Mohon tunggu sebentar', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+      google.script.run
+        .withSuccessHandler(data => {
+          Swal.close();
+          settingsDataCache = data;
+          loadGroups();
+        })
+        .withFailureHandler(err => {
+          Swal.fire('Gagal', 'Gagal memuat data wilayah: ' + err.message, 'error');
+        })
+        .getSettingsData(currentUser.level, currentUser.areaId);
+    } else {
+      loadGroups();
+    }
+  }
+
+  function loadGroups() {
+    console.log("Loading groups...");
+    const list = document.getElementById('group-list');
+    google.script.run
+    .withFailureHandler(err => {
+      console.error("Load Groups Failed:", err);
+      list.innerHTML = `<div class="p-6 text-center text-red-500 text-sm">Kesalahan: ${err.message}</div>`;
+    })
+    .withSuccessHandler(data => {
+      console.log("Groups loaded:", data);
+      allGroups = data;
+      if (!data || data.length === 0) {
+        list.innerHTML = '<div class="p-8 text-center text-gray-400 text-sm italic">Belum ada kelompok yang dibuat</div>';
+        return;
+      }
+      list.innerHTML = data.map(g => `
+        <button class="w-full text-left p-4 hover:bg-gray-50 transition-colors group-item flex justify-between items-center group ${currentGroupId === g[0] ? 'bg-blue-50 hover:bg-blue-50 relative' : ''}" onclick="selectGroup('${g[0]}', '${g[1]}', '${g[2]}', this)">
+          ${currentGroupId === g[0] ? '<div class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500 rounded-r-md"></div>' : ''}
+          <div class="pr-4">
+            <div class="font-semibold text-sm ${currentGroupId === g[0] ? 'text-blue-700' : 'text-gray-900'} mb-1 group-name-text">${g[1]}</div>
+            <div class="text-xs ${currentGroupId === g[0] ? 'text-blue-500' : 'text-gray-500'} group-desc-text line-clamp-1">${g[2] || 'Tidak ada deskripsi'}</div>
+          </div>
+          <div class="flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+             <div class="p-1.5 text-blue-500 hover:bg-blue-100 rounded-md cursor-pointer transition-colors" onclick="editGroup('${g[0]}', '${g[1]}', '${g[2]}', '${g[3] || ''}', '${g[4] || ''}', '${g[5] || ''}', '${g[6] || ''}', event)" title="Sunting Kelompok">
+               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+             </div>
+             <div class="p-1.5 text-red-500 hover:bg-red-100 rounded-md cursor-pointer transition-colors" onclick="deleteGroup('${g[0]}', '${g[1]}', event)" title="Padam Kelompok">
+               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+             </div>
+          </div>
+        </button>
+      `).join('');
+    }).getPopGroups(window.currentUser ? window.currentUser.level : 'Central', window.currentUser ? window.currentUser.areaId : '');
+  }
+
+  function selectGroup(id, name, desc, el) {
+    currentGroupId = id;
+    
+    // Reset all items
+    document.querySelectorAll('.group-item').forEach(i => {
+      i.classList.remove('bg-blue-50', 'hover:bg-blue-50', 'relative');
+      const marker = i.querySelector('.absolute');
+      if (marker) marker.remove();
+      
+      const nameText = i.querySelector('.group-name-text');
+      if(nameText) {
+        nameText.classList.remove('text-blue-700');
+        nameText.classList.add('text-gray-900');
+      }
+      const smallText = i.querySelector('.group-desc-text');
+      if(smallText) {
+        smallText.classList.remove('text-blue-500');
+        smallText.classList.add('text-gray-500');
+      }
+    });
+
+    // Set active state
+    el.classList.add('bg-blue-50', 'hover:bg-blue-50', 'relative');
+    el.insertAdjacentHTML('afterbegin', '<div class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500 rounded-r-md"></div>');
+    
+    const nameText = el.querySelector('.group-name-text');
+    if(nameText) {
+      nameText.classList.remove('text-gray-900');
+      nameText.classList.add('text-blue-700');
+    }
+    const smallText = el.querySelector('.group-desc-text');
+    if(smallText) {
+      smallText.classList.remove('text-gray-500');
+      smallText.classList.add('text-blue-500');
+    }
+    
+    document.getElementById('no-group-selected').classList.add('hidden');
+    document.getElementById('no-group-selected').classList.remove('flex');
+    
+    document.getElementById('group-detail-card').classList.remove('hidden');
+    document.getElementById('group-detail-card').classList.add('flex');
+    
+    document.getElementById('selected-group-name').innerText = name;
+    document.getElementById('selected-group-desc').innerText = desc || 'Tidak ada deskripsi';
+    
+    loadMembers();
+  }
+
+  function loadMembers() {
+    const tbody = document.getElementById('member-list-tbody');
+    tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-8 text-center text-gray-500 text-sm">Memuat anggota...</td></tr>';
+    google.script.run
+    .withFailureHandler(err => {
+      tbody.innerHTML = `<tr><td colspan="4" class="px-6 py-8 text-center text-red-500 text-sm">Kesalahan: ${err.message}</td></tr>`;
+    })
+    .withSuccessHandler(members => {
+      if (!members || members.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-12 text-center text-gray-400 text-sm italic">Belum ada anggota di kelompok ini</td></tr>';
+        return;
+      }
+      tbody.innerHTML = members.map(m => `
+        <tr class="hover:bg-gray-50 transition-colors">
+          <td class="px-6 py-4 whitespace-nowrap">
+            <div class="text-sm font-medium text-gray-900">${m.name}</div>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <div class="text-sm text-gray-500">${m.idCard}</div>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-800 border border-gray-200">
+              ${m.subdistrict}
+            </span>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-center text-sm font-medium">
+            <button onclick="removeMember('${m.uuid}')" class="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded-full transition-colors" title="Padam">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM9 14a6 6 0 00-6 6v1h12v-1a6 6 0 00-6-6zM21 12h-6"></path></svg>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }).getGroupMembers(currentGroupId);
+  }
+
+  function editGroup(id, name, desc, prov, dist, subdist, vill, event) {
+    if(event) event.stopPropagation();
+    Swal.fire({
+      title: 'Sunting Informasi Kelompok',
+      html: `
+        <div class="text-left space-y-4 mt-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Nama Kelompok <span class="text-red-500">*</span></label>
+            <input id="edit-g-name" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition-all outline-none" value="${name}">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Perincian</label>
+            <input id="edit-g-desc" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition-all outline-none" value="${desc || ''}">
+          </div>
+          ${buildLocationSelectsHtml(prov, dist, subdist, vill)}
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Simpan Perubahan',
+      cancelButtonText: 'Batal',
+      customClass: {
+        confirmButton: 'bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-full font-medium',
+        cancelButton: 'bg-gray-100 hover:bg-gray-200 text-gray-700 px-6 py-2 rounded-full font-medium ml-2',
+        actions: 'mt-6'
+      },
+      buttonsStyling: false,
+      preConfirm: () => {
+        const name = document.getElementById('g-name').value;
+        const description = document.getElementById('g-desc').value;
+        let prov = document.getElementById('g-province').value;
+        let dist = document.getElementById('g-district').value;
+        let subdist = document.getElementById('g-subdistrict').value;
+        let vill = document.getElementById('g-village').value;
+
+        // บังคับใส่ตามสิทธิ์ของ user
+        if (window.currentUser) {
+          const uLevel = window.currentUser.level;
+          const uAreaId = window.currentUser.areaId;
+          
+          if (uLevel === 'Province') {
+            prov = uAreaId;
+          } else if (uLevel === 'District') {
+            dist = uAreaId;
+          } else if (uLevel === 'SubDistrict') {
+            subdist = uAreaId;
+          }
+        }
+
+        if (!name) {
+          Swal.showValidationMessage('Sila masukkan nama kelompok');
+          return false;
+        }
+        return { name, description, province: prov, district: dist, subdistrict: subdist, village: vill };
+      }
+    }).then(r => {
+      if (r.isConfirmed) {
+        Swal.fire({ title: 'Memperbarui...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+        google.script.run
+        .withFailureHandler(err => {
+          Swal.fire({ icon: 'error', title: 'Kesalahan', text: err.message, confirmButtonText: 'OK', customClass: { confirmButton: 'bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-full font-medium' }, buttonsStyling: false });
+        })
+        .withSuccessHandler(msg => {
+          Swal.fire({ icon: 'success', title: 'Berjaya', text: msg, timer: 1500, showConfirmButton: false });
+          if(currentGroupId === id) {
+            document.getElementById('selected-group-name').innerText = r.value.name;
+            document.getElementById('selected-group-desc').innerText = r.value.description;
+          }
+          loadGroups();
+        })
+        .managePopGroup('edit', r.value);
+      }
+    });
+  }
+
+  function deleteGroup(id, name, event) {
+    if(event) event.stopPropagation();
+    Swal.fire({
+      title: 'Padam Kelompok?',
+      text: `Apakah Anda yakin ingin menghapus kelompok "${name}" dan semua anggota di dalamnya? Data individu anggota tidak akan dihapus, namun tidak akan berada di kelompok ini lagi.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Ya, Padam Kelompok',
+      cancelButtonText: 'Batal',
+      customClass: {
+        confirmButton: 'bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-full font-medium',
+        cancelButton: 'bg-gray-100 hover:bg-gray-200 text-gray-700 px-6 py-2 rounded-full font-medium ml-2',
+        actions: 'mt-6'
+      },
+      buttonsStyling: false
+    }).then(r => {
+      if (r.isConfirmed) {
+        Swal.fire({ title: 'Menghapus kelompok...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+        google.script.run
+        .withFailureHandler(err => {
+          Swal.fire({ icon: 'error', title: 'Kesalahan', text: err.message, confirmButtonText: 'OK', customClass: { confirmButton: 'bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-full font-medium' }, buttonsStyling: false });
+        })
+        .withSuccessHandler(msg => {
+          Swal.fire({ icon: 'success', title: 'Berjaya', text: msg, timer: 1500, showConfirmButton: false });
+          if(currentGroupId === id) {
+            currentGroupId = null;
+            document.getElementById('no-group-selected').classList.remove('hidden');
+            document.getElementById('no-group-selected').classList.add('flex');
+            document.getElementById('group-detail-card').classList.add('hidden');
+            document.getElementById('group-detail-card').classList.remove('flex');
+          }
+          loadGroups();
+        })
+        .managePopGroup('delete', { id });
+      }
+    });
+  }
+
+  function openAddMemberModal() {
+    Swal.fire({
+      title: 'Tambah Anggota dari Registri',
+      html: `
+        <div class="text-left mt-4 mb-2">
+          <label class="block text-sm font-medium text-gray-700 mb-1">Cari Nama atau NIK</label>
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            </div>
+            <input type="text" id="search-people" class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition-all outline-none" placeholder="Ketik nama atau NIK..." oninput="searchInRegistry(this.value)">
+          </div>
+        </div>
+        <div id="search-results" class="overflow-y-auto text-left border border-gray-100 rounded-xl divide-y divide-gray-100 max-h-[300px] bg-white shadow-inner">
+          <div class="p-6 text-center text-gray-400 text-sm italic">Ketik minimal 2 karakter</div>
+        </div>
+      `,
+      showConfirmButton: false,
+      showCloseButton: true,
+      width: '32rem',
+      customClass: {
+        container: 'swal2-container-high-z'
+      }
+    });
+  }
+
+  let allRegistry = [];
+  function searchInRegistry(q) {
+    const results = document.getElementById('search-results');
+    if (q.length < 2) {
+      results.innerHTML = '<div class="p-6 text-center text-gray-400 text-sm italic">Ketik minimal 2 karakter</div>';
+      return;
+    }
+
+    if (allRegistry.length === 0) {
+      results.innerHTML = '<div class="p-6 text-center text-gray-500 text-sm flex justify-center items-center"><svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>Sedang menarik data...</div>';
+      google.script.run.withSuccessHandler(data => {
+        allRegistry = data;
+        displaySearchResults(q);
+      }).getPopProfileReportData(window.currentUser ? window.currentUser.level : 'Central', window.currentUser ? window.currentUser.areaId : '');
+    } else {
+      displaySearchResults(q);
+    }
+  }
+
+  function displaySearchResults(q) {
+    const results = document.getElementById('search-results');
+    const filtered = allRegistry.filter(p => (p[2] && p[2].includes(q)) || (p[1] && p[1].includes(q))).slice(0, 10);
+    if (filtered.length === 0) {
+      results.innerHTML = '<div class="p-6 text-center text-gray-500 text-sm">Data tidak ditemukan</div>';
+      return;
+    }
+    results.innerHTML = filtered.map(p => `
+      <button class="w-full text-left p-3 hover:bg-blue-50 flex items-center justify-between transition-colors" onclick="addThisPerson('${p[0]}', '${p[2]}')">
+        <div>
+          <div class="font-semibold text-gray-900 text-sm">${p[2]}</div>
+          <div class="text-xs text-gray-500 mt-0.5">${p[1]} <span class="mx-1 text-gray-300">•</span> Kec. ${p[4]}</div>
+        </div>
+        <div class="text-blue-600 bg-blue-50 p-1.5 rounded-full hover:bg-blue-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+        </div>
+      </button>
+    `).join('');
+  }
+
+  function addThisPerson(uuid, name) {
+    Swal.fire({ title: 'Menambahkan ke kelompok...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+    google.script.run
+    .withFailureHandler(err => {
+      Swal.fire({ icon: 'error', title: 'Kesalahan', text: err.message, confirmButtonText: 'OK', customClass: { confirmButton: 'bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-full font-medium' }, buttonsStyling: false });
+    })
+    .withSuccessHandler(msg => {
+      Swal.fire({ icon: 'success', title: 'Berjaya', text: msg, timer: 1500, showConfirmButton: false });
+      loadMembers();
+    }).addMemberToGroup(currentGroupId, uuid);
+  }
+
+  function removeMember(uuid) {
+    Swal.fire({
+      title: 'Konfirmasi penghapusan?',
+      text: 'Adakah anda mahu menghapus orang ini dari kelompok?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Ya, Padam',
+      cancelButtonText: 'Batal',
+      customClass: {
+        confirmButton: 'bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-full font-medium',
+        cancelButton: 'bg-gray-100 hover:bg-gray-200 text-gray-700 px-6 py-2 rounded-full font-medium ml-2',
+        actions: 'mt-6'
+      },
+      buttonsStyling: false
+    }).then(r => {
+      if (r.isConfirmed) {
+        Swal.fire({ title: 'Menghapus...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+        google.script.run
+        .withFailureHandler(err => { Swal.fire({ icon: 'error', title: 'Kesalahan', text: err.message, confirmButtonText: 'OK', customClass: { confirmButton: 'bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-full font-medium' }, buttonsStyling: false }); })
+        .withSuccessHandler(() => {
+          Swal.fire({ icon: 'success', title: 'Berjaya', text: 'Dihapus dari kelompok', timer: 1000, showConfirmButton: false });
+          loadMembers();
+        }).removeMemberFromGroup(currentGroupId, uuid);
+      }
+    });
+  }
+
+  function buildLocationSelectsHtml(provId = '', distId = '', subdistId = '', villId = '') {
+    // Auto-populate based on currentUser level if creating new (empty values)
+    if (window.currentUser) {
+      const uLevel = window.currentUser.level;
+      const uAreaId = window.currentUser.areaId;
+
+      if (uLevel === 'Province') {
+        provId = provId || uAreaId;
+      } else if (uLevel === 'District') {
+        distId = distId || uAreaId;
+        if (!provId && settingsDataCache?.districts) {
+          const dObj = settingsDataCache.districts.find(d => d.id === uAreaId);
+          if (dObj) provId = dObj.provId;
+        }
+      } else if (uLevel === 'SubDistrict') {
+        subdistId = subdistId || uAreaId;
+        if (settingsDataCache?.subDistricts) {
+          const sdObj = settingsDataCache.subDistricts.find(sd => sd.id === uAreaId);
+          if (sdObj) {
+            distId = distId || sdObj.distId;
+            if (!provId && settingsDataCache?.districts) {
+              const dObj = settingsDataCache.districts.find(d => d.id === sdObj.distId);
+              if (dObj) provId = dObj.provId;
+            }
+          }
+        }
+      }
+    }
+
+    const provDisabled = (window.currentUser && ['Province', 'District', 'SubDistrict'].includes(window.currentUser.level)) ? 'disabled' : '';
+    const distDisabled = (window.currentUser && ['District', 'SubDistrict'].includes(window.currentUser.level)) ? 'disabled' : '';
+    const subdistDisabled = (window.currentUser && ['SubDistrict'].includes(window.currentUser.level)) ? 'disabled' : '';
+
+    return `
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Wilayah</label>
+        <div class="space-y-2">
+          <select id="g-province" class="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm" onchange="updateGroupArea('prov')" ${provDisabled}>
+            <option value="">-- Pilih Y --</option>
+            ${(settingsDataCache?.provinces || []).map(p => `<option value="${p.id}" ${p.id == provId ? 'selected' : ''}>${p.name}</option>`).join('')}
+          </select>
+          <select id="g-district" class="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm" onchange="updateGroupArea('dist')" ${distDisabled}>
+            <option value="">-- Pilih Z --</option>
+            ${(settingsDataCache?.districts || []).filter(d => !provId || d.provId == provId).map(d => `<option value="${d.id}" ${d.id == distId ? 'selected' : ''}>${d.name}</option>`).join('')}
+          </select>
+          <select id="g-subdistrict" class="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm" onchange="updateGroupArea('subdist')" ${subdistDisabled}>
+            <option value="">-- Pilih R --</option>
+            ${(settingsDataCache?.subDistricts || []).filter(s => !distId || s.distId == distId).map(s => `<option value="${s.id}" ${s.id == subdistId ? 'selected' : ''}>${s.name}</option>`).join('')}
+          </select>
+          <select id="g-village" class="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+            <option value="">-- Pilih KP --</option>
+            ${(settingsDataCache?.villages || []).filter(v => !subdistId || v.subDistId == subdistId).map(v => `<option value="${v.id}" ${v.id == villId ? 'selected' : ''}>${v.name}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    `;
+  }
+
+  function updateGroupArea(level) {
+    const pSel = document.getElementById('g-province');
+    const dSel = document.getElementById('g-district');
+    const sSel = document.getElementById('g-subdistrict');
+    const vSel = document.getElementById('g-village');
+    if (!pSel || !dSel || !sSel || !vSel) return;
+
+    if (level === 'prov') {
+      const pid = pSel.value;
+      dSel.innerHTML = '<option value="">-- Pilih Z --</option>' + (settingsDataCache?.districts || []).filter(d => d.provId == pid).map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+      sSel.innerHTML = '<option value="">-- Pilih R --</option>';
+      vSel.innerHTML = '<option value="">-- Pilih KP --</option>';
+    } else if (level === 'dist') {
+      const did = dSel.value;
+      sSel.innerHTML = '<option value="">-- Pilih R --</option>' + (settingsDataCache?.subDistricts || []).filter(s => s.distId == did).map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      vSel.innerHTML = '<option value="">-- Pilih KP --</option>';
+    } else if (level === 'subdist') {
+      const sid = sSel.value;
+      vSel.innerHTML = '<option value="">-- Pilih KP --</option>' + (settingsDataCache?.villages || []).filter(v => v.subDistId == sid).map(v => `<option value="${v.id}">${v.name}</option>`).join('');
+    }
+  }
+
+  function createNewGroup() {
+    Swal.fire({
+      title: 'Buat Kelompok Penduduk Baru',
+      html: `
+        <div class="text-left space-y-4 mt-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Nama Kelompok <span class="text-red-500">*</span></label>
+            <input id="g-name" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition-all outline-none" placeholder="Sebutkan nama kelompok">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Perincian</label>
+            <input id="g-desc" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition-all outline-none" placeholder="Sebutkan detail kelompok">
+          </div>
+          ${buildLocationSelectsHtml()}
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Simpan Data',
+      cancelButtonText: 'Batal',
+      customClass: {
+        confirmButton: 'bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-full font-medium',
+        cancelButton: 'bg-gray-100 hover:bg-gray-200 text-gray-700 px-6 py-2 rounded-full font-medium ml-2',
+        actions: 'mt-6'
+      },
+      buttonsStyling: false,
+      preConfirm: () => {
+        const name = document.getElementById('g-name').value;
+        const description = document.getElementById('g-desc').value;
+        const prov = document.getElementById('g-province').value;
+        const dist = document.getElementById('g-district').value;
+        const subdist = document.getElementById('g-subdistrict').value;
+        const vill = document.getElementById('g-village').value;
+        if (!name) {
+          Swal.showValidationMessage('Sila masukkan nama kelompok');
+          return false;
+        }
+        return { name, description, province: prov, district: dist, subdistrict: subdist, village: vill };
+      }
+    }).then(r => {
+      if (r.isConfirmed) {
+        Swal.fire({ title: 'Menyimpan...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+        google.script.run
+        .withFailureHandler(err => {
+          console.error("Save Group Failed:", err);
+          Swal.fire({ icon: 'error', title: 'Kesalahan', text: err.message, confirmButtonText: 'OK', customClass: { confirmButton: 'bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-full font-medium' }, buttonsStyling: false });
+        })
+        .withSuccessHandler(msg => {
+          console.log("Save Group Success:", msg);
+          Swal.fire({ icon: 'success', title: 'Berjaya', text: msg, timer: 1500, showConfirmButton: false });
+          loadGroups(); 
+        })
+        .managePopGroup('add', r.value);
+      }
+    });
+  }
+
+  // loadGroups(); // Call this when the tab is shown instead of on load.
+</script>
+<style>
+  .swal2-container-high-z {
+    z-index: 10000 !important;
+  }
+</style>
