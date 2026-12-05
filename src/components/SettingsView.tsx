@@ -22,18 +22,25 @@ import {
   ChevronRight,
   CircleDollarSign,
   ClipboardList,
+  Copy,
+  DatabaseBackup,
+  ExternalLink,
+  FileSpreadsheet,
   Lock,
   Mail,
   Pencil,
   Plus,
   Send,
   Settings as SettingsIcon,
+  ShieldAlert,
   Trash2,
   User as UserIcon,
   Users,
   X,
 } from 'lucide-react';
 import {
+  clearScopedData,
+  fetchBackupDataset,
   fetchFinanceTypes,
   fetchFinanceYears,
   fetchMenuPermissions,
@@ -51,6 +58,7 @@ import {
 } from '../services/api';
 import type {
   AreaLevel,
+  DataBackupBundle,
   FinanceType,
   FinanceYear,
   MenuPermissions,
@@ -60,6 +68,7 @@ import type {
   TugasItem,
   UserProfile,
 } from '../types';
+import { buildGoogleSheetsTsv, exportBackupWorkbook } from '../utils/exportUtils';
 import { ConfirmModal } from './ConfirmModal';
 
 type SettingsTab =
@@ -70,7 +79,8 @@ type SettingsTab =
   | 'budget-year'
   | 'budget-type'
   | 'tugas'
-  | 'notification';
+  | 'notification'
+  | 'data-backup';
 
 type AreaNodeType = 'Province' | 'District' | 'SubDistrict' | 'Village';
 
@@ -201,6 +211,28 @@ export function SettingsView({
   const [testingTelegram, setTestingTelegram] = useState(false);
   const [processingDelete, setProcessingDelete] = useState(false);
 
+  // --- Tab 9: Backup & Scoped Clear Data ---
+  const [backupEmail, setBackupEmail] = useState(currentUser.email || '');
+  const [backupProvId, setBackupProvId] = useState(
+    currentUser.level === 'Province' ? currentUser.areaId : 'ALL',
+  );
+  const [backupDistId, setBackupDistId] = useState('ALL');
+  const [backingUp, setBackingUp] = useState(false);
+  const [copyingSheet, setCopyingSheet] = useState(false);
+  const [lastBackupBundle, setLastBackupBundle] = useState<DataBackupBundle | null>(null);
+
+  const [clearProvId, setClearProvId] = useState(
+    currentUser.level === 'Province' ? currentUser.areaId : 'ALL',
+  );
+  const [clearDistId, setClearDistId] = useState('ALL');
+  const [clearPopulation, setClearPopulation] = useState(true);
+  const [clearGroups, setClearGroups] = useState(true);
+  const [clearFinance, setClearFinance] = useState(true);
+  const [clearLogs, setClearLogs] = useState(false);
+  const [autoBackupBeforeClear, setAutoBackupBeforeClear] = useState(true);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [clearingData, setClearingData] = useState(false);
+
   /**
    * โหลดข้อมูลตั้งค่าทั้งหมดที่ผู้ใช้มีสิทธิ์เข้าถึง
    */
@@ -219,7 +251,12 @@ export function SettingsView({
         ]);
         setBudgetYears(yList || []);
         setBudgetTypes(tList || []);
-        if (nCfg) setNotiConfig(nCfg);
+        if (nCfg) {
+          setNotiConfig(nCfg);
+          if (nCfg.emailRecipient) {
+            setBackupEmail((prev) => prev || nCfg.emailRecipient);
+          }
+        }
       }
     } catch (err) {
       onNotify(
@@ -363,8 +400,8 @@ export function SettingsView({
       onNotify('error', 'Data Tidak Lengkap', 'Username dan nama penuh diperlukan');
       return;
     }
-    if (userMode === 'add' && uPassword.length < 4) {
-      onNotify('error', 'Kata Laluan Lemah', 'Kata laluan sekurang-kurangnya 4 aksara');
+    if (userMode === 'add' && uPassword.length < 6) {
+      onNotify('error', 'Kata Laluan Lemah', 'Kata laluan mestilah sekurang-kurangnya 6 aksara');
       return;
     }
 
@@ -375,7 +412,7 @@ export function SettingsView({
         username: uUsername.trim(),
         password: uPassword || undefined,
         name: uName.trim(),
-        email: uEmail.trim(),
+        email: userMode === 'edit' ? uEmail.trim() : '',
         role: uRole,
         level: uLevel,
         areaId: uAreaId.trim(),
@@ -731,6 +768,134 @@ export function SettingsView({
     }
   }
 
+  // ============================================================================
+  // 9. BACKUP TO SHEET / EMAIL & SCOPED CLEAR DATA HANDLERS
+  // ============================================================================
+  const backupDistrictOptions = useMemo(() => {
+    const list = settings?.districts || [];
+    if (currentUser.level === 'Province') {
+      return list.filter((d) => d.provId === currentUser.areaId);
+    }
+    if (backupProvId === 'ALL') return list;
+    return list.filter((d) => d.provId === backupProvId);
+  }, [settings?.districts, currentUser.level, currentUser.areaId, backupProvId]);
+
+  const clearDistrictOptions = useMemo(() => {
+    const list = settings?.districts || [];
+    if (currentUser.level === 'Province') {
+      return list.filter((d) => d.provId === currentUser.areaId);
+    }
+    if (clearProvId === 'ALL') return list;
+    return list.filter((d) => d.provId === clearProvId);
+  }, [settings?.districts, currentUser.level, currentUser.areaId, clearProvId]);
+
+  async function handleDownloadBackupExcel() {
+    setBackingUp(true);
+    try {
+      const bundle = await fetchBackupDataset(backupProvId, backupDistId, backupEmail.trim());
+      setLastBackupBundle(bundle);
+      if (isCentral && backupEmail.trim() && backupEmail.trim() !== notiConfig.emailRecipient) {
+        const nextCfg = { ...notiConfig, emailRecipient: backupEmail.trim() };
+        setNotiConfig(nextCfg);
+        await saveNotificationConfig(nextCfg, 'Central').catch(() => undefined);
+      }
+      const filename = exportBackupWorkbook(bundle);
+      onNotify(
+        'success',
+        'Sandaran Excel Berjaya',
+        `Fail ${filename} telah dimuat turun (${bundle.population.length} penduduk, ${bundle.financeRecords.length} kewangan).`,
+      );
+    } catch (err) {
+      onNotify('error', 'Sandaran Gagal', err instanceof Error ? err.message : 'Sila cuba lagi');
+    } finally {
+      setBackingUp(false);
+    }
+  }
+
+  async function handleCopyToGoogleSheets() {
+    setCopyingSheet(true);
+    try {
+      const bundle = await fetchBackupDataset(backupProvId, backupDistId, backupEmail.trim());
+      setLastBackupBundle(bundle);
+      const tsv = buildGoogleSheetsTsv(bundle);
+      await navigator.clipboard.writeText(tsv);
+      onNotify(
+        'success',
+        'Data Disalin untuk Google Sheets',
+        'Klik "Buka Google Sheets" dan tekan Ctrl+V / Tampal ke dalam helaian baharu.',
+      );
+    } catch (err) {
+      onNotify(
+        'error',
+        'Gagal Menyalin',
+        err instanceof Error ? err.message : 'Sila guna butang Muat Turun Excel (.xlsx)',
+      );
+    } finally {
+      setCopyingSheet(false);
+    }
+  }
+
+  function buildBackupMailtoHref(): string {
+    const email = encodeURIComponent(backupEmail.trim());
+    const scopeText =
+      lastBackupBundle?.scopeLabel ||
+      (clearDistId !== 'ALL' ? clearDistId : backupDistId !== 'ALL' ? backupDistId : backupProvId);
+    const subject = encodeURIComponent(`SM-Smart Sandaran Data (${scopeText})`);
+    const body = encodeURIComponent(
+      [
+        'Salam sejahtera,',
+        '',
+        `Berikut adalah ringkasan sandaran data SM-Smart untuk skop: ${scopeText}`,
+        `Akaun E-mel / Google Sheets sasaran: ${backupEmail.trim() || '-'}`,
+        lastBackupBundle
+          ? `Jumlah rekod: Penduduk=${lastBackupBundle.population.length}, Kelompok=${lastBackupBundle.groups.length}, Kewangan=${lastBackupBundle.financeRecords.length}`
+          : 'Sila lampirkan fail Excel sandaran (.xlsx) yang baru dimuat turun.',
+        '',
+        'Nota: Anda boleh import fail .xlsx tersebut terus ke Google Sheets (File → Import → Upload) menggunakan akaun Google e-mel ini.',
+      ].join('\n'),
+    );
+    return `mailto:${email}?subject=${subject}&body=${body}`;
+  }
+
+  function openClearConfirmation() {
+    if (!clearPopulation && !clearGroups && !clearFinance && !clearLogs) {
+      onNotify('error', 'Tiada Kategori Dipilih', 'Sila tandakan sekurang-kurangnya satu jenis data untuk dicuci.');
+      return;
+    }
+    setConfirmClearOpen(true);
+  }
+
+  async function handleConfirmClearData() {
+    setClearingData(true);
+    try {
+      if (autoBackupBeforeClear) {
+        const backup = await fetchBackupDataset(clearProvId, clearDistId, backupEmail.trim());
+        setLastBackupBundle(backup);
+        exportBackupWorkbook(backup);
+      }
+
+      const res = await clearScopedData({
+        provinceId: clearProvId,
+        districtId: clearDistId,
+        clearPopulation,
+        clearGroups,
+        clearFinance,
+        clearLogs: isCentral && clearProvId === 'ALL' && clearDistId === 'ALL' ? clearLogs : false,
+      });
+      setConfirmClearOpen(false);
+      onNotify(
+        'success',
+        'Pembersihan Data Selesai',
+        `${res.message}. Dipadam: Penduduk=${res.deletedPopulation}, Kelompok=${res.deletedGroups}, Kewangan=${res.deletedFinance}, Log=${res.deletedLogs}.`,
+      );
+      await loadAllSettings();
+    } catch (err) {
+      onNotify('error', 'Gagal Membersihkan Data', err instanceof Error ? err.message : 'Sila cuba lagi');
+    } finally {
+      setClearingData(false);
+    }
+  }
+
   const navItems: Array<{
     id: SettingsTab;
     label: string;
@@ -745,6 +910,12 @@ export function SettingsView({
     { id: 'budget-type', label: 'Jenis Belanjawan', icon: CircleDollarSign, visible: isCentral },
     { id: 'tugas', label: 'Urus Tugas (Kader)', icon: ClipboardList, visible: isCentral },
     { id: 'notification', label: 'Pemberitahuan', icon: Bell, visible: isCentral },
+    {
+      id: 'data-backup',
+      label: 'Sandaran & Cuci Data',
+      icon: DatabaseBackup,
+      visible: isCentral || isAdmin || currentUser.level === 'Province',
+    },
   ];
 
   const availableRoles = Object.keys(rolePermissions).length > 0
@@ -754,22 +925,22 @@ export function SettingsView({
   return (
     <div className="space-y-6 pb-8">
       {/* แถบหัวข้อการตั้งค่า */}
-      <div className="bg-white rounded-xl border border-slate-200 px-6 py-4 flex items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl border border-slate-200 px-6 py-4 shadow-xs flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBackToDashboard}
-            className="p-2 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
+            className="p-2 text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition-colors"
             title="Kembali ke Dashboard"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <div className="p-2 bg-slate-900 text-white rounded-lg">
+          <div className="p-2.5 bg-gradient-to-br from-indigo-600 via-blue-600 to-teal-600 text-white rounded-xl shadow-xs">
             <SettingsIcon className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">Tetapan Sistem</h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs font-medium text-emerald-700">
               {currentUser.name} · {currentUser.role} · {currentUser.level}
             </p>
           </div>
@@ -777,9 +948,9 @@ export function SettingsView({
       </div>
 
       {/* กรอบหลัก Sidebar + Content */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col md:flex-row min-h-[540px]">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col md:flex-row min-h-[540px]">
         {/* เมนูด้านซ้าย (แสดงเฉพาะไอคอนบนสมาร์ทโฟน) */}
-        <aside className="w-full md:w-64 bg-slate-50/70 border-b md:border-b-0 md:border-r border-slate-200 p-2 sm:p-3 shrink-0">
+        <aside className="w-full md:w-64 bg-gradient-to-b from-slate-50 via-blue-50/30 to-indigo-50/30 border-b md:border-b-0 md:border-r border-slate-200 p-2 sm:p-3 shrink-0">
           <nav
             aria-label="Menu Tetapan"
             className="flex md:flex-col justify-between md:justify-start gap-1 overflow-x-auto"
@@ -796,10 +967,10 @@ export function SettingsView({
                     onClick={() => setActiveTab(item.id)}
                     aria-label={item.label}
                     title={item.label}
-                    className={`flex items-center justify-center md:justify-start gap-2.5 min-w-[42px] min-h-[42px] md:min-h-0 px-2.5 md:px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap text-left shrink-0 ${
+                    className={`flex items-center justify-center md:justify-start gap-2.5 min-w-[42px] min-h-[42px] md:min-h-0 px-2.5 md:px-3 py-2.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap text-left shrink-0 ${
                       active
-                        ? 'bg-blue-50 text-blue-700'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:bg-blue-50/80 hover:text-blue-700'
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
@@ -1461,12 +1632,278 @@ export function SettingsView({
                   <button
                     type="submit"
                     disabled={savingNoti}
-                    className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-colors disabled:opacity-50"
+                    className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-semibold rounded-lg transition-all disabled:opacity-50"
                   >
                     {savingNoti ? 'Menyimpan...' : 'Simpan Tetapan Pemberitahuan'}
                   </button>
                 </div>
               </form>
+            </div>
+          )}
+
+          {/* 9. BACKUP & SCOPED CLEAR DATA TAB */}
+          {activeTab === 'data-backup' && (isCentral || isAdmin || currentUser.level === 'Province') && (
+            <div className="space-y-6">
+              <div className="border-b border-slate-100 pb-4">
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <DatabaseBackup className="w-5 h-5 text-emerald-600" />
+                  Sandaran ke Sheet &amp; Cuci Data Wilayah
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Muat turun atau salin data ke helaian (Google Sheets / Excel) mengikut e-mel yang ditetapkan, dan cuci data bagi Wilayah (Y) atau Daerah (Z) terpilih.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                {/* Panel 1: Sandaran Data ke Sheet & E-mel */}
+                <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/60 p-5 space-y-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0">
+                      <FileSpreadsheet className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-900">Sandaran Data ke Sheet (Excel / Google Sheets)</h4>
+                      <p className="text-xs text-slate-500">Pilih e-mel sasaran serta skop Wilayah / Daerah</p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      E-mel Akaun Google Sheets / Penerima Sandaran
+                    </label>
+                    <input
+                      type="email"
+                      value={backupEmail}
+                      onChange={(e) => setBackupEmail(e.target.value)}
+                      placeholder="contoh@gmail.com"
+                      className="w-full px-3 py-2 bg-white border border-emerald-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Alamat e-mel ini akan direkodkan dalam helaian Info_Sandaran dan digunakan sebagai penerima e-mel sandaran.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Wilayah (Y)
+                      </label>
+                      <select
+                        value={backupProvId}
+                        disabled={currentUser.level === 'Province'}
+                        onChange={(e) => {
+                          setBackupProvId(e.target.value);
+                          setBackupDistId('ALL');
+                        }}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-slate-100"
+                      >
+                        {currentUser.level !== 'Province' && (
+                          <option value="ALL">Semua Wilayah (Pusat)</option>
+                        )}
+                        {(settings?.provinces || []).map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} ({p.id})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Daerah (Z)
+                      </label>
+                      <select
+                        value={backupDistId}
+                        onChange={(e) => setBackupDistId(e.target.value)}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500"
+                      >
+                        <option value="ALL">Semua Daerah</option>
+                        {backupDistrictOptions.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name} ({d.id})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={backingUp}
+                      onClick={() => void handleDownloadBackupExcel()}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold shadow-xs disabled:opacity-50"
+                    >
+                      <FileSpreadsheet className="w-4 h-4" />
+                      {backingUp ? 'Menjana...' : 'Muat Turun Sandaran (.xlsx)'}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={copyingSheet}
+                      onClick={() => void handleCopyToGoogleSheets()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold disabled:opacity-50"
+                    >
+                      <Copy className="w-4 h-4" />
+                      {copyingSheet ? 'Menyalin...' : 'Salin untuk Google Sheets'}
+                    </button>
+
+                    <a
+                      href="https://docs.google.com/spreadsheets/create"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Buka Google Sheets
+                    </a>
+
+                    {backupEmail.trim() && (
+                      <a
+                        href={buildBackupMailtoHref()}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        Hantar ke {backupEmail.trim()}
+                      </a>
+                    )}
+                  </div>
+
+                  {lastBackupBundle && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 space-y-1">
+                      <div className="font-bold">Sandaran Terakhir: {lastBackupBundle.scopeLabel}</div>
+                      <div className="font-mono tabular-nums">
+                        Penduduk: {lastBackupBundle.population.length} · Kelompok: {lastBackupBundle.groups.length} · Kewangan: {lastBackupBundle.financeRecords.length}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Panel 2: Cuci / Padam Data Wilayah */}
+                {(isCentral || isAdmin) && (
+                  <div className="rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50/70 via-white to-amber-50/40 p-5 space-y-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-600 to-red-700 text-white flex items-center justify-center shrink-0">
+                        <ShieldAlert className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900">Cuci / Padam Data Wilayah</h4>
+                        <p className="text-xs text-slate-500">Pilih Wilayah (Y) atau Daerah (Z) serta kategori data untuk dibersihkan</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Wilayah (Y) untuk Dicuci
+                        </label>
+                        <select
+                          value={clearProvId}
+                          disabled={currentUser.level === 'Province'}
+                          onChange={(e) => {
+                            setClearProvId(e.target.value);
+                            setClearDistId('ALL');
+                          }}
+                          className="w-full px-3 py-2 bg-white border border-rose-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-rose-500 disabled:bg-slate-100"
+                        >
+                          {currentUser.level !== 'Province' && (
+                            <option value="ALL">Semua Wilayah (Pusat)</option>
+                          )}
+                          {(settings?.provinces || []).map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name} ({p.id})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Daerah (Z) untuk Dicuci
+                        </label>
+                        <select
+                          value={clearDistId}
+                          onChange={(e) => setClearDistId(e.target.value)}
+                          className="w-full px-3 py-2 bg-white border border-rose-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-rose-500"
+                        >
+                          <option value="ALL">Semua Daerah</option>
+                          {clearDistrictOptions.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name} ({d.id})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="bg-white/90 border border-rose-100 rounded-xl p-3.5 space-y-2.5 text-xs">
+                      <p className="font-bold text-slate-800">Pilih Data yang Hendak Dipadam:</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={clearPopulation}
+                            onChange={(e) => setClearPopulation(e.target.checked)}
+                            className="rounded border-slate-300 text-rose-600 h-4 w-4"
+                          />
+                          <span>Data Penduduk</span>
+                        </label>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={clearGroups}
+                            onChange={(e) => setClearGroups(e.target.checked)}
+                            className="rounded border-slate-300 text-rose-600 h-4 w-4"
+                          />
+                          <span>Kelompok &amp; Ahli</span>
+                        </label>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={clearFinance}
+                            onChange={(e) => setClearFinance(e.target.checked)}
+                            className="rounded border-slate-300 text-rose-600 h-4 w-4"
+                          />
+                          <span>Rekod Kewangan</span>
+                        </label>
+                        {isCentral && clearProvId === 'ALL' && clearDistId === 'ALL' && (
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={clearLogs}
+                              onChange={(e) => setClearLogs(e.target.checked)}
+                              className="rounded border-slate-300 text-rose-600 h-4 w-4"
+                            />
+                            <span>Log Aktiviti Sistem</span>
+                          </label>
+                        )}
+                      </div>
+                    </div>
+
+                    <label className="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={autoBackupBeforeClear}
+                        onChange={(e) => setAutoBackupBeforeClear(e.target.checked)}
+                        className="rounded border-amber-400 text-amber-600 h-4 w-4 shrink-0"
+                      />
+                      <span className="font-medium">
+                        Muat turun fail sandaran Excel (.xlsx) secara automatik sebelum memadam data
+                      </span>
+                    </label>
+
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={openClearConfirmation}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-700 hover:to-red-800 text-white text-xs font-semibold shadow-xs"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        Cuci Data Terpilih
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -1476,7 +1913,7 @@ export function SettingsView({
           MODALS (User, Area, Role, Year, Type, Tugas, Confirm Delete)
           ======================================================================== */}
 
-      {/* User Add/Edit Modal */}
+      {/* User Add/Edit Modal (Tidak memerlukan e-mel) */}
       {userModalOpen && (
         <ModalFrame
           title={userMode === 'add' ? 'Tambah Pengguna Baru' : `Sunting Pengguna (${uUsername})`}
@@ -1500,41 +1937,33 @@ export function SettingsView({
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Kata Laluan{' '}
-                {userMode === 'edit' && (
+                {userMode === 'edit' ? (
                   <span className="font-normal text-slate-400">(Kosongkan jika tidak ditukar)</span>
+                ) : (
+                  <span className="font-normal text-slate-400">(Minimum 6 aksara)</span>
                 )}
               </label>
               <input
                 type="password"
                 required={userMode === 'add'}
+                minLength={userMode === 'add' ? 6 : undefined}
                 value={uPassword}
                 onChange={(e) => setUPassword(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Nama Penuh
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={uName}
-                  onChange={(e) => setUName(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">E-mel</label>
-                <input
-                  type="email"
-                  value={uEmail}
-                  onChange={(e) => setUEmail(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Nama Penuh
+              </label>
+              <input
+                type="text"
+                required
+                value={uName}
+                onChange={(e) => setUName(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1582,11 +2011,34 @@ export function SettingsView({
               </label>
               <input
                 type="text"
+                list="sm-area-id-suggestions"
                 value={uAreaId}
                 onChange={(e) => setUAreaId(e.target.value)}
-                placeholder="Contohnya Y01, Z01, R01 (Kosongkan jika Central)"
+                placeholder="Contohnya Y-01, Z-01, R-01 (Kosongkan jika Central)"
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono outline-none focus:ring-2 focus:ring-blue-500"
               />
+              <datalist id="sm-area-id-suggestions">
+                {(settings?.provinces || []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Y · {p.name}
+                  </option>
+                ))}
+                {(settings?.districts || []).map((d) => (
+                  <option key={d.id} value={d.id}>
+                    Z · {d.name}
+                  </option>
+                ))}
+                {(settings?.subDistricts || []).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    R · {s.name}
+                  </option>
+                ))}
+                {(settings?.villages || []).map((v) => (
+                  <option key={v.id} value={v.id}>
+                    KP · {v.name}
+                  </option>
+                ))}
+              </datalist>
             </div>
 
             <div className="border-t border-slate-100 pt-3">
@@ -1948,6 +2400,21 @@ export function SettingsView({
         loading={processingDelete}
         onConfirm={() => void handleConfirmDeleteTugas()}
         onCancel={() => setDeleteTugasTarget(null)}
+      />
+
+      <ConfirmModal
+        open={confirmClearOpen}
+        danger
+        title="Sahkan Pembersihan Data Wilayah?"
+        message={
+          autoBackupBeforeClear
+            ? 'Sistem akan memuat turun sandaran Excel (.xlsx) secara automatik sebelum memadam data bagi Wilayah/Daerah yang dipilih.'
+            : 'Data yang dipilih akan dipadam secara kekal daripada pangkalan data dan tidak boleh dikembalikan.'
+        }
+        confirmLabel="Ya, Cuci Data"
+        loading={clearingData}
+        onConfirm={() => void handleConfirmClearData()}
+        onCancel={() => setConfirmClearOpen(false)}
       />
     </div>
   );

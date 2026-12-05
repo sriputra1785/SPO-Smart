@@ -54,7 +54,7 @@ CREATE TRIGGER trg_provinces_last_update
 -- 1.2 ระดับอำเภอ (Z - District)
 CREATE TABLE IF NOT EXISTS public.districts (
   id          TEXT PRIMARY KEY,
-  prov_id     TEXT NOT NULL REFERENCES public.provinces(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+  prov_id     TEXT NOT NULL REFERENCES public.provinces(id) ON UPDATE CASCADE ON DELETE CASCADE,
   name        TEXT NOT NULL,
   last_update TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -70,7 +70,7 @@ CREATE TRIGGER trg_districts_last_update
 -- 1.3 ระดับตำบล / Mukim (R - SubDistrict)
 CREATE TABLE IF NOT EXISTS public.sub_districts (
   id          TEXT PRIMARY KEY,
-  dist_id     TEXT NOT NULL REFERENCES public.districts(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+  dist_id     TEXT NOT NULL REFERENCES public.districts(id) ON UPDATE CASCADE ON DELETE CASCADE,
   name        TEXT NOT NULL UNIQUE,
   last_update TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -86,13 +86,38 @@ CREATE TRIGGER trg_sub_districts_last_update
 -- 1.4 ระดับหมู่บ้าน / Kampung (KP - Village)
 CREATE TABLE IF NOT EXISTS public.villages (
   id          TEXT PRIMARY KEY,
-  sub_dist_id TEXT NOT NULL REFERENCES public.sub_districts(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+  sub_dist_id TEXT NOT NULL REFERENCES public.sub_districts(id) ON UPDATE CASCADE ON DELETE CASCADE,
   no          TEXT NOT NULL DEFAULT '',
   name        TEXT NOT NULL,
   last_update TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 COMMENT ON TABLE public.villages IS 'ข้อมูลพื้นที่ระดับหมู่บ้าน/กัมปง (รหัส KP) ผูกกับ sub_districts';
+
+-- อัปเกรด Foreign Key ของฐานข้อมูลเดิมให้รองรับการลบพื้นที่แบบ Cascade
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'districts_prov_id_fkey') THEN
+    ALTER TABLE public.districts DROP CONSTRAINT districts_prov_id_fkey;
+  END IF;
+  ALTER TABLE public.districts
+    ADD CONSTRAINT districts_prov_id_fkey
+    FOREIGN KEY (prov_id) REFERENCES public.provinces(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sub_districts_dist_id_fkey') THEN
+    ALTER TABLE public.sub_districts DROP CONSTRAINT sub_districts_dist_id_fkey;
+  END IF;
+  ALTER TABLE public.sub_districts
+    ADD CONSTRAINT sub_districts_dist_id_fkey
+    FOREIGN KEY (dist_id) REFERENCES public.districts(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'villages_sub_dist_id_fkey') THEN
+    ALTER TABLE public.villages DROP CONSTRAINT villages_sub_dist_id_fkey;
+  END IF;
+  ALTER TABLE public.villages
+    ADD CONSTRAINT villages_sub_dist_id_fkey
+    FOREIGN KEY (sub_dist_id) REFERENCES public.sub_districts(id) ON UPDATE CASCADE ON DELETE CASCADE;
+END $$;
 CREATE INDEX IF NOT EXISTS idx_villages_sub_dist_id ON public.villages(sub_dist_id);
 
 DROP TRIGGER IF EXISTS trg_villages_last_update ON public.villages;
@@ -362,6 +387,7 @@ BEGIN
   FROM public.users pu
   JOIN auth.users au ON au.id = pu.auth_user_id
   WHERE LOWER(pu.username) = v_clean
+     OR LOWER(au.email) = v_clean
   LIMIT 1;
 
   IF v_auth_email IS NOT NULL AND v_auth_email <> '' THEN
@@ -449,6 +475,67 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.sm_verify_legacy_sql_password(TEXT, TEXT) TO anon, authenticated;
+
+-- 2.10 RPC สำหรับ Admin เพิ่มผู้ใช้ใหม่โดยไม่ต้องใช้อีเมลและไม่ติด Email Rate Limit
+CREATE OR REPLACE FUNCTION public.sm_admin_create_user(
+  p_username         TEXT,
+  p_password         TEXT,
+  p_name             TEXT DEFAULT 'Pengguna',
+  p_role             TEXT DEFAULT 'Officer',
+  p_level            TEXT DEFAULT 'SubDistrict',
+  p_area_id          TEXT DEFAULT '',
+  p_menu_permissions JSONB DEFAULT '{"population": true, "idcard": true, "grouping": true, "finance": true, "report": true}'::jsonb
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_clean_user TEXT := TRIM(COALESCE(p_username, ''));
+BEGIN
+  IF NOT public.is_sm_admin_or_central() THEN
+    RAISE EXCEPTION 'Tiada kebenaran pentadbir';
+  END IF;
+
+  IF LENGTH(v_clean_user) < 3 THEN
+    RAISE EXCEPTION 'Username mestilah sekurang-kurangnya 3 aksara';
+  END IF;
+  IF LENGTH(COALESCE(p_password, '')) < 6 THEN
+    RAISE EXCEPTION 'Kata laluan mestilah sekurang-kurangnya 6 aksara';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.users WHERE LOWER(username) = LOWER(v_clean_user)) THEN
+    RAISE EXCEPTION 'Nama pengguna ini sudah wujud dalam sistem';
+  END IF;
+
+  INSERT INTO public.users (
+    username,
+    password_hash,
+    name,
+    email,
+    role,
+    level,
+    area_id,
+    require_2fa,
+    menu_permissions
+  )
+  VALUES (
+    v_clean_user,
+    crypt(p_password, gen_salt('bf')),
+    COALESCE(NULLIF(TRIM(p_name), ''), v_clean_user),
+    '',
+    COALESCE(NULLIF(TRIM(p_role), ''), 'Officer'),
+    COALESCE(NULLIF(TRIM(p_level), ''), 'SubDistrict'),
+    COALESCE(TRIM(p_area_id), ''),
+    FALSE,
+    COALESCE(p_menu_permissions, '{"population": true, "idcard": true, "grouping": true, "finance": true, "report": true}'::jsonb)
+  );
+
+  RETURN TRUE;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.sm_admin_create_user(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB) TO authenticated;
 
 -- ============================================================================
 -- 3. ข้อมูลอ้างอิงหน้าที่ Kader (Tugas List)
@@ -779,7 +866,7 @@ CREATE POLICY "Allow authenticated read reference areas"
 DROP POLICY IF EXISTS "Allow authenticated write provinces" ON public.provinces;
 CREATE POLICY "Allow authenticated write provinces"
   ON public.provinces FOR ALL TO authenticated
-  USING (public.is_sm_central()) WITH CHECK (public.is_sm_central());
+  USING (public.is_sm_admin_or_central()) WITH CHECK (public.is_sm_admin_or_central());
 
 DROP POLICY IF EXISTS "Allow authenticated read districts" ON public.districts;
 CREATE POLICY "Allow authenticated read districts"
@@ -816,7 +903,7 @@ CREATE POLICY "Allow authenticated read tugas_list"
 DROP POLICY IF EXISTS "Allow central write tugas_list" ON public.tugas_list;
 CREATE POLICY "Allow central write tugas_list"
   ON public.tugas_list FOR ALL TO authenticated
-  USING (public.is_sm_central()) WITH CHECK (public.is_sm_central());
+  USING (public.is_sm_admin_or_central()) WITH CHECK (public.is_sm_admin_or_central());
 
 DROP POLICY IF EXISTS "Allow authenticated read role_permissions" ON public.role_permissions;
 CREATE POLICY "Allow authenticated read role_permissions"
@@ -834,7 +921,7 @@ CREATE POLICY "Allow authenticated read finance_years"
 DROP POLICY IF EXISTS "Allow central write finance_years" ON public.finance_years;
 CREATE POLICY "Allow central write finance_years"
   ON public.finance_years FOR ALL TO authenticated
-  USING (public.is_sm_central()) WITH CHECK (public.is_sm_central());
+  USING (public.is_sm_admin_or_central()) WITH CHECK (public.is_sm_admin_or_central());
 
 DROP POLICY IF EXISTS "Allow authenticated read finance_types" ON public.finance_types;
 CREATE POLICY "Allow authenticated read finance_types"
@@ -843,7 +930,7 @@ CREATE POLICY "Allow authenticated read finance_types"
 DROP POLICY IF EXISTS "Allow central write finance_types" ON public.finance_types;
 CREATE POLICY "Allow central write finance_types"
   ON public.finance_types FOR ALL TO authenticated
-  USING (public.is_sm_central()) WITH CHECK (public.is_sm_central());
+  USING (public.is_sm_admin_or_central()) WITH CHECK (public.is_sm_admin_or_central());
 
 -- Policies สำหรับ Users (อ่าน/แก้ไขโปรไฟล์ตัวเอง หรือ Admin/Central จัดการผู้ใช้)
 DROP POLICY IF EXISTS "Allow users read own profile" ON public.users;

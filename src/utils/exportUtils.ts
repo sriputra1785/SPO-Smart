@@ -234,3 +234,185 @@ export async function exportReportToJPG(element: HTMLElement, filename?: string)
   link.href = dataUrl;
   link.click();
 }
+
+/**
+ * ส่งออกข้อมูลสำรองทั้งหมดหรือเฉพาะจังหวัด/อำเภอที่เลือก เป็นไฟล์ Excel หลายชีท (.xlsx)
+ * พร้อมระบุอีเมลปลายทางและขอบเขตข้อมูลในชีท Info_Sandaran เพื่อนำไปอัปโหลดเข้า Google Sheets หรือส่งต่อได้ทันที
+ */
+export function exportBackupWorkbook(bundle: {
+  generatedAt: string;
+  scopeLabel: string;
+  targetEmail: string;
+  provinces: Array<{ id: string; name: string }>;
+  districts: Array<{ id: string; provId: string; name: string }>;
+  subDistricts: Array<{ id: string; distId: string; name: string }>;
+  villages: Array<{ id: string; subDistId: string; no: string; name: string }>;
+  population: PopulationRecord[];
+  groups: PopGroup[];
+  groupMembers: Array<{
+    groupId: string;
+    groupName: string;
+    memberUuid: string;
+    memberName: string;
+    idCard: string;
+    subdistrict: string;
+  }>;
+  financeRecords: Array<{
+    recordId: string;
+    year: string;
+    month: string;
+    type: string;
+    subdistrict: string;
+    val1: number;
+    val2: number;
+    updatedBy: string;
+  }>;
+  activities: Array<{ timestamp: string; username: string; action: string; level: string; details: string }>;
+}): string {
+  const wb = XLSX.utils.book_new();
+
+  const infoRows: Array<Array<string | number>> = [
+    ['SM-Smart — Sandaran Data Sistem (Backup Sheet)'],
+    ['Tarikh Sandaran', bundle.generatedAt],
+    ['Skop Wilayah', bundle.scopeLabel],
+    ['E-mel Penerima / Akaun Google Sheets', bundle.targetEmail || '-'],
+    [],
+    ['Ringkasan Bilangan Rekod'],
+    ['Penduduk', bundle.population.length],
+    ['Kelompok', bundle.groups.length],
+    ['Ahli Kelompok', bundle.groupMembers.length],
+    ['Rekod Kewangan', bundle.financeRecords.length],
+    ['Wilayah (Y)', bundle.provinces.length],
+    ['Daerah (Z)', bundle.districts.length],
+    ['Mukim (R)', bundle.subDistricts.length],
+    ['Kampung (KP)', bundle.villages.length],
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(infoRows), 'Info_Sandaran');
+
+  const popRows: Array<Array<string | number>> = [
+    ['UUID', 'NIK / No. KP', 'Nama Penuh', 'Tarikh Lahir', 'Mukim (R)', 'Jantina', 'Tahap Pengajian', 'Status Perkahwinan', 'Alamat', 'Pekerjaan', 'Anak', 'Tugas', 'Perekod', 'Peringkat', 'Tarikh Cipta'],
+    ...bundle.population.map((p) => [
+      p.uuid,
+      p.idCard,
+      p.fullName,
+      p.dob,
+      p.subdistrict,
+      p.gender,
+      p.nationality,
+      p.marital,
+      p.address,
+      p.job,
+      p.children,
+      p.status,
+      p.recorder,
+      p.level,
+      p.createdAt,
+    ]),
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(popRows), 'Penduduk');
+
+  const grpRows: Array<Array<string | number>> = [
+    ['ID Kelompok', 'Nama Kelompok', 'Perincian', 'Wilayah (Y)', 'Daerah (Z)', 'Mukim (R)', 'Kampung (KP)', 'Pencipta', 'Tarikh Cipta'],
+    ...bundle.groups.map((g) => [
+      g.id,
+      g.name,
+      g.description,
+      g.province,
+      g.district,
+      g.subdistrict,
+      g.village,
+      g.createdBy,
+      g.createdAt,
+    ]),
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(grpRows), 'Kelompok');
+
+  const memberRows: Array<Array<string | number>> = [
+    ['ID Kelompok', 'Nama Kelompok', 'UUID Ahli', 'Nama Ahli', 'NIK', 'Mukim (R)'],
+    ...bundle.groupMembers.map((m) => [
+      m.groupId,
+      m.groupName,
+      m.memberUuid,
+      m.memberName,
+      m.idCard,
+      m.subdistrict,
+    ]),
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(memberRows), 'Ahli_Kelompok');
+
+  const finRows: Array<Array<string | number>> = [
+    ['ID Rekod', 'Tahun', 'Bulan', 'Jenis Belanjawan', 'Mukim (R)', 'Lajur 1 (Belanjawan)', 'Lajur 2 (Perbelanjaan)', 'Dikemas Kini Oleh'],
+    ...bundle.financeRecords.map((f) => [
+      f.recordId,
+      f.year,
+      f.month,
+      f.type,
+      f.subdistrict,
+      f.val1,
+      f.val2,
+      f.updatedBy,
+    ]),
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(finRows), 'Kewangan');
+
+  const areaRows: Array<Array<string | number>> = [
+    ['Peringkat', 'Kod', 'Kod Induk', 'No. KP', 'Nama Kawasan'],
+    ...bundle.provinces.map((p) => ['Y (Province)', p.id, '-', '-', p.name]),
+    ...bundle.districts.map((d) => ['Z (District)', d.id, d.provId, '-', d.name]),
+    ...bundle.subDistricts.map((s) => ['R (SubDistrict)', s.id, s.distId, '-', s.name]),
+    ...bundle.villages.map((v) => ['KP (Village)', v.id, v.subDistId, v.no, v.name]),
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(areaRows), 'Kawasan');
+
+  const actRows: Array<Array<string | number>> = [
+    ['Masa', 'Pengguna', 'Tindakan', 'Peringkat', 'Perincian'],
+    ...bundle.activities.map((a) => [a.timestamp, a.username, a.action, a.level, a.details]),
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(actRows), 'Aktiviti');
+
+  const dateTag = new Date().toISOString().slice(0, 10);
+  const safeScope = bundle.scopeLabel.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'Semua';
+  const filename = `SM-Smart_Backup_${safeScope}_${dateTag}.xlsx`;
+  XLSX.writeFile(wb, filename);
+  return filename;
+}
+
+/**
+ * สร้างข้อมูลรูปแบบ TSV (Tab-Separated Values) สำหรับวางลง Google Sheets ได้ทันที
+ */
+export function buildGoogleSheetsTsv(bundle: {
+  generatedAt: string;
+  scopeLabel: string;
+  targetEmail: string;
+  population: PopulationRecord[];
+  groups: PopGroup[];
+  financeRecords: Array<{
+    recordId: string;
+    year: string;
+    month: string;
+    type: string;
+    subdistrict: string;
+    val1: number;
+    val2: number;
+  }>;
+}): string {
+  const esc = (v: unknown) => String(v ?? '').replace(/[\t\r\n]+/g, ' ').trim();
+  const lines: string[] = [
+    ['SM-Smart Backup', bundle.scopeLabel, bundle.generatedAt, bundle.targetEmail || '-'].join('\t'),
+    '',
+    ['[PENDUDUK]', 'NIK', 'Nama Penuh', 'Tarikh Lahir', 'Mukim (R)', 'Jantina', 'Tahap Pengajian', 'Status', 'Kerja', 'Tugas'].join('\t'),
+    ...bundle.population.map((p, i) =>
+      [i + 1, esc(p.idCard), esc(p.fullName), esc(p.dob), esc(p.subdistrict), esc(p.gender), esc(p.nationality), esc(p.marital), esc(p.job), esc(p.status)].join('\t'),
+    ),
+    '',
+    ['[KEWANGAN]', 'Tahun', 'Bulan', 'Jenis', 'Mukim (R)', 'Belanjawan (Val1)', 'Perbelanjaan (Val2)'].join('\t'),
+    ...bundle.financeRecords.map((f) =>
+      [esc(f.recordId), esc(f.year), esc(f.month), esc(f.type), esc(f.subdistrict), f.val1, f.val2].join('\t'),
+    ),
+    '',
+    ['[KELOMPOK]', 'Nama Kelompok', 'Mukim (R)', 'Perincian'].join('\t'),
+    ...bundle.groups.map((g) => [esc(g.id), esc(g.name), esc(g.subdistrict), esc(g.description)].join('\t')),
+  ];
+  return lines.join('\n');
+}
+

@@ -10,7 +10,10 @@
 
 import type {
   AreaLevel,
+  ClearDataPayload,
+  ClearDataResult,
   DashboardData,
+  DataBackupBundle,
   FinanceReportRow,
   FinanceType,
   FinanceYear,
@@ -24,8 +27,10 @@ import type {
 } from '../types';
 import {
   sbAddGroupMember,
+  sbClearScopedData,
   sbDeletePopulationProfile,
   sbFetchAuthStatus,
+  sbFetchBackupDataset,
   sbFetchDashboardData,
   sbFetchFinanceRecords,
   sbFetchFinanceReport,
@@ -510,3 +515,31 @@ export function testTelegramNotification(
     body: JSON.stringify({ token, chatId }),
   });
 }
+
+// ============================================================================
+// 8. BACKUP & SCOPED CLEAR DATA API
+// ============================================================================
+
+export function fetchBackupDataset(
+  provinceId = 'ALL',
+  districtId = 'ALL',
+  targetEmail?: string,
+): Promise<DataBackupBundle> {
+  if (isDirectSupabaseMode()) {
+    return sbFetchBackupDataset(provinceId, districtId, targetEmail);
+  }
+  const qs = new URLSearchParams({ provinceId, districtId });
+  if (targetEmail !== undefined) qs.set('targetEmail', targetEmail);
+  return requestJson(`/api/data/backup?${qs.toString()}`);
+}
+
+export function clearScopedData(payload: ClearDataPayload): Promise<ClearDataResult> {
+  if (isDirectSupabaseMode()) {
+    return sbClearScopedData(payload);
+  }
+  return requestJson('/api/data/clear', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+

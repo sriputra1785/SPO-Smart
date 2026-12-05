@@ -199,3 +199,46 @@ export interface NotificationConfig {
   telegramToken: string;
   telegramChatId: string;
 }
+
+export interface DataBackupBundle {
+  generatedAt: string;
+  scopeLabel: string;
+  targetEmail: string;
+  provinces: ProvinceItem[];
+  districts: DistrictItem[];
+  subDistricts: SubDistrictItem[];
+  villages: VillageItem[];
+  population: PopulationRecord[];
+  groups: PopGroup[];
+  groupMembers: Array<{ groupId: string; groupName: string; memberUuid: string; memberName: string; idCard: string; subdistrict: string }>;
+  financeRecords: Array<{
+    recordId: string;
+    year: string;
+    month: string;
+    type: string;
+    subdistrict: string;
+    val1: number;
+    val2: number;
+    updatedBy: string;
+  }>;
+  activities: ActivityLog[];
+}
+
+export interface ClearDataPayload {
+  provinceId: string;
+  districtId: string;
+  clearPopulation: boolean;
+  clearGroups: boolean;
+  clearFinance: boolean;
+  clearLogs: boolean;
+}
+
+export interface ClearDataResult {
+  success: boolean;
+  message: string;
+  deletedPopulation: number;
+  deletedGroups: number;
+  deletedFinance: number;
+  deletedLogs: number;
+}
+

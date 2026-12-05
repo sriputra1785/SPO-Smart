@@ -159,20 +159,22 @@ export function PopRegistrationView({ onNotify }: PopRegistrationViewProps) {
   return (
     <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
       {/* ฟอร์มเพิ่ม / แก้ไขข้อมูลประชากร */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-6">
-        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+      <section className="bg-white border border-emerald-200/70 rounded-2xl shadow-sm overflow-hidden">
+        <div className="p-6 sm:px-8 sm:py-5 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-blue-50/60 border-b border-emerald-100 flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/20 flex items-center justify-center shrink-0">
             <UserPlus className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900">
               {isEditing ? 'Sunting Data Individu' : 'Pendaftaran Penduduk Individu'}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               Simpan data profil individu ke dalam pangkalan data sistem
             </p>
           </div>
         </div>
+
+        <div className="p-6 sm:p-8 space-y-6">
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -345,35 +347,36 @@ export function PopRegistrationView({ onNotify }: PopRegistrationViewProps) {
             <button
               type="submit"
               disabled={saving}
-              className="px-6 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors"
+              className="px-6 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-sm shadow-emerald-600/20 disabled:opacity-60 rounded-lg transition-all"
             >
               {saving ? 'Menyimpan...' : isEditing ? 'Perbarui Data' : 'Simpan Data Individu'}
             </button>
           </div>
         </form>
+        </div>
       </section>
 
       {/* ตารางรายชื่อประชากรที่ลงทะเบียนแล้ว */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
+        <div className="p-6 border-b border-slate-100 bg-gradient-to-r from-slate-50 via-blue-50/40 to-emerald-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <h3 className="text-base font-bold text-slate-900">
             Daftar Penduduk Terdaftar ({filteredProfiles.length})
           </h3>
           <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-teal-600 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari nama / NIK / R..."
-              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-blue-600 outline-none"
+              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:border-teal-600 outline-none"
             />
           </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold text-slate-500 uppercase">
+            <thead className="bg-gradient-to-r from-slate-800 via-teal-900 to-emerald-900 text-xs font-semibold text-white uppercase">
               <tr>
                 <th className="px-4 py-3 text-center w-12">#</th>
                 <th className="px-4 py-3 text-left">Nama Penuh</th>

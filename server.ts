@@ -25,9 +25,11 @@ import {
 import {
   addMemberToGroup,
   bootstrapInitialAdmin,
+  clearScopedData,
   deletePopProfile,
   ensureEnvAdminUser,
   findUserByUsername,
+  getBackupDataset,
   getDashboardData,
   getFinanceDataForReport,
   getFinanceRecords,
@@ -604,6 +606,29 @@ app.post(
     const { token, chatId } = req.body as { token?: string; chatId?: string };
     const result = await testTelegramMessage(token || '', chatId || '');
     res.json(result);
+  }),
+);
+
+app.get(
+  '/api/data/backup',
+  requireAuth,
+  requireAdminOrCentral,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const provinceId = String(req.query.provinceId || 'ALL');
+    const districtId = String(req.query.districtId || 'ALL');
+    const targetEmail = req.query.targetEmail !== undefined ? String(req.query.targetEmail) : undefined;
+    const bundle = await getBackupDataset(req.authUser!, provinceId, districtId, targetEmail);
+    res.json(bundle);
+  }),
+);
+
+app.post(
+  '/api/data/clear',
+  requireAuth,
+  requireAdminOrCentral,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const result = await clearScopedData(req.authUser!, req.body);
+    res.status(result.success ? 200 : 400).json(result);
   }),
 );
 

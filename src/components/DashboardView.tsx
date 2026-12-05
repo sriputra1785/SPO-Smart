@@ -19,7 +19,10 @@ import {
   Home,
   MapPin,
   Search,
+  TrendingDown,
+  TrendingUp,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import Chart from 'chart.js/auto';
@@ -169,6 +172,15 @@ export function DashboardView({
     const ctx = popCanvasRef.current.getContext('2d');
     if (!ctx) return;
 
+    const palette = [
+      'rgba(16, 185, 129, 0.88)',
+      'rgba(37, 99, 235, 0.88)',
+      'rgba(124, 58, 237, 0.88)',
+      'rgba(245, 158, 11, 0.88)',
+      'rgba(244, 63, 94, 0.88)',
+      'rgba(6, 182, 212, 0.88)',
+    ];
+
     popChartRef.current = new Chart(ctx, {
       type: 'bar',
       data: {
@@ -177,9 +189,9 @@ export function DashboardView({
           {
             label: 'Penduduk (Orang)',
             data: data.chartData.values,
-            backgroundColor: 'rgba(37, 99, 235, 0.85)',
-            hoverBackgroundColor: 'rgba(29, 78, 216, 0.95)',
-            borderRadius: 6,
+            backgroundColor: data.chartData.labels.map((_, idx) => palette[idx % palette.length]),
+            hoverBackgroundColor: 'rgba(15, 23, 42, 0.9)',
+            borderRadius: 8,
             barPercentage: 0.55,
           },
         ],
@@ -365,6 +377,7 @@ export function DashboardView({
       value: data?.popSummary.total ?? 0,
       unit: 'Orang',
       icon: Users,
+      gradient: 'from-emerald-500 via-teal-600 to-emerald-700',
     },
     {
       key: 'province',
@@ -373,6 +386,7 @@ export function DashboardView({
       value: data?.totalProvinces ?? 0,
       unit: 'Lokasi',
       icon: MapPin,
+      gradient: 'from-blue-500 via-blue-600 to-indigo-700',
     },
     {
       key: 'district',
@@ -381,6 +395,7 @@ export function DashboardView({
       value: data?.totalDistricts ?? 0,
       unit: 'Lokasi',
       icon: Building2,
+      gradient: 'from-indigo-500 via-violet-600 to-purple-700',
     },
     {
       key: 'subdistrict',
@@ -389,6 +404,7 @@ export function DashboardView({
       value: data?.totalSubDistricts ?? 0,
       unit: 'Lokasi',
       icon: MapPin,
+      gradient: 'from-amber-500 via-orange-500 to-orange-600',
     },
     {
       key: 'village',
@@ -397,6 +413,7 @@ export function DashboardView({
       value: data?.totalVillages ?? 0,
       unit: 'KP',
       icon: Home,
+      gradient: 'from-rose-500 via-pink-600 to-rose-700',
     },
     {
       key: 'popGroup',
@@ -405,6 +422,7 @@ export function DashboardView({
       value: data?.totalPopGroups ?? 0,
       unit: 'Kelompok',
       icon: FolderKanban,
+      gradient: 'from-cyan-500 via-sky-600 to-blue-700',
     },
   ].filter((c) => c.show);
 
@@ -419,13 +437,13 @@ export function DashboardView({
     <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
       {/* ตัวกรองระดับภูมิภาคสำหรับ Central และ Province */}
       {(currentUser.level === 'Central' || currentUser.level === 'Province') && (
-        <section className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <section className="bg-white/95 border border-emerald-200/70 rounded-xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-xs">
               <Filter className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Tapis Paparan Wilayah</h2>
+              <h2 className="text-sm font-bold text-slate-900">Tapis Paparan Wilayah</h2>
               <p className="text-xs text-slate-500">Pilih peringkat paparan mengikut Wilayah atau Daerah</p>
             </div>
           </div>
@@ -439,7 +457,7 @@ export function DashboardView({
                   setSelectedDist('ALL');
                   setFinanceRegionFilter('ALL');
                 }}
-                className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-blue-600 outline-none"
+                className="px-3 py-2 text-sm font-medium border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none"
               >
                 <option value="ALL">Semua Wilayah (Pusat)</option>
                 {allProvinces.map((p) => (
@@ -457,7 +475,7 @@ export function DashboardView({
                   setSelectedDist(e.target.value);
                   setFinanceRegionFilter('ALL');
                 }}
-                className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-blue-600 outline-none"
+                className="px-3 py-2 text-sm font-medium border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none"
               >
                 <option value="ALL">Semua Daerah</option>
                 {filteredDistrictOptions.map((d) => (
@@ -471,24 +489,31 @@ export function DashboardView({
         </section>
       )}
 
-      {/* แถบการ์ดตัวเลขสรุป (KPI Strip) */}
+      {/* แถบการ์ดตัวเลขสรุปสีสันสดใสพร้อมลายน้ำ (KPI Strip) */}
       <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
             <div
               key={card.key}
-              className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-3"
+              className={`relative overflow-hidden bg-gradient-to-br ${card.gradient} text-white rounded-2xl p-5 shadow-md hover:shadow-lg transition-all flex flex-col justify-between gap-4`}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-600">{card.label}</span>
-                <Icon className="w-4 h-4 text-slate-400" />
+              {/* ลายน้ำบนการ์ด (Subtle Corner Icon Watermark) */}
+              <Icon
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-4 -bottom-4 w-24 h-24 text-white opacity-15 -rotate-12"
+              />
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-white/90">{card.label}</span>
+                <div className="w-8 h-8 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
+                  <Icon className="w-4 h-4 text-white" />
+                </div>
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold text-slate-900 font-mono tabular-nums">
+              <div className="relative z-10 flex items-baseline gap-1.5">
+                <span className="text-2xl font-extrabold text-white font-mono tabular-nums tracking-tight">
                   {card.value.toLocaleString()}
                 </span>
-                <span className="text-xs text-slate-500">{card.unit}</span>
+                <span className="text-xs font-medium text-white/85">{card.unit}</span>
               </div>
             </div>
           );
@@ -497,9 +522,12 @@ export function DashboardView({
 
       {/* ส่วนสรุปประชากร (Population Summary) */}
       {data && (data.popSummary.byDistrict.length > 0 || data.popSummary.bySubDistrict.length > 0) && (
-        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="p-6 border-b border-slate-100">
-            <h3 className="text-base font-semibold text-slate-900">Ringkasan Pendaftaran Penduduk</h3>
+        <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+          <div className="px-6 py-5 border-b border-slate-100 bg-gradient-to-r from-blue-50/70 via-white to-indigo-50/60">
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
+              Ringkasan Pendaftaran Penduduk
+            </h3>
             <p className="text-xs text-slate-500 mt-1">
               Data pelajar yang terdaftar dalam sistem mengikut pembahagian kawasan
             </p>
@@ -507,15 +535,15 @@ export function DashboardView({
           <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100">
             {data.popSummary.byDistrict.length > 0 && (
               <div className="p-6 space-y-3">
-                <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                <h4 className="text-xs font-bold text-indigo-700 uppercase tracking-wide">
                   Berdasarkan Z (Daerah)
                 </h4>
                 <div className="divide-y divide-slate-100">
                   {data.popSummary.byDistrict.map((item) => (
                     <div key={item.name} className="py-2.5 flex items-center justify-between text-sm">
                       <span className="font-medium text-slate-800">{item.name}</span>
-                      <span className="font-mono tabular-nums text-slate-700">
-                        {item.count.toLocaleString()} <span className="text-xs text-slate-500 font-sans">Orang</span>
+                      <span className="font-mono tabular-nums font-semibold text-indigo-700">
+                        {item.count.toLocaleString()} <span className="text-xs text-slate-500 font-sans font-normal">Orang</span>
                       </span>
                     </div>
                   ))}
@@ -524,15 +552,15 @@ export function DashboardView({
             )}
             {data.popSummary.bySubDistrict.length > 0 && (
               <div className="p-6 space-y-3">
-                <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                <h4 className="text-xs font-bold text-emerald-700 uppercase tracking-wide">
                   Berdasarkan R (Mukim)
                 </h4>
                 <div className="divide-y divide-slate-100">
                   {data.popSummary.bySubDistrict.map((item) => (
                     <div key={item.name} className="py-2.5 flex items-center justify-between text-sm">
                       <span className="font-medium text-slate-800">{item.name}</span>
-                      <span className="font-mono tabular-nums text-slate-700">
-                        {item.count.toLocaleString()} <span className="text-xs text-slate-500 font-sans">Orang</span>
+                      <span className="font-mono tabular-nums font-semibold text-emerald-700">
+                        {item.count.toLocaleString()} <span className="text-xs text-slate-500 font-sans font-normal">Orang</span>
                       </span>
                     </div>
                   ))}
@@ -545,33 +573,51 @@ export function DashboardView({
 
       {/* ส่วนสรุปการเงิน (Finance Summary) */}
       {data && (
-        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="p-6 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-              <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                <CircleDollarSign className="w-5 h-5 text-emerald-600" />
-                Ringkasan Kewangan dan Belanjawan
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Ringkasan pendapatan, perbelanjaan, dan saldo bersih mengikut kategori anggaran
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-6 text-sm">
+        <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+          <div className="p-6 border-b border-slate-100 bg-gradient-to-r from-emerald-50/70 via-white to-cyan-50/60 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <div className="text-xs text-slate-500">Total Belanjawan</div>
-                <div className="font-bold text-emerald-600 font-mono tabular-nums mt-0.5">
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <CircleDollarSign className="w-5 h-5 text-emerald-600" />
+                  Ringkasan Kewangan dan Belanjawan
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Ringkasan pendapatan, perbelanjaan, dan saldo bersih mengikut kategori anggaran
+                </p>
+              </div>
+            </div>
+
+            {/* การ์ดการเงิน 3 ใบสีสันสดใสพร้อมลายน้ำ */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 p-4 text-white shadow-sm">
+                <TrendingUp
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-3 -bottom-3 w-20 h-20 text-white opacity-15 -rotate-12"
+                />
+                <div className="relative z-10 text-xs font-semibold text-white/85">Total Belanjawan</div>
+                <div className="relative z-10 text-xl font-extrabold font-mono tabular-nums mt-1">
                   {formatCurrency(data.financeSummary.totalBudget)}
                 </div>
               </div>
-              <div>
-                <div className="text-xs text-slate-500">Total Pengeluaran</div>
-                <div className="font-bold text-red-600 font-mono tabular-nums mt-0.5">
+
+              <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-rose-500 to-red-700 p-4 text-white shadow-sm">
+                <TrendingDown
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-3 -bottom-3 w-20 h-20 text-white opacity-15 -rotate-12"
+                />
+                <div className="relative z-10 text-xs font-semibold text-white/85">Total Pengeluaran</div>
+                <div className="relative z-10 text-xl font-extrabold font-mono tabular-nums mt-1">
                   {formatCurrency(data.financeSummary.totalExpense)}
                 </div>
               </div>
-              <div>
-                <div className="text-xs text-slate-500">Saldo Bersih</div>
-                <div className="font-bold text-blue-600 font-mono tabular-nums mt-0.5">
+
+              <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 p-4 text-white shadow-sm">
+                <Wallet
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-3 -bottom-3 w-20 h-20 text-white opacity-15 -rotate-12"
+                />
+                <div className="relative z-10 text-xs font-semibold text-white/85">Saldo Bersih</div>
+                <div className="relative z-10 text-xl font-extrabold font-mono tabular-nums mt-1">
                   {formatCurrency(data.financeSummary.netBalance)}
                 </div>
               </div>
@@ -635,14 +681,14 @@ export function DashboardView({
       )}
 
       {/* ตารางเปรียบเทียบรายเดือน (Monthly Comparison — แก้บั๊กจากไฟล์ต้นฉบับให้แสดงผลจริง) */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="p-6 border-b border-slate-100">
-          <h3 className="text-base font-semibold text-slate-900">Perbandingan Bulanan Mengikut Wilayah</h3>
+      <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+        <div className="p-6 border-b border-slate-100 bg-gradient-to-r from-indigo-50/70 via-white to-violet-50/50">
+          <h3 className="text-base font-bold text-slate-900">Perbandingan Bulanan Mengikut Wilayah</h3>
           <p className="text-xs text-slate-500 mt-1">Perbandingan anggaran, pengeluaran, dan baki bersih antara kawasan</p>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold text-slate-500 uppercase">
+            <thead className="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
               <tr>
                 <th className="px-6 py-3 text-left">{compLocationHeader}</th>
                 <th className="px-6 py-3 text-left">Bulan</th>
@@ -690,10 +736,12 @@ export function DashboardView({
 
       {/* แถววิดเจ็ตล่าง: กราฟประชากร + สรุปกลุ่มเป้าหมาย + กิจกรรมล่าสุด */}
       <section className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-stretch">
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-6 flex flex-col">
+        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 flex flex-col shadow-xs">
           <div className="flex items-center gap-2 mb-4">
-            <BarChart3 className="w-4 h-4 text-slate-500" />
-            <h3 className="text-sm font-semibold text-slate-900">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <BarChart3 className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-bold text-slate-900">
               {data?.chartData.title || 'Proporsi Penduduk Berdasarkan Wilayah'}
             </h3>
           </div>
@@ -702,13 +750,13 @@ export function DashboardView({
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col">
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col shadow-xs">
           <div className="flex items-center justify-between gap-2 mb-4">
-            <h3 className="text-sm font-semibold text-slate-900">Kelompok Penduduk</h3>
+            <h3 className="text-sm font-bold text-slate-900">Kelompok Penduduk</h3>
             <button
               type="button"
               onClick={() => onNavigateTab('grouping')}
-              className="text-xs font-medium text-blue-600 hover:underline whitespace-nowrap shrink-0"
+              className="text-xs font-semibold text-indigo-600 hover:underline whitespace-nowrap shrink-0"
             >
               Kelola Kelompok
             </button>
@@ -720,7 +768,7 @@ export function DashboardView({
               data.popGroupsSummary.map((g) => (
                 <div key={g.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
                   <span className="font-medium text-slate-800 truncate">{g.name}</span>
-                  <span className="text-xs font-mono tabular-nums text-slate-500 shrink-0">
+                  <span className="text-xs font-mono tabular-nums font-semibold text-indigo-600 shrink-0">
                     {g.count} ahli
                   </span>
                 </div>
@@ -729,16 +777,16 @@ export function DashboardView({
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col">
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col shadow-xs">
           <div className="flex items-center justify-between gap-2 mb-4">
-            <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-              <History className="w-4 h-4 text-slate-500" />
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <History className="w-4 h-4 text-amber-600" />
               Aktiviti Terkini
             </h3>
             <button
               type="button"
               onClick={() => setActivityModalOpen(true)}
-              className="text-xs font-medium text-blue-600 hover:underline whitespace-nowrap shrink-0"
+              className="text-xs font-semibold text-blue-600 hover:underline whitespace-nowrap shrink-0"
             >
               Lihat Semua
             </button>
@@ -751,7 +799,7 @@ export function DashboardView({
                 <div key={idx} className="py-2.5 space-y-1">
                   <p className="text-xs font-medium text-slate-900 leading-snug">{act.details}</p>
                   <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                    <span>{act.username}</span>
+                    <span className="font-semibold text-emerald-700">{act.username}</span>
                     <span aria-hidden="true">·</span>
                     <span>{act.level}</span>
                     <span aria-hidden="true">·</span>
@@ -765,9 +813,9 @@ export function DashboardView({
       </section>
 
       {/* กราฟเปรียบเทียบการเงินรายเดือน */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+      <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h3 className="text-base font-semibold text-slate-900">Ringkasan Perbandingan Kewangan (Graf)</h3>
+          <h3 className="text-base font-bold text-slate-900">Ringkasan Perbandingan Kewangan (Graf)</h3>
           {financeRegions.length > 0 && (
             <select
               value={financeRegionFilter}

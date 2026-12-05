@@ -447,16 +447,16 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-6">
+      <div className="bg-white rounded-2xl border border-emerald-200/70 shadow-sm p-6 space-y-6">
         {/* ส่วนหัวและปุ่มคำสั่งหลัก (แก้ไขบั๊กปุ่ม Tetapkan สำหรับ Central ให้แสดงผลถูกต้อง) */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-emerald-100 pb-5">
           <div className="flex items-center gap-3.5">
-            <div className="p-3 bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-200/60 shrink-0">
+            <div className="p-3 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-xl shadow-md shadow-emerald-500/20 shrink-0">
               <CircleDollarSign className="w-6 h-6" />
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">Simpan Data Kewangan</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-600 mt-0.5">
                 Rekod kutipan dan belanjawan bulanan mengikut Mukim (R)
               </p>
             </div>
@@ -467,7 +467,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
               <button
                 type="button"
                 onClick={() => setSettingsModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors whitespace-nowrap"
               >
                 <Settings className="w-4 h-4" />
                 Tetapkan Tahun &amp; Jenis
@@ -477,7 +477,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
               type="button"
               disabled={loadingInit || loadingRows || visibleSubdistricts.length === 0 || !selectedType}
               onClick={() => setConfirmSaveAll(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-sm shadow-emerald-600/20 disabled:opacity-50 rounded-lg transition-all whitespace-nowrap"
             >
               <UploadCloud className="w-4 h-4" />
               Simpan Semua
@@ -486,7 +486,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
         </div>
 
         {/* ตัวกรอง ปี / เดือน / ประเภทการเงิน */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/70">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-blue-50/50 p-4 rounded-xl border border-emerald-200/70">
           <div>
             <label htmlFor="fin-year" className="block text-xs font-semibold text-slate-700 mb-1.5">
               Tahun Kewangan
@@ -553,7 +553,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
         {/* ตารางกรอกตัวเลขการเงินราย Mukim (R) */}
         <div className="overflow-x-auto border border-slate-200 rounded-xl">
           <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-900 text-white">
+            <thead className="bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 text-white">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider w-14">
                   #

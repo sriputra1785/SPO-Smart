@@ -208,7 +208,7 @@ export default function App() {
   if (checkingSetup) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="text-sm font-medium text-slate-500">Memuatkan sistem SPO-Smart...</div>
+        <div className="text-sm font-medium text-slate-500">Memuatkan sistem SM-Smart...</div>
       </div>
     );
   }
@@ -228,24 +228,27 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50/35 to-indigo-50/40 text-slate-900 flex flex-col">
       {/* แถบนำทางหลัก 3 โซน (ซ่อนเมื่อพิมพ์ PDF) */}
-      <header className="no-print sticky top-0 z-30 bg-white border-b border-slate-200">
+      <header className="no-print sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+        <div className="h-1 bg-gradient-to-r from-emerald-500 via-blue-600 to-purple-600" />
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* โซนซ้าย: แบรนด์ */}
           <button
             type="button"
             onClick={() => setActivePage('main')}
-            className="flex items-center gap-2.5 shrink-0 text-left focus:outline-none"
+            className="flex items-center gap-2.5 shrink-0 text-left focus:outline-none group"
             aria-label="SM-Smart"
             title="SM-Smart"
           >
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 via-teal-600 to-indigo-600 text-white flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
               <GraduationCap className="w-5 h-5" />
             </div>
             <div className="hidden sm:block whitespace-nowrap">
-              <div className="text-sm font-bold text-slate-900 leading-tight">SPO-Smart</div>
-              <div className="text-[11px] text-slate-500 leading-tight">Pengurusan Data</div>
+              <div className="text-sm font-extrabold bg-gradient-to-r from-emerald-700 via-blue-700 to-indigo-700 bg-clip-text text-transparent leading-tight">
+                SM-Smart
+              </div>
+              <div className="text-[11px] font-medium text-slate-500 leading-tight">Pengurusan Wilayah</div>
             </div>
           </button>
 
@@ -264,10 +267,10 @@ export default function App() {
                   onClick={() => setActivePage(tab.id)}
                   aria-label={tab.label}
                   title={tab.label}
-                  className={`inline-flex items-center justify-center gap-1.5 min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 px-2.5 md:px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`inline-flex items-center justify-center gap-1.5 min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 px-2.5 md:px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
                     isActive
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-blue-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-blue-700 hover:bg-blue-50/70'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -284,13 +287,13 @@ export default function App() {
               <button
                 type="button"
                 onClick={toggleNotifications}
-                className="relative p-2.5 sm:p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+                className="relative p-2.5 sm:p-2 text-slate-600 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
                 aria-label="Pemberitahuan"
                 title="Pemberitahuan"
               >
                 <Bell className="w-4 h-4" />
                 {unreadCount > 0 && (
-                  <span className="absolute top-1 right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-red-600 text-white text-[9px] font-mono font-bold flex items-center justify-center">
+                  <span className="absolute top-1 right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-600 text-white text-[9px] font-mono font-bold flex items-center justify-center">
                     {unreadCount}
                   </span>
                 )}
@@ -317,7 +320,7 @@ export default function App() {
                       {notifications.map((n) => (
                         <div
                           key={n.id}
-                          className="p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-xs text-slate-700 leading-relaxed"
+                          className="p-2.5 rounded-lg bg-gradient-to-r from-blue-50/70 to-emerald-50/70 border border-blue-100 text-xs text-slate-700 leading-relaxed"
                         >
                           {n.text}
                         </div>
@@ -329,11 +332,11 @@ export default function App() {
             </div>
 
             {/* ข้อมูลผู้ใช้ (Zero-Pill Typography) */}
-            <div className="hidden lg:block text-right pr-2 border-r border-slate-200 whitespace-nowrap">
-              <div className="text-xs font-semibold text-slate-900 leading-tight">
+            <div className="hidden lg:block text-right pr-2.5 border-r border-slate-200 whitespace-nowrap">
+              <div className="text-xs font-bold text-slate-900 leading-tight">
                 {currentUser.name}
               </div>
-              <div className="text-[11px] text-slate-500 leading-tight">
+              <div className="text-[11px] font-medium text-emerald-700 leading-tight">
                 {currentUser.role} · {currentUser.level}
                 {currentUser.areaId ? ` (${currentUser.areaId})` : ''}
               </div>
@@ -345,10 +348,10 @@ export default function App() {
               onClick={() => setActivePage('settings')}
               title="Tetapan Sistem"
               aria-label="Tetapan Sistem"
-              className={`p-2.5 sm:p-2 rounded-lg transition-colors shrink-0 ${
+              className={`p-2.5 sm:p-2 rounded-lg transition-all shrink-0 ${
                 activePage === 'settings'
-                  ? 'bg-blue-50 text-blue-700'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50'
               }`}
             >
               <Settings className="w-4 h-4" />
@@ -360,7 +363,7 @@ export default function App() {
               onClick={() => setLogoutModalOpen(true)}
               title="Log Keluar"
               aria-label="Log Keluar"
-              className="p-2.5 sm:p-2 text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0"
+              className="p-2.5 sm:p-2 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>

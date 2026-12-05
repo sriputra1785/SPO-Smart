@@ -12,7 +12,10 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type {
   ActivityLog,
   AreaLevel,
+  ClearDataPayload,
+  ClearDataResult,
   DashboardData,
+  DataBackupBundle,
   DistrictItem,
   FinanceReportRow,
   FinanceType,
@@ -353,6 +356,9 @@ export async function sbLoginUser(
     password,
   });
   if (authErr || !authData.session || !authData.user) {
+    if (authErr?.message?.toLowerCase().includes('email not confirmed')) {
+      throw new Error('Akaun belum disahkan. Sila klik Confirm user pada Authentication → Users di Supabase.');
+    }
     throw new Error('Nama pengguna atau kata laluan salah');
   }
 
@@ -808,6 +814,8 @@ export async function sbDeletePopulationProfile(
   if (findErr) throw new Error(findErr.message);
   if (!target) throw new Error('Data penduduk tidak dijumpai');
 
+  const { error: memDelErr } = await sb.from('pop_group_members').delete().eq('member_uuid', uuid);
+  if (memDelErr) throw new Error(memDelErr.message);
   const { error: delErr } = await sb.from('population').delete().eq('uuid', uuid);
   if (delErr) throw new Error(delErr.message);
   await writeActivityLog(sb, user.username, 'POPULATION_DELETE', user.level, `Padam data penduduk: ${target.full_name}`);
@@ -906,6 +914,8 @@ export async function sbManagePopGroup(
     if (findErr) throw new Error(findErr.message);
     if (!target) throw new Error('Kelompok yang hendak dipadam tidak dijumpai');
 
+    const { error: memDelErr } = await sb.from('pop_group_members').delete().eq('group_id', data.id);
+    if (memDelErr) throw new Error(memDelErr.message);
     const { error: delErr } = await sb.from('pop_groups').delete().eq('id', data.id);
     if (delErr) throw new Error(delErr.message);
     await writeActivityLog(sb, user.username, 'GROUP_DELETE', user.level, `Padam kelompok: ${target.name}`);
@@ -1423,35 +1433,80 @@ export async function sbSaveSettingsUser(payload: {
   const { data: dup } = await sb.from('users').select('username').ilike('username', username).maybeSingle();
   if (dup) throw new Error('Nama pengguna ini sudah wujud dalam sistem');
 
-  // สร้างบัญชีผ่าน Ephemeral Client เพื่อไม่ให้ Session ของ Admin ปัจจุบันเปลี่ยน
-  const tempClient = createEphemeralClient();
-  const authEmail = (payload.email || '').trim() || toSyntheticAuthEmail(username);
-  const { data: signUpData, error: signUpErr } = await tempClient.auth.signUp({
-    email: authEmail,
-    password: payload.password,
-    options: {
-      data: {
-        username,
-        name: (payload.name || username).trim(),
-      },
-    },
-  });
-  if (signUpErr) throw new Error(signUpErr.message);
+  const cleanEmail = (payload.email || '').trim();
+  const finalName = (payload.name || username).trim();
+  const finalRole = payload.role || 'Officer';
+  const finalAreaId = (payload.areaId || '').trim();
+  const finalPerms = payload.menuPermissions || defaultPerms;
 
-  if (signUpData.user) {
-    // อัปเดต role / level / permissions ด้วยสิทธิ์ Admin ปัจจุบัน (ผ่าน RLS)
-    const { error: updErr } = await sb
-      .from('users')
-      .update({
-        name: (payload.name || username).trim(),
-        email: (payload.email || '').trim(),
-        role: payload.role || 'Officer',
-        level: requestedLevel,
-        area_id: (payload.areaId || '').trim(),
-        menu_permissions: payload.menuPermissions || defaultPerms,
-      })
-      .eq('username', username);
-    if (updErr) throw new Error(updErr.message);
+  let createdViaRpc = false;
+  if (!cleanEmail) {
+    const { error: rpcErr } = await sb.rpc('sm_admin_create_user', {
+      p_username: username,
+      p_password: payload.password,
+      p_name: finalName,
+      p_role: finalRole,
+      p_level: requestedLevel,
+      p_area_id: finalAreaId,
+      p_menu_permissions: finalPerms,
+    });
+    if (!rpcErr) {
+      createdViaRpc = true;
+    } else {
+      const msg = rpcErr.message.toLowerCase();
+      const missingRpc =
+        msg.includes('sm_admin_create_user') ||
+        msg.includes('could not find the function') ||
+        msg.includes('42883');
+      if (!missingRpc) {
+        throw new Error(rpcErr.message);
+      }
+    }
+  }
+
+  if (!createdViaRpc) {
+    // สร้างบัญชีผ่าน Ephemeral Client เพื่อไม่ให้ Session ของ Admin ปัจจุบันเปลี่ยน
+    const tempClient = createEphemeralClient();
+    const authEmail = cleanEmail || toSyntheticAuthEmail(username);
+    const { data: signUpData, error: signUpErr } = await tempClient.auth.signUp({
+      email: authEmail,
+      password: payload.password,
+      options: {
+        data: {
+          username,
+          name: finalName,
+        },
+      },
+    });
+
+    if (signUpErr) {
+      // หากติด Rate limit ของ Supabase Auth ให้ลองสร้างผ่าน RPC โดยตรงอีกครั้่ง
+      const { error: fallbackRpcErr } = await sb.rpc('sm_admin_create_user', {
+        p_username: username,
+        p_password: payload.password,
+        p_name: finalName,
+        p_role: finalRole,
+        p_level: requestedLevel,
+        p_area_id: finalAreaId,
+        p_menu_permissions: finalPerms,
+      });
+      if (fallbackRpcErr) {
+        throw new Error(signUpErr.message);
+      }
+    } else if (signUpData.user) {
+      const { error: updErr } = await sb
+        .from('users')
+        .update({
+          name: finalName,
+          email: cleanEmail,
+          role: finalRole,
+          level: requestedLevel,
+          area_id: finalAreaId,
+          menu_permissions: finalPerms,
+        })
+        .eq('username', username);
+      if (updErr) throw new Error(updErr.message);
+    }
   }
 
   await writeActivityLog(sb, actor.username, 'USER_ADD', requestedLevel, `Tambah pengguna baru: ${username}`);
@@ -1485,6 +1540,29 @@ export async function sbSaveSettingsArea(payload: {
   const targetId = payload.oldId || payload.id;
   if (payload.areaType === 'Province') {
     if (payload.action === 'delete') {
+      // Padam kawasan anak dari bawah ke atas (KP -> R -> Z -> Y) supaya sentiasa berjaya walaupun FK RESTRICT
+      const { data: distRows, error: dFindErr } = await sb
+        .from('districts')
+        .select('id')
+        .eq('prov_id', payload.id);
+      if (dFindErr) throw new Error(dFindErr.message);
+      const distIds = (distRows || []).map((d) => String(d.id));
+      if (distIds.length > 0) {
+        const { data: subRows, error: sFindErr } = await sb
+          .from('sub_districts')
+          .select('id')
+          .in('dist_id', distIds);
+        if (sFindErr) throw new Error(sFindErr.message);
+        const subIds = (subRows || []).map((s) => String(s.id));
+        if (subIds.length > 0) {
+          const { error: vDelErr } = await sb.from('villages').delete().in('sub_dist_id', subIds);
+          if (vDelErr) throw new Error(vDelErr.message);
+        }
+        const { error: sDelErr } = await sb.from('sub_districts').delete().in('dist_id', distIds);
+        if (sDelErr) throw new Error(sDelErr.message);
+        const { error: dDelErr } = await sb.from('districts').delete().eq('prov_id', payload.id);
+        if (dDelErr) throw new Error(dDelErr.message);
+      }
       const { error } = await sb.from('provinces').delete().eq('id', payload.id);
       if (error) throw new Error(error.message);
     } else if (payload.action === 'edit') {
@@ -1496,6 +1574,18 @@ export async function sbSaveSettingsArea(payload: {
     }
   } else if (payload.areaType === 'District') {
     if (payload.action === 'delete') {
+      const { data: subRows, error: sFindErr } = await sb
+        .from('sub_districts')
+        .select('id')
+        .eq('dist_id', payload.id);
+      if (sFindErr) throw new Error(sFindErr.message);
+      const subIds = (subRows || []).map((s) => String(s.id));
+      if (subIds.length > 0) {
+        const { error: vDelErr } = await sb.from('villages').delete().in('sub_dist_id', subIds);
+        if (vDelErr) throw new Error(vDelErr.message);
+        const { error: sDelErr } = await sb.from('sub_districts').delete().eq('dist_id', payload.id);
+        if (sDelErr) throw new Error(sDelErr.message);
+      }
       const { error } = await sb.from('districts').delete().eq('id', payload.id);
       if (error) throw new Error(error.message);
     } else if (payload.action === 'edit') {
@@ -1510,14 +1600,25 @@ export async function sbSaveSettingsArea(payload: {
     }
   } else if (payload.areaType === 'SubDistrict') {
     if (payload.action === 'delete') {
+      const { error: vDelErr } = await sb.from('villages').delete().eq('sub_dist_id', payload.id);
+      if (vDelErr) throw new Error(vDelErr.message);
       const { error } = await sb.from('sub_districts').delete().eq('id', payload.id);
       if (error) throw new Error(error.message);
     } else if (payload.action === 'edit') {
+      const { data: existingSub } = await sb.from('sub_districts').select('name').eq('id', targetId).maybeSingle();
+      const oldSubName = existingSub?.name ? String(existingSub.name) : '';
+      const newSubName = (payload.name || '').trim();
       const { error } = await sb
         .from('sub_districts')
-        .update({ id: payload.id, dist_id: parentId, name: payload.name || '' })
+        .update({ id: payload.id, dist_id: parentId, name: newSubName })
         .eq('id', targetId);
       if (error) throw new Error(error.message);
+      if (oldSubName && newSubName && oldSubName !== newSubName) {
+        await Promise.all([
+          sb.from('population').update({ subdistrict: newSubName }).eq('subdistrict', oldSubName),
+          sb.from('finance_records').update({ subdistrict: newSubName }).eq('subdistrict', oldSubName),
+        ]);
+      }
     } else {
       const { error } = await sb.from('sub_districts').insert({ id: payload.id, dist_id: parentId, name: payload.name || '' });
       if (error) throw new Error(error.message);
@@ -1694,3 +1795,303 @@ export async function sbTestTelegramNotification(
     };
   }
 }
+
+// ============================================================================
+// 7. BACKUP & SCOPED CLEAR DATA
+// ============================================================================
+
+function resolveEffectiveScopeIds(
+  actor: UserProfile,
+  requestedProvinceId: string,
+  requestedDistrictId: string,
+): { provinceId: string; districtId: string } {
+  if (actor.level === 'Province') {
+    return {
+      provinceId: actor.areaId.trim(),
+      districtId: (requestedDistrictId || 'ALL').trim() || 'ALL',
+    };
+  }
+  if (actor.level === 'District') {
+    return {
+      provinceId: 'ALL',
+      districtId: actor.areaId.trim(),
+    };
+  }
+  return {
+    provinceId: (requestedProvinceId || 'ALL').trim() || 'ALL',
+    districtId: (requestedDistrictId || 'ALL').trim() || 'ALL',
+  };
+}
+
+export async function sbFetchBackupDataset(
+  provinceId = 'ALL',
+  districtId = 'ALL',
+  targetEmailOverride?: string,
+): Promise<DataBackupBundle> {
+  const { sb, user } = await requireActiveUser();
+  if (user.role !== 'Admin' && user.level !== 'Central' && user.level !== 'Province') {
+    throw new Error('Tiada kebenaran untuk membuat sandaran data');
+  }
+
+  const scope = resolveEffectiveScopeIds(user, provinceId, districtId);
+  const [pRes, dRes, sRes, vRes, popRes, grpRes, memRes, finRes, logRes, notiRes] = await Promise.all([
+    sb.from('provinces').select('*').order('id'),
+    sb.from('districts').select('*').order('id'),
+    sb.from('sub_districts').select('*').order('id'),
+    sb.from('villages').select('*').order('id'),
+    sb.from('population').select('*').order('created_at', { ascending: false }),
+    sb.from('pop_groups').select('*').order('created_at', { ascending: false }),
+    sb.from('pop_group_members').select('*'),
+    sb.from('finance_records').select('*').order('year', { ascending: false }),
+    sb.from('activity_logs').select('*').order('logged_at', { ascending: false }).limit(500),
+    user.level === 'Central'
+      ? sb.from('notification_configs').select('email_recipient').eq('level', 'Central').maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+
+  const errs = [pRes, dRes, sRes, vRes, popRes, grpRes, memRes, finRes, logRes].map((r) => r.error).filter(Boolean);
+  if (errs.length > 0) throw new Error(errs[0]!.message);
+
+  const allProvs: ProvinceItem[] = (pRes.data || []).map((p) => ({ id: String(p.id), name: String(p.name) }));
+  const allDists: DistrictItem[] = (dRes.data || []).map((d) => ({
+    id: String(d.id),
+    provId: String(d.prov_id),
+    name: String(d.name),
+  }));
+  const allSubs: SubDistrictItem[] = (sRes.data || []).map((s) => ({
+    id: String(s.id),
+    distId: String(s.dist_id),
+    name: String(s.name),
+  }));
+  const allVils: VillageItem[] = (vRes.data || []).map((v) => ({
+    id: String(v.id),
+    subDistId: String(v.sub_dist_id),
+    no: String(v.no || ''),
+    name: String(v.name),
+  }));
+
+  const isAll = scope.provinceId === 'ALL' && scope.districtId === 'ALL';
+  const filteredDists =
+    scope.districtId !== 'ALL'
+      ? allDists.filter((d) => d.id === scope.districtId)
+      : scope.provinceId !== 'ALL'
+        ? allDists.filter((d) => d.provId === scope.provinceId)
+        : allDists;
+
+  const distIdSet = new Set(filteredDists.map((d) => d.id));
+  const provIdSet = new Set(
+    scope.provinceId !== 'ALL'
+      ? [scope.provinceId]
+      : filteredDists.map((d) => d.provId),
+  );
+  const filteredProvs = isAll ? allProvs : allProvs.filter((p) => provIdSet.has(p.id));
+  const filteredSubs = isAll ? allSubs : allSubs.filter((s) => distIdSet.has(s.distId));
+  const subIdSet = new Set(filteredSubs.map((s) => s.id));
+  const subNameSet = new Set(filteredSubs.map((s) => s.name));
+  const filteredVils = isAll ? allVils : allVils.filter((v) => subIdSet.has(v.subDistId));
+
+  const allPop = (popRes.data || []).map(mapPopulationRow);
+  const filteredPop = isAll ? allPop : allPop.filter((p) => subNameSet.has(p.subdistrict));
+  const popByUuid = new Map(allPop.map((p) => [p.uuid, p]));
+  const filteredPopUuidSet = new Set(filteredPop.map((p) => p.uuid));
+
+  const allGroups = (grpRes.data || []).map(mapPopGroupRow);
+  const filteredGroups = isAll
+    ? allGroups
+    : allGroups.filter((g) => {
+        if (scope.districtId !== 'ALL') {
+          return g.district === scope.districtId || subIdSet.has(g.subdistrict);
+        }
+        return g.province === scope.provinceId || distIdSet.has(g.district) || subIdSet.has(g.subdistrict);
+      });
+  const groupById = new Map(allGroups.map((g) => [g.id, g]));
+  const groupIdSet = new Set(filteredGroups.map((g) => g.id));
+
+  const groupMembers = (memRes.data || [])
+    .filter((m) => isAll || groupIdSet.has(String(m.group_id)) || filteredPopUuidSet.has(String(m.member_uuid)))
+    .map((m) => {
+      const grp = groupById.get(String(m.group_id));
+      const pop = popByUuid.get(String(m.member_uuid));
+      return {
+        groupId: String(m.group_id),
+        groupName: grp?.name || String(m.group_id),
+        memberUuid: String(m.member_uuid),
+        memberName: pop?.fullName || '',
+        idCard: pop?.idCard || '',
+        subdistrict: pop?.subdistrict || '',
+      };
+    });
+
+  const financeRecords = (finRes.data || [])
+    .filter((f) => isAll || subNameSet.has(String(f.subdistrict || '')))
+    .map((f) => ({
+      recordId: String(f.record_id || ''),
+      year: String(f.year || ''),
+      month: String(f.month || ''),
+      type: String(f.type || ''),
+      subdistrict: String(f.subdistrict || ''),
+      val1: Number(f.val1) || 0,
+      val2: Number(f.val2) || 0,
+      updatedBy: String(f.updated_by || ''),
+    }));
+
+  const activities: ActivityLog[] = (logRes.data || []).map((l) => ({
+    timestamp: String(l.timestamp_label || ''),
+    username: String(l.username || ''),
+    action: String(l.action || ''),
+    level: String(l.level || ''),
+    details: String(l.details || ''),
+  }));
+
+  const scopeLabel =
+    scope.districtId !== 'ALL'
+      ? `Daerah ${allDists.find((d) => d.id === scope.districtId)?.name || scope.districtId}`
+      : scope.provinceId !== 'ALL'
+        ? `Wilayah ${allProvs.find((p) => p.id === scope.provinceId)?.name || scope.provinceId}`
+        : 'Semua Wilayah (Pusat)';
+
+  const defaultEmail = String(notiRes?.data?.email_recipient || user.email || '').trim();
+
+  await writeActivityLog(sb, user.username, 'DATA_BACKUP', user.level, `Jana sandaran data (${scopeLabel})`);
+
+  return {
+    generatedAt: new Date().toLocaleString('ms-MY'),
+    scopeLabel,
+    targetEmail: (targetEmailOverride ?? defaultEmail).trim(),
+    provinces: filteredProvs,
+    districts: filteredDists,
+    subDistricts: filteredSubs,
+    villages: filteredVils,
+    population: filteredPop,
+    groups: filteredGroups,
+    groupMembers,
+    financeRecords,
+    activities,
+  };
+}
+
+export async function sbClearScopedData(payload: ClearDataPayload): Promise<ClearDataResult> {
+  const { sb, user } = await requireActiveUser();
+  if (user.role !== 'Admin' && user.level !== 'Central') {
+    throw new Error('Hanya Pentadbir (Admin / Pusat) boleh membersihkan data');
+  }
+  if (!payload.clearPopulation && !payload.clearGroups && !payload.clearFinance && !payload.clearLogs) {
+    throw new Error('Sila pilih sekurang-kurangnya satu jenis data untuk dipadam');
+  }
+
+  const scope = resolveEffectiveScopeIds(user, payload.provinceId, payload.districtId);
+  const isAll = scope.provinceId === 'ALL' && scope.districtId === 'ALL';
+
+  const [dRes, sRes, popRes, grpRes, finRes] = await Promise.all([
+    sb.from('districts').select('id, prov_id, name'),
+    sb.from('sub_districts').select('id, dist_id, name'),
+    sb.from('population').select('uuid, subdistrict, sub_dist_id'),
+    sb.from('pop_groups').select('id, province, district, subdistrict'),
+    sb.from('finance_records').select('record_id, subdistrict'),
+  ]);
+
+  const errs = [dRes, sRes, popRes, grpRes, finRes].map((r) => r.error).filter(Boolean);
+  if (errs.length > 0) throw new Error(errs[0]!.message);
+
+  const districts = dRes.data || [];
+  const subDistricts = sRes.data || [];
+
+  const matchedDistIds = new Set(
+    (scope.districtId !== 'ALL'
+      ? districts.filter((d) => String(d.id) === scope.districtId)
+      : scope.provinceId !== 'ALL'
+        ? districts.filter((d) => String(d.prov_id) === scope.provinceId)
+        : districts
+    ).map((d) => String(d.id)),
+  );
+  const matchedSubs = isAll
+    ? subDistricts
+    : subDistricts.filter((s) => matchedDistIds.has(String(s.dist_id)));
+  const matchedSubIds = new Set(matchedSubs.map((s) => String(s.id)));
+  const matchedSubNames = new Set(matchedSubs.map((s) => String(s.name)));
+
+  let deletedPopulation = 0;
+  let deletedGroups = 0;
+  let deletedFinance = 0;
+  let deletedLogs = 0;
+
+  if (payload.clearPopulation) {
+    const popUuids = (popRes.data || [])
+      .filter((p) => isAll || matchedSubNames.has(String(p.subdistrict || '')) || matchedSubIds.has(String(p.sub_dist_id || '')))
+      .map((p) => String(p.uuid));
+    if (popUuids.length > 0) {
+      await sb.from('pop_group_members').delete().in('member_uuid', popUuids);
+      const { error } = await sb.from('population').delete().in('uuid', popUuids);
+      if (error) throw new Error(error.message);
+      deletedPopulation = popUuids.length;
+    }
+  }
+
+  if (payload.clearGroups) {
+    const groupIds = (grpRes.data || [])
+      .filter((g) => {
+        if (isAll) return true;
+        if (scope.districtId !== 'ALL') {
+          return String(g.district || '') === scope.districtId || matchedSubIds.has(String(g.subdistrict || ''));
+        }
+        return (
+          String(g.province || '') === scope.provinceId ||
+          matchedDistIds.has(String(g.district || '')) ||
+          matchedSubIds.has(String(g.subdistrict || ''))
+        );
+      })
+      .map((g) => String(g.id));
+    if (groupIds.length > 0) {
+      await sb.from('pop_group_members').delete().in('group_id', groupIds);
+      const { error } = await sb.from('pop_groups').delete().in('id', groupIds);
+      if (error) throw new Error(error.message);
+      deletedGroups = groupIds.length;
+    }
+  }
+
+  if (payload.clearFinance) {
+    const finIds = (finRes.data || [])
+      .filter((f) => isAll || matchedSubNames.has(String(f.subdistrict || '')))
+      .map((f) => String(f.record_id));
+    if (finIds.length > 0) {
+      const { error } = await sb.from('finance_records').delete().in('record_id', finIds);
+      if (error) throw new Error(error.message);
+      deletedFinance = finIds.length;
+    }
+  }
+
+  if (payload.clearLogs) {
+    const { data: allLogRows, error: logFetchErr } = await sb.from('activity_logs').select('id');
+    if (logFetchErr) throw new Error(logFetchErr.message);
+    const logIds = (allLogRows || []).map((l) => l.id);
+    if (logIds.length > 0) {
+      const { error } = await sb.from('activity_logs').delete().in('id', logIds);
+      if (error) throw new Error(error.message);
+      deletedLogs = logIds.length;
+    }
+  }
+
+  const scopeTxt =
+    scope.districtId !== 'ALL'
+      ? `Daerah ${scope.districtId}`
+      : scope.provinceId !== 'ALL'
+        ? `Wilayah ${scope.provinceId}`
+        : 'Semua Wilayah';
+  await writeActivityLog(
+    sb,
+    user.username,
+    'DATA_CLEAR',
+    user.level,
+    `Bersihkan data (${scopeTxt}): Penduduk=${deletedPopulation}, Kelompok=${deletedGroups}, Kewangan=${deletedFinance}, Log=${deletedLogs}`,
+  );
+
+  return {
+    success: true,
+    message: `Berjaya membersihkan data untuk ${scopeTxt}`,
+    deletedPopulation,
+    deletedGroups,
+    deletedFinance,
+    deletedLogs,
+  };
+}
+

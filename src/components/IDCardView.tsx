@@ -51,25 +51,25 @@ export function IDCardView({ onNotify }: IDCardViewProps) {
 
   return (
     <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
-      <div className="no-print flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+      <div className="no-print bg-white border border-blue-200/70 rounded-2xl p-5 shadow-sm flex items-center gap-3.5">
+        <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20 flex items-center justify-center shrink-0">
           <CreditCard className="w-5 h-5" />
         </div>
         <div>
           <h2 className="text-lg font-bold text-slate-900">Sistem Pembuatan ID Card</h2>
-          <p className="text-xs text-slate-500">Cari penduduk dan cetak kad pengenalan digital</p>
+          <p className="text-xs text-slate-600">Cari penduduk dan cetak kad pengenalan digital</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* ช่องค้นหารายชื่อ (ซ่อนเวลาสั่งพิมพ์) */}
-        <section className="no-print lg:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
-          <div className="p-4 border-b border-slate-100 bg-slate-50">
+        <section className="no-print lg:col-span-5 bg-white border border-blue-200/70 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+          <div className="p-4 border-b border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50/60 to-white">
             <label htmlFor="id-search-input" className="block text-xs font-semibold text-slate-700 mb-2">
               Cari Nama atau NIK
             </label>
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-blue-600 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 id="id-search-input"
                 type="text"
@@ -115,28 +115,30 @@ export function IDCardView({ onNotify }: IDCardViewProps) {
         </section>
 
         {/* พื้นที่แสดงบัตร ID Card และปุ่มพิมพ์ */}
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 flex flex-col items-center justify-center min-h-[380px]">
+        <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center min-h-[380px]">
           {!selected ? (
             <div className="no-print text-center text-slate-400 space-y-2">
-              <CreditCard className="w-12 h-12 mx-auto opacity-40" />
-              <p className="text-sm">Sila pilih nama untuk pratonton ID Card</p>
+              <CreditCard className="w-12 h-12 mx-auto text-indigo-300" />
+              <p className="text-sm text-slate-500">Sila pilih nama untuk pratonton ID Card</p>
             </div>
           ) : (
             <div className="space-y-6 flex flex-col items-center">
-              <div className="w-full max-w-[440px] rounded-2xl border border-slate-300 bg-gradient-to-br from-white to-slate-100 p-5 shadow-md text-slate-900">
+              <div className="w-full max-w-[440px] rounded-2xl border border-blue-200 bg-gradient-to-br from-white via-blue-50/40 to-indigo-50/70 p-5 shadow-md text-slate-900">
                 <div className="flex items-center justify-between border-b-2 border-blue-600 pb-2 mb-4">
                   <div className="flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-blue-600" />
-                    <span className="text-xs font-bold uppercase tracking-wide">
+                    <span className="text-xs font-bold uppercase tracking-wide text-blue-900">
                       SM-Smart Digital ID Card
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono text-slate-500">{selected.status || 'Pelajar'}</span>
+                  <span className="text-[11px] font-mono text-indigo-700 font-semibold">
+                    {selected.status || 'Pelajar'}
+                  </span>
                 </div>
 
                 <div className="flex gap-4">
-                  <div className="w-24 h-28 rounded-lg bg-slate-200 border border-white flex items-center justify-center shrink-0">
-                    <User className="w-10 h-10 text-slate-400" />
+                  <div className="w-24 h-28 rounded-lg bg-gradient-to-br from-blue-100 to-indigo-100 border border-white flex items-center justify-center shrink-0">
+                    <User className="w-10 h-10 text-indigo-400" />
                   </div>
                   <div className="flex-1 min-w-0 space-y-2">
                     <div className="w-9 h-6 rounded bg-gradient-to-br from-amber-300 to-amber-500" />
@@ -181,7 +183,7 @@ export function IDCardView({ onNotify }: IDCardViewProps) {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="no-print inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors"
+                className="no-print inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm shadow-blue-600/20 transition-all"
               >
                 <Printer className="w-4 h-4" />
                 Cetak ID Card

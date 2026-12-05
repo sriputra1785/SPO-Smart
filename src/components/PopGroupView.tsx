@@ -249,13 +249,18 @@ export function PopGroupView({ currentUser, onNotify }: PopGroupViewProps) {
     <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* คอลัมน์ซ้าย: รายการกลุ่ม */}
-        <section className="lg:col-span-4 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col min-h-[520px]">
-          <div className="p-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900">Kelompok Penduduk</h2>
+        <section className="lg:col-span-4 bg-white border border-indigo-200/70 rounded-2xl shadow-sm overflow-hidden flex flex-col min-h-[520px]">
+          <div className="p-4 border-b border-indigo-100 bg-gradient-to-r from-indigo-50 via-blue-50/70 to-white flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-xs">
+                <Users className="w-3.5 h-3.5" />
+              </span>
+              Kelompok Penduduk
+            </h2>
             <button
               type="button"
               onClick={() => openGroupModal()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-all whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               Buat Kelompok
@@ -275,13 +280,15 @@ export function PopGroupView({ currentUser, onNotify }: PopGroupViewProps) {
                     key={g.id}
                     onClick={() => handleSelectGroup(g)}
                     className={`p-4 cursor-pointer flex items-center justify-between gap-2 transition-colors ${
-                      active ? 'bg-blue-50' : 'hover:bg-slate-50'
+                      active
+                        ? 'bg-gradient-to-r from-blue-50 to-indigo-50/70 border-l-4 border-l-indigo-600'
+                        : 'hover:bg-slate-50'
                     }`}
                   >
                     <div className="min-w-0">
                       <div
                         className={`text-sm font-semibold truncate ${
-                          active ? 'text-blue-700' : 'text-slate-900'
+                          active ? 'text-indigo-700' : 'text-slate-900'
                         }`}
                       >
                         {g.name}
@@ -319,25 +326,27 @@ export function PopGroupView({ currentUser, onNotify }: PopGroupViewProps) {
         </section>
 
         {/* คอลัมน์ขวา: รายละเอียดสมาชิกในกลุ่ม */}
-        <section className="lg:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col min-h-[520px]">
+        <section className="lg:col-span-8 bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden flex flex-col min-h-[520px]">
           {!selectedGroup ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-10 text-center text-slate-400 space-y-2">
-              <Users className="w-12 h-12 opacity-40" />
-              <p className="text-sm font-medium">Sila pilih kelompok untuk mengurus anggota</p>
+            <div className="flex-1 flex flex-col items-center justify-center p-10 text-center text-slate-400 space-y-2 bg-gradient-to-br from-slate-50/50 to-indigo-50/30">
+              <Users className="w-12 h-12 text-indigo-300" />
+              <p className="text-sm font-medium text-slate-500">
+                Sila pilih kelompok untuk mengurus anggota
+              </p>
             </div>
           ) : (
             <>
-              <div className="p-5 border-b border-slate-100 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-5 border-b border-indigo-100 bg-gradient-to-r from-indigo-50/70 via-blue-50/50 to-emerald-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h3 className="text-base font-bold text-slate-900">{selectedGroup.name}</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-600 mt-0.5">
                     {selectedGroup.description || 'Tiada perincian'}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={openAddMemberModal}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-all whitespace-nowrap shrink-0"
                 >
                   <UserPlus className="w-4 h-4" />
                   Tambah Anggota dari Registri
@@ -346,7 +355,7 @@ export function PopGroupView({ currentUser, onNotify }: PopGroupViewProps) {
 
               <div className="flex-1 overflow-x-auto">
                 <table className="min-w-full divide-y divide-slate-200 text-sm">
-                  <thead className="bg-slate-50 text-xs font-semibold text-slate-500 uppercase">
+                  <thead className="bg-gradient-to-r from-indigo-900 via-blue-900 to-slate-900 text-xs font-semibold text-white uppercase">
                     <tr>
                       <th className="px-5 py-3 text-left">Nama Penuh</th>
                       <th className="px-5 py-3 text-left">NIK</th>

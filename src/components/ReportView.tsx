@@ -323,15 +323,15 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
   return (
     <div className="space-y-6 pb-8">
       {/* แถบหัวข้อและปุ่มส่งออกไฟล์ (ซ่อนอัตโนมัติเวลาพิมพ์ PDF) */}
-      <div className="no-print bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+      <div className="no-print bg-gradient-to-r from-white via-purple-50/40 to-indigo-50/50 rounded-2xl border border-purple-200/70 shadow-sm p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-purple-50 text-purple-700 rounded-xl border border-purple-200/60 shrink-0">
+          <div className="flex items-center gap-3.5">
+            <div className="p-3 bg-gradient-to-br from-purple-600 to-indigo-600 text-white rounded-xl shadow-md shadow-purple-500/20 shrink-0">
               <BarChart3 className="w-6 h-6" />
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">Laporan Ringkasan dan Statistik</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-600 mt-0.5">
                 Ringkasan data penduduk, pengurusan kelompok sasaran dan kewangan mengikut peringkat wilayah
               </p>
             </div>
@@ -387,7 +387,7 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
               type="button"
               disabled={loading}
               onClick={() => void loadReports()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-colors whitespace-nowrap disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-lg shadow-xs transition-all whitespace-nowrap disabled:opacity-50"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               Muat Semula
@@ -522,8 +522,8 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* การ์ด 1: สรุปประชากร */}
           {(focus === 'all' || focus === 'pop') && (
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden print-break-inside-avoid">
-              <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center gap-2">
+            <div className="bg-white rounded-2xl border border-blue-200/70 shadow-sm overflow-hidden print-break-inside-avoid">
+              <div className="px-5 py-4 border-b border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50/60 to-white flex items-center gap-2">
                 <Users className="w-4 h-4 text-blue-600" />
                 <h3 className="text-sm font-bold text-slate-900">Ringkasan Penduduk</h3>
               </div>
@@ -557,8 +557,8 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
 
           {/* การ์ด 2: สรุปกลุ่มเป้าหมาย */}
           {(focus === 'all' || focus === 'group') && (
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden print-break-inside-avoid">
-              <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center gap-2">
+            <div className="bg-white rounded-2xl border border-rose-200/70 shadow-sm overflow-hidden print-break-inside-avoid">
+              <div className="px-5 py-4 border-b border-rose-100 bg-gradient-to-r from-rose-50 via-pink-50/60 to-white flex items-center gap-2">
                 <FolderKanban className="w-4 h-4 text-rose-600" />
                 <h3 className="text-sm font-bold text-slate-900">
                   Ringkasan Kelompok Sasaran
@@ -594,8 +594,8 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
 
           {/* การ์ด 3: สรุปการเงิน */}
           {(focus === 'all' || focus === 'fin') && (
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden md:col-span-2 print-break-inside-avoid">
-              <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center gap-2">
+            <div className="bg-white rounded-2xl border border-emerald-200/70 shadow-sm overflow-hidden md:col-span-2 print-break-inside-avoid">
+              <div className="px-5 py-4 border-b border-emerald-100 bg-gradient-to-r from-emerald-50 via-teal-50/60 to-white flex items-center gap-2">
                 <CircleDollarSign className="w-4 h-4 text-emerald-600" />
                 <h3 className="text-sm font-bold text-slate-900">
                   Statistik Kewangan &amp; Dana Komuniti
