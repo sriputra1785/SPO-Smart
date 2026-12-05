@@ -1,0 +1,27 @@
+# ============================================================================
+# render.yaml — Render Blueprint สำหรับ Deploy โปรเจกต์ SM-Smart จาก GitHub
+# ============================================================================
+# วิธีใช้:
+# 1. Push โค้ดขึ้น GitHub Repository ของคุณ
+# 2. เข้า https://dashboard.render.com -> New + -> Blueprint (หรือ Web Service)
+# 3. เชื่อมต่อ Repository แล้วใส่ค่า SUPABASE_URL และ SUPABASE_SERVICE_ROLE_KEY
+# ============================================================================
+
+services:
+  - type: web
+    name: sm-smart
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
