@@ -257,6 +257,7 @@ REVOKE ALL ON FUNCTION public.create_sm_user(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT,
 REVOKE ALL ON FUNCTION public.verify_sm_user_password(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 
 -- 2.5 Trigger อัตโนมัติ: เมื่อสร้างผู้ใช้ใน Supabase Authentication (auth.users) ให้สร้างข้อมูลใน public.users ด้วย
+-- (ป้องกันการสวมรอยบัญชีเดิมและป้องกันการยกระดับสิทธิ์ Admin หลังมี Admin คนแรกแล้ว)
 CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -264,18 +265,31 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 DECLARE
-  v_username TEXT;
-  v_level    TEXT;
+  v_username    TEXT;
+  v_has_admin   BOOLEAN;
+  v_role        TEXT;
+  v_level       TEXT;
+  v_permissions JSONB;
 BEGIN
   v_username := COALESCE(
     NULLIF(TRIM(NEW.raw_user_meta_data->>'username'), ''),
     SPLIT_PART(COALESCE(NEW.email, NEW.id::TEXT), '@', 1)
   );
-  v_level := CASE
-    WHEN (NEW.raw_user_meta_data->>'level') IN ('Central', 'Province', 'District', 'SubDistrict', 'Village')
-      THEN NEW.raw_user_meta_data->>'level'
-    ELSE 'SubDistrict'
-  END;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.users WHERE role = 'Admin' AND password_hash <> ''
+  ) INTO v_has_admin;
+
+  IF NOT v_has_admin THEN
+    v_role := 'Admin';
+    v_level := 'Central';
+    v_permissions := '{"population": true, "idcard": true, "grouping": true, "finance": true, "report": true}'::jsonb;
+  ELSE
+    -- เมื่อมี Admin แล้ว ให้ผู้ใช้ที่สมัครเองได้สิทธิ์ Viewer/Village เท่านั้น (Admin สามารถปรับสิทธิ์ต่อจากหน้า Settings)
+    v_role := 'Viewer';
+    v_level := 'Village';
+    v_permissions := '{"population": false, "idcard": false, "grouping": false, "finance": false, "report": true}'::jsonb;
+  END IF;
 
   INSERT INTO public.users (
     username,
@@ -295,19 +309,13 @@ BEGIN
     'supabase_auth',
     COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data->>'name'), ''), v_username),
     COALESCE(NEW.email, ''),
-    COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data->>'role'), ''), 'Officer'),
+    v_role,
     v_level,
     COALESCE(TRIM(NEW.raw_user_meta_data->>'area_id'), ''),
     FALSE,
-    COALESCE(
-      (NEW.raw_user_meta_data->'menu_permissions')::jsonb,
-      '{"population": true, "idcard": true, "grouping": true, "finance": true, "report": true}'::jsonb
-    )
+    v_permissions
   )
-  ON CONFLICT (username) DO UPDATE SET
-    auth_user_id = EXCLUDED.auth_user_id,
-    email        = CASE WHEN EXCLUDED.email <> '' THEN EXCLUDED.email ELSE public.users.email END,
-    updated_at   = NOW();
+  ON CONFLICT (username) DO NOTHING;
 
   RETURN NEW;
 END;
@@ -317,6 +325,130 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_auth_user();
+
+-- 2.6 RPC สำหรับโหมด Static / GitHub Pages (ตรวจสอบสถานะ First-Run Setup โดยไม่เปิดเผยข้อมูลผู้ใช้)
+CREATE OR REPLACE FUNCTION public.sm_setup_required()
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT NOT EXISTS (
+    SELECT 1 FROM public.users WHERE role = 'Admin' AND password_hash <> ''
+  );
+$$;
+
+GRANT EXECUTE ON FUNCTION public.sm_setup_required() TO anon, authenticated;
+
+-- 2.7 RPC สำหรับแปลง Username เป็นอีเมลที่ใช้ล็อกอินใน Supabase Auth
+CREATE OR REPLACE FUNCTION public.sm_resolve_login_email(p_username TEXT)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_clean      TEXT := LOWER(TRIM(COALESCE(p_username, '')));
+  v_auth_email TEXT;
+  v_pub_email  TEXT;
+  v_has_legacy BOOLEAN := FALSE;
+BEGIN
+  IF v_clean = '' THEN
+    RETURN '';
+  END IF;
+
+  SELECT au.email
+  INTO v_auth_email
+  FROM public.users pu
+  JOIN auth.users au ON au.id = pu.auth_user_id
+  WHERE LOWER(pu.username) = v_clean
+  LIMIT 1;
+
+  IF v_auth_email IS NOT NULL AND v_auth_email <> '' THEN
+    RETURN v_auth_email;
+  END IF;
+
+  SELECT u.email, (u.auth_user_id IS NULL AND u.password_hash LIKE '$2%')
+  INTO v_pub_email, v_has_legacy
+  FROM public.users u
+  WHERE LOWER(u.username) = v_clean
+  LIMIT 1;
+
+  IF v_has_legacy THEN
+    RETURN '__LEGACY_SQL_USER__';
+  END IF;
+
+  IF v_pub_email IS NOT NULL AND v_pub_email LIKE '%@%' THEN
+    RETURN v_pub_email;
+  END IF;
+
+  RETURN REGEXP_REPLACE(v_clean, '[^a-z0-9._-]', '', 'g') || '@sm-smart.local';
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.sm_resolve_login_email(TEXT) TO anon, authenticated;
+
+-- 2.8 RPC เชื่อมบัญชีที่เคยสร้างด้วย SQL create_sm_user() เข้ากับ Supabase Auth อย่างปลอดภัย
+CREATE OR REPLACE FUNCTION public.sm_link_legacy_user(
+  p_username TEXT,
+  p_password TEXT
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_uid   UUID := auth.uid();
+  v_clean TEXT := LOWER(TRIM(COALESCE(p_username, '')));
+BEGIN
+  IF v_uid IS NULL OR v_clean = '' THEN
+    RETURN FALSE;
+  END IF;
+
+  UPDATE public.users
+  SET auth_user_id = v_uid,
+      updated_at = NOW()
+  WHERE LOWER(username) = v_clean
+    AND auth_user_id IS NULL
+    AND password_hash LIKE '$2%'
+    AND password_hash = crypt(COALESCE(p_password, ''), password_hash);
+
+  RETURN FOUND;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.sm_link_legacy_user(TEXT, TEXT) TO authenticated;
+
+-- 2.9 RPC ตรวจสอบรหัสผ่านผู้ใช้ที่สร้างจาก SQL create_sm_user() ก่อนย้ายเข้าสู่ Supabase Auth
+CREATE OR REPLACE FUNCTION public.sm_verify_legacy_sql_password(
+  p_username TEXT,
+  p_password TEXT
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_hash TEXT;
+BEGIN
+  SELECT password_hash INTO v_hash
+  FROM public.users
+  WHERE LOWER(username) = LOWER(TRIM(COALESCE(p_username, '')))
+    AND auth_user_id IS NULL
+    AND password_hash LIKE '$2%'
+  LIMIT 1;
+
+  IF v_hash IS NULL THEN
+    RETURN FALSE;
+  END IF;
+
+  RETURN v_hash = crypt(COALESCE(p_password, ''), v_hash);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.sm_verify_legacy_sql_password(TEXT, TEXT) TO anon, authenticated;
 
 -- ============================================================================
 -- 3. ข้อมูลอ้างอิงหน้าที่ Kader (Tugas List)
@@ -598,39 +730,169 @@ ALTER TABLE public.finance_records      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.activity_logs        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notification_configs ENABLE ROW LEVEL SECURITY;
 
--- ตัวอย่าง Policy สำหรับผู้ที่ล็อกอินผ่าน Supabase Auth (กรณีเชื่อมต่อโดยตรงจาก Client)
+-- Helper functions สำหรับตรวจสอบสิทธิ์ใน RLS (ป้องกัน Infinite Recursion บน public.users)
+CREATE OR REPLACE FUNCTION public.is_sm_user()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.users WHERE auth_user_id = auth.uid()
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_sm_admin_or_central()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.users
+    WHERE auth_user_id = auth.uid()
+      AND (role = 'Admin' OR level = 'Central')
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_sm_central()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.users
+    WHERE auth_user_id = auth.uid()
+      AND level = 'Central'
+  );
+$$;
+
+-- Policies สำหรับพื้นที่ (Provinces / Districts / SubDistricts / Villages)
 DROP POLICY IF EXISTS "Allow authenticated read reference areas" ON public.provinces;
 CREATE POLICY "Allow authenticated read reference areas"
-  ON public.provinces FOR SELECT TO authenticated USING (true);
+  ON public.provinces FOR SELECT TO authenticated USING (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow authenticated write provinces" ON public.provinces;
+CREATE POLICY "Allow authenticated write provinces"
+  ON public.provinces FOR ALL TO authenticated
+  USING (public.is_sm_central()) WITH CHECK (public.is_sm_central());
 
 DROP POLICY IF EXISTS "Allow authenticated read districts" ON public.districts;
 CREATE POLICY "Allow authenticated read districts"
-  ON public.districts FOR SELECT TO authenticated USING (true);
+  ON public.districts FOR SELECT TO authenticated USING (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow authenticated write districts" ON public.districts;
+CREATE POLICY "Allow authenticated write districts"
+  ON public.districts FOR ALL TO authenticated
+  USING (public.is_sm_user()) WITH CHECK (public.is_sm_user());
 
 DROP POLICY IF EXISTS "Allow authenticated read sub_districts" ON public.sub_districts;
 CREATE POLICY "Allow authenticated read sub_districts"
-  ON public.sub_districts FOR SELECT TO authenticated USING (true);
+  ON public.sub_districts FOR SELECT TO authenticated USING (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow authenticated write sub_districts" ON public.sub_districts;
+CREATE POLICY "Allow authenticated write sub_districts"
+  ON public.sub_districts FOR ALL TO authenticated
+  USING (public.is_sm_user()) WITH CHECK (public.is_sm_user());
 
 DROP POLICY IF EXISTS "Allow authenticated read villages" ON public.villages;
 CREATE POLICY "Allow authenticated read villages"
-  ON public.villages FOR SELECT TO authenticated USING (true);
+  ON public.villages FOR SELECT TO authenticated USING (public.is_sm_user());
 
+DROP POLICY IF EXISTS "Allow authenticated write villages" ON public.villages;
+CREATE POLICY "Allow authenticated write villages"
+  ON public.villages FOR ALL TO authenticated
+  USING (public.is_sm_user()) WITH CHECK (public.is_sm_user());
+
+-- Policies สำหรับ Tugas, Role Permissions, Finance Years & Types
 DROP POLICY IF EXISTS "Allow authenticated read tugas_list" ON public.tugas_list;
 CREATE POLICY "Allow authenticated read tugas_list"
-  ON public.tugas_list FOR SELECT TO authenticated USING (true);
+  ON public.tugas_list FOR SELECT TO authenticated USING (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow central write tugas_list" ON public.tugas_list;
+CREATE POLICY "Allow central write tugas_list"
+  ON public.tugas_list FOR ALL TO authenticated
+  USING (public.is_sm_central()) WITH CHECK (public.is_sm_central());
+
+DROP POLICY IF EXISTS "Allow authenticated read role_permissions" ON public.role_permissions;
+CREATE POLICY "Allow authenticated read role_permissions"
+  ON public.role_permissions FOR SELECT TO authenticated USING (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow admin write role_permissions" ON public.role_permissions;
+CREATE POLICY "Allow admin write role_permissions"
+  ON public.role_permissions FOR ALL TO authenticated
+  USING (public.is_sm_admin_or_central()) WITH CHECK (public.is_sm_admin_or_central());
 
 DROP POLICY IF EXISTS "Allow authenticated read finance_years" ON public.finance_years;
 CREATE POLICY "Allow authenticated read finance_years"
-  ON public.finance_years FOR SELECT TO authenticated USING (true);
+  ON public.finance_years FOR SELECT TO authenticated USING (public.is_sm_user());
 
-DROP POLICY IF EXISTS "Allow users read own profile" ON public.users;
-CREATE POLICY "Allow users read own profile"
-  ON public.users FOR SELECT TO authenticated
-  USING (auth.uid() = auth_user_id);
+DROP POLICY IF EXISTS "Allow central write finance_years" ON public.finance_years;
+CREATE POLICY "Allow central write finance_years"
+  ON public.finance_years FOR ALL TO authenticated
+  USING (public.is_sm_central()) WITH CHECK (public.is_sm_central());
 
 DROP POLICY IF EXISTS "Allow authenticated read finance_types" ON public.finance_types;
 CREATE POLICY "Allow authenticated read finance_types"
-  ON public.finance_types FOR SELECT TO authenticated USING (true);
+  ON public.finance_types FOR SELECT TO authenticated USING (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow central write finance_types" ON public.finance_types;
+CREATE POLICY "Allow central write finance_types"
+  ON public.finance_types FOR ALL TO authenticated
+  USING (public.is_sm_central()) WITH CHECK (public.is_sm_central());
+
+-- Policies สำหรับ Users (อ่าน/แก้ไขโปรไฟล์ตัวเอง หรือ Admin/Central จัดการผู้ใช้)
+DROP POLICY IF EXISTS "Allow users read own profile" ON public.users;
+CREATE POLICY "Allow users read own profile"
+  ON public.users FOR SELECT TO authenticated
+  USING (auth.uid() = auth_user_id OR public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow users update own profile" ON public.users;
+CREATE POLICY "Allow users update own profile"
+  ON public.users FOR UPDATE TO authenticated
+  USING (auth.uid() = auth_user_id OR public.is_sm_admin_or_central())
+  WITH CHECK (auth.uid() = auth_user_id OR public.is_sm_admin_or_central());
+
+DROP POLICY IF EXISTS "Allow admin delete users" ON public.users;
+CREATE POLICY "Allow admin delete users"
+  ON public.users FOR DELETE TO authenticated
+  USING (public.is_sm_admin_or_central());
+
+-- Policies สำหรับ Population, Pop Groups, Group Members, Finance Records & Activity Logs
+DROP POLICY IF EXISTS "Allow sm users access population" ON public.population;
+CREATE POLICY "Allow sm users access population"
+  ON public.population FOR ALL TO authenticated
+  USING (public.is_sm_user()) WITH CHECK (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow sm users access pop_groups" ON public.pop_groups;
+CREATE POLICY "Allow sm users access pop_groups"
+  ON public.pop_groups FOR ALL TO authenticated
+  USING (public.is_sm_user()) WITH CHECK (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow sm users access pop_group_members" ON public.pop_group_members;
+CREATE POLICY "Allow sm users access pop_group_members"
+  ON public.pop_group_members FOR ALL TO authenticated
+  USING (public.is_sm_user()) WITH CHECK (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow sm users access finance_records" ON public.finance_records;
+CREATE POLICY "Allow sm users access finance_records"
+  ON public.finance_records FOR ALL TO authenticated
+  USING (public.is_sm_user()) WITH CHECK (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow sm users access activity_logs" ON public.activity_logs;
+CREATE POLICY "Allow sm users access activity_logs"
+  ON public.activity_logs FOR ALL TO authenticated
+  USING (public.is_sm_user()) WITH CHECK (public.is_sm_user());
+
+-- Policy สำหรับ notification_configs (จำกัดเฉพาะระดับ Central เพื่อความปลอดภัยของ Telegram Token)
+DROP POLICY IF EXISTS "Allow central access notification_configs" ON public.notification_configs;
+CREATE POLICY "Allow central access notification_configs"
+  ON public.notification_configs FOR ALL TO authenticated
+  USING (public.is_sm_central()) WITH CHECK (public.is_sm_central());
 
 -- ============================================================================
 -- 10. ข้อมูลตั้งต้น (INITIAL SEED DATA) ตรงตามระบบ SM-Smart

@@ -18,6 +18,7 @@ import {
   Lock,
   User,
 } from 'lucide-react';
+import heroImageUrl from '../assets/images/login_civic_architecture_1796470302526.jpg';
 import { loginUser, setAuthToken, setupInitialAdmin } from '../services/api';
 import type { UserProfile } from '../types';
 
@@ -27,7 +28,7 @@ interface LoginViewProps {
   onNotify: (type: 'success' | 'error' | 'info', title: string, description?: string) => void;
 }
 
-const HERO_IMAGE_URL = '/src/assets/images/login_civic_architecture_1796470302526.jpg';
+const HERO_IMAGE_URL = heroImageUrl;
 
 /**
  * หน้าจอ Login ของระบบ SM-Smart ที่แสดงเฉพาะโลโก้ SM-Smart และช่อง Username / Password
