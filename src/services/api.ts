@@ -23,6 +23,8 @@ import type {
   PopGroupMember,
   PopulationRecord,
   SettingsData,
+  StaffChecklistData,
+  StaffChecklistStatus,
   UserProfile,
 } from '../types';
 import {
@@ -43,6 +45,7 @@ import {
   sbFetchPopGroups,
   sbFetchPopulationList,
   sbFetchSettingsData,
+  sbFetchStaffChecklist,
   sbCancelLogin2FA,
   sbLoginUser,
   sbResendLogin2FA,
@@ -57,7 +60,9 @@ import {
   sbSavePopulationProfile,
   sbSaveSettingsArea,
   sbSaveSettingsUser,
+  sbSaveStaffChecklistType,
   sbSaveTugasItem,
+  sbSetStaffChecklistStatus,
   sbSetupInitialAdmin,
   sbSignOut,
   sbTestTelegramNotification,
@@ -516,6 +521,46 @@ export function saveTugasItem(payload: {
     return sbSaveTugasItem(payload);
   }
   return requestJson('/api/settings/tugas', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+// ----------------------------------------------------------------------------
+// เช็กลิสต์ความครบถ้วนของพนักงานในแต่ละ Y / Z / R
+// ----------------------------------------------------------------------------
+
+export function fetchStaffChecklist(): Promise<StaffChecklistData> {
+  if (isDirectSupabaseMode()) {
+    return sbFetchStaffChecklist();
+  }
+  return requestJson('/api/staff-checklist');
+}
+
+export function saveStaffChecklistType(payload: {
+  action: 'add' | 'edit' | 'delete';
+  id?: string;
+  name?: string;
+}): Promise<{ success: boolean; message: string }> {
+  if (isDirectSupabaseMode()) {
+    return sbSaveStaffChecklistType(payload);
+  }
+  return requestJson('/api/staff-checklist/types', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function setStaffChecklistStatus(payload: {
+  areaLevel: StaffChecklistStatus['areaLevel'];
+  areaId: string;
+  typeId: string;
+  isComplete: boolean;
+}): Promise<{ success: boolean; message: string }> {
+  if (isDirectSupabaseMode()) {
+    return sbSetStaffChecklistStatus(payload);
+  }
+  return requestJson('/api/staff-checklist/status', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
