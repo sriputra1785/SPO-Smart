@@ -75,14 +75,17 @@ export interface TugasItem {
   number: string;
 }
 
+export type StaffChecklistLevel = 'Province' | 'District' | 'SubDistrict';
+
 export interface StaffChecklistType {
   id: string;
   name: string;
   sortOrder: number;
+  levels: StaffChecklistLevel[];
 }
 
 export interface StaffChecklistStatus {
-  areaLevel: 'Province' | 'District' | 'SubDistrict';
+  areaLevel: StaffChecklistLevel;
   areaId: string;
   typeId: string;
   isComplete: boolean;

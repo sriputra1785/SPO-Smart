@@ -564,9 +564,14 @@ CREATE TABLE IF NOT EXISTS public.staff_checklist_types (
   id         TEXT PRIMARY KEY,
   name       TEXT NOT NULL UNIQUE,
   sort_order INTEGER NOT NULL DEFAULT 0,
+  levels     TEXT[] NOT NULL DEFAULT ARRAY['Province', 'District', 'SubDistrict'],
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- สำหรับฐานข้อมูลที่สร้างตารางไว้แล้ว: เพิ่มคอลัมน์ระดับที่แสดง (Y/Z/R) ของแต่ละประเภท
+ALTER TABLE public.staff_checklist_types
+  ADD COLUMN IF NOT EXISTS levels TEXT[] NOT NULL DEFAULT ARRAY['Province', 'District', 'SubDistrict'];
 
 COMMENT ON TABLE public.staff_checklist_types IS 'ประเภทพนักงาน/ตำแหน่งที่ใช้ติ๊กตรวจความครบถ้วนในแต่ละ Y/Z/R (เพิ่มได้โดยส่วนกลาง)';
 

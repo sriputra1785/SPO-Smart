@@ -24,6 +24,7 @@ import type {
   PopulationRecord,
   SettingsData,
   StaffChecklistData,
+  StaffChecklistLevel,
   StaffChecklistStatus,
   UserProfile,
 } from '../types';
@@ -541,6 +542,7 @@ export function saveStaffChecklistType(payload: {
   action: 'add' | 'edit' | 'delete';
   id?: string;
   name?: string;
+  levels?: StaffChecklistLevel[];
 }): Promise<{ success: boolean; message: string }> {
   if (isDirectSupabaseMode()) {
     return sbSaveStaffChecklistType(payload);

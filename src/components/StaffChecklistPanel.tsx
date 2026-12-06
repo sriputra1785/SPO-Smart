@@ -16,10 +16,16 @@ import {
   saveStaffChecklistType,
   setStaffChecklistStatus,
 } from '../services/api';
-import type { SettingsData, StaffChecklistStatus, StaffChecklistType, UserProfile } from '../types';
+import type {
+  SettingsData,
+  StaffChecklistLevel,
+  StaffChecklistStatus,
+  StaffChecklistType,
+  UserProfile,
+} from '../types';
 import { ConfirmModal } from './ConfirmModal';
 
-type ChecklistLevel = StaffChecklistStatus['areaLevel'];
+type ChecklistLevel = StaffChecklistLevel;
 
 interface AreaRow {
   id: string;
@@ -38,6 +44,41 @@ const LEVEL_TABS: Array<{ key: ChecklistLevel; label: string }> = [
   { key: 'SubDistrict', label: 'Mukim (R)' },
 ];
 
+const ALL_LEVELS: ChecklistLevel[] = ['Province', 'District', 'SubDistrict'];
+const LEVEL_SHORT: Record<ChecklistLevel, string> = { Province: 'Y', District: 'Z', SubDistrict: 'R' };
+
+/** ปุ่มเลือกระดับ Y / Z / R (เลือกได้หลายระดับ) */
+function LevelPicker({
+  value,
+  onChange,
+}: {
+  value: ChecklistLevel[];
+  onChange: (next: ChecklistLevel[]) => void;
+}) {
+  return (
+    <div className="flex items-center gap-1.5" role="group" aria-label="Peringkat paparan">
+      {ALL_LEVELS.map((l) => {
+        const on = value.includes(l);
+        return (
+          <button
+            key={l}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(on ? value.filter((v) => v !== l) : [...value, l])}
+            className={`w-9 h-9 rounded-lg text-xs font-bold border transition-colors ${
+              on
+                ? 'bg-emerald-600 border-emerald-600 text-white'
+                : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+            }`}
+          >
+            {LEVEL_SHORT[l]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function statusKey(level: ChecklistLevel, areaId: string, typeId: string): string {
   return `${level}|${areaId}|${typeId}`;
 }
@@ -54,6 +95,8 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
 
   // จัดการประเภท (Central เท่านั้น)
   const [newTypeName, setNewTypeName] = useState('');
+  const [newTypeLevels, setNewTypeLevels] = useState<ChecklistLevel[]>(ALL_LEVELS);
+  const [editingTypeLevels, setEditingTypeLevels] = useState<ChecklistLevel[]>(ALL_LEVELS);
   const [editingTypeId, setEditingTypeId] = useState<string | null>(null);
   const [editingTypeName, setEditingTypeName] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<StaffChecklistType | null>(null);
@@ -121,12 +164,17 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
   const activeLevel: ChecklistLevel | null =
     levelTab && visibleTabs.some((t) => t.key === levelTab) ? levelTab : visibleTabs[0]?.key || null;
   const rows = activeLevel ? areaRows[activeLevel] : [];
+  // แสดงเฉพาะประเภทที่กำหนดให้ใช้กับระดับที่เลือกอยู่
+  const activeTypes = useMemo(
+    () => (activeLevel ? types.filter((t) => t.levels.includes(activeLevel)) : []),
+    [types, activeLevel],
+  );
 
   /** จำนวนพื้นที่ที่ติ๊กครบทุกประเภทในระดับที่เลือก */
   const completeCount = useMemo(() => {
-    if (!activeLevel || types.length === 0) return 0;
-    return rows.filter((r) => types.every((t) => statusMap[statusKey(activeLevel, r.id, t.id)])).length;
-  }, [rows, types, statusMap, activeLevel]);
+    if (!activeLevel || activeTypes.length === 0) return 0;
+    return rows.filter((r) => activeTypes.every((t) => statusMap[statusKey(activeLevel, r.id, t.id)])).length;
+  }, [rows, activeTypes, statusMap, activeLevel]);
 
   async function handleToggle(level: ChecklistLevel, areaId: string, typeId: string, next: boolean) {
     const key = statusKey(level, areaId, typeId);
@@ -142,11 +190,20 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
   async function handleAddType(e: FormEvent) {
     e.preventDefault();
     if (!newTypeName.trim()) return;
+    if (newTypeLevels.length === 0) {
+      onNotify('error', 'Peringkat Diperlukan', 'Sila pilih sekurang-kurangnya satu peringkat (Y / Z / R)');
+      return;
+    }
     setBusy(true);
     try {
-      const res = await saveStaffChecklistType({ action: 'add', name: newTypeName.trim() });
+      const res = await saveStaffChecklistType({
+        action: 'add',
+        name: newTypeName.trim(),
+        levels: newTypeLevels,
+      });
       onNotify('success', 'Berjaya', res.message);
       setNewTypeName('');
+      setNewTypeLevels(ALL_LEVELS);
       await loadAll();
     } catch (err) {
       onNotify('error', 'Gagal', err instanceof Error ? err.message : 'Tidak dapat menambah jenis');
@@ -157,9 +214,18 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
 
   async function handleSaveEditType(id: string) {
     if (!editingTypeName.trim()) return;
+    if (editingTypeLevels.length === 0) {
+      onNotify('error', 'Peringkat Diperlukan', 'Sila pilih sekurang-kurangnya satu peringkat (Y / Z / R)');
+      return;
+    }
     setBusy(true);
     try {
-      const res = await saveStaffChecklistType({ action: 'edit', id, name: editingTypeName.trim() });
+      const res = await saveStaffChecklistType({
+        action: 'edit',
+        id,
+        name: editingTypeName.trim(),
+        levels: editingTypeLevels,
+      });
       onNotify('success', 'Berjaya', res.message);
       setEditingTypeId(null);
       await loadAll();
@@ -232,11 +298,11 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
             </div>
           )}
 
-          {types.length === 0 ? (
+          {activeTypes.length === 0 ? (
             <p className="text-sm text-slate-500 py-8 text-center border border-dashed border-slate-200 rounded-xl">
               {isCentral
-                ? 'Belum ada jenis kakitangan. Tambah jenis pertama di bahagian bawah.'
-                : 'Belum ada jenis kakitangan ditetapkan oleh Pentadbir Pusat.'}
+                ? 'Belum ada jenis kakitangan untuk peringkat ini. Tambah jenis di bahagian bawah.'
+                : 'Belum ada jenis kakitangan ditetapkan untuk peringkat ini oleh Pentadbir Pusat.'}
             </p>
           ) : rows.length === 0 ? (
             <p className="text-sm text-slate-500 py-8 text-center border border-dashed border-slate-200 rounded-xl">
@@ -248,7 +314,7 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
                 <thead className="bg-slate-50 text-xs font-semibold text-slate-600">
                   <tr>
                     <th className="px-4 py-3 text-left">Kawasan</th>
-                    {types.map((t) => (
+                    {activeTypes.map((t) => (
                       <th key={t.id} className="px-3 py-3 text-center whitespace-nowrap">
                         {t.name}
                       </th>
@@ -259,16 +325,16 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
                 <tbody className="divide-y divide-slate-100">
                   {rows.map((r) => {
                     const done = activeLevel
-                      ? types.filter((t) => statusMap[statusKey(activeLevel, r.id, t.id)]).length
+                      ? activeTypes.filter((t) => statusMap[statusKey(activeLevel, r.id, t.id)]).length
                       : 0;
-                    const allDone = done === types.length;
+                    const allDone = done === activeTypes.length;
                     return (
                       <tr key={r.id} className="hover:bg-slate-50/70">
                         <td className="px-4 py-3">
                           <div className="font-medium text-slate-900">{r.name}</div>
                           {r.parent && <div className="text-[11px] text-slate-400">{r.parent}</div>}
                         </td>
-                        {types.map((t) => {
+                        {activeTypes.map((t) => {
                           const checked = Boolean(
                             activeLevel && statusMap[statusKey(activeLevel, r.id, t.id)],
                           );
@@ -293,7 +359,7 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
                               allDone ? 'text-emerald-700' : 'text-amber-600'
                             }`}
                           >
-                            {allDone ? 'Lengkap' : `${done}/${types.length}`}
+                            {allDone ? 'Lengkap' : `${done}/${activeTypes.length}`}
                           </span>
                         </td>
                       </tr>
@@ -309,7 +375,7 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
             <div className="border border-slate-200 rounded-xl p-4 space-y-4">
               <h4 className="text-sm font-bold text-slate-900">Urus Jenis Kakitangan</h4>
 
-              <form onSubmit={handleAddType} className="flex flex-col sm:flex-row gap-2">
+              <form onSubmit={handleAddType} className="flex flex-col sm:flex-row sm:items-center gap-2">
                 <input
                   type="text"
                   value={newTypeName}
@@ -317,9 +383,10 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
                   placeholder="Nama jenis baharu, cth. Pengerusi"
                   className="flex-1 px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
                 />
+                <LevelPicker value={newTypeLevels} onChange={setNewTypeLevels} />
                 <button
                   type="submit"
-                  disabled={busy || !newTypeName.trim()}
+                  disabled={busy || !newTypeName.trim() || newTypeLevels.length === 0}
                   className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 rounded-lg transition-all"
                 >
                   <Plus className="w-4 h-4" />
@@ -336,8 +403,9 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
                           type="text"
                           value={editingTypeName}
                           onChange={(e) => setEditingTypeName(e.target.value)}
-                          className="flex-1 px-3 py-1.5 text-sm bg-white border border-blue-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                          className="flex-1 min-w-0 px-3 py-1.5 text-sm bg-white border border-blue-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
                         />
+                        <LevelPicker value={editingTypeLevels} onChange={setEditingTypeLevels} />
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
@@ -360,13 +428,21 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
                       </>
                     ) : (
                       <>
-                        <span className="text-sm font-medium text-slate-800">{t.name}</span>
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className="text-sm font-medium text-slate-800 truncate">{t.name}</span>
+                          <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded px-1.5 py-0.5 shrink-0">
+                            {ALL_LEVELS.filter((l) => t.levels.includes(l))
+                              .map((l) => LEVEL_SHORT[l])
+                              .join(' · ')}
+                          </span>
+                        </span>
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
                             onClick={() => {
                               setEditingTypeId(t.id);
                               setEditingTypeName(t.name);
+                              setEditingTypeLevels(t.levels);
                             }}
                             title="Sunting"
                             className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"

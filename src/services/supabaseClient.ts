@@ -30,6 +30,7 @@ import type {
   SettingsData,
   SettingsUserItem,
   StaffChecklistData,
+  StaffChecklistLevel,
   StaffChecklistStatus,
   StaffChecklistType,
   SubDistrictItem,
@@ -43,6 +44,13 @@ const DEFAULT_ROLE_PERMISSIONS: Record<string, MenuPermissions> = {
   Officer: { population: true, idcard: true, grouping: true, finance: true, report: true },
   Viewer: { population: false, idcard: false, grouping: false, finance: false, report: true },
 };
+
+const ALL_CHECKLIST_LEVELS: StaffChecklistLevel[] = ['Province', 'District', 'SubDistrict'];
+
+function cleanChecklistLevels(raw: unknown): StaffChecklistLevel[] {
+  const list = Array.isArray(raw) ? raw : [];
+  return ALL_CHECKLIST_LEVELS.filter((l) => list.includes(l));
+}
 
 const LEVEL_HIERARCHY: AreaLevel[] = ['Central', 'Province', 'District', 'SubDistrict', 'Village'];
 
@@ -1847,6 +1855,7 @@ export async function sbFetchStaffChecklist(): Promise<StaffChecklistData> {
     id: String(t.id),
     name: String(t.name),
     sortOrder: Number(t.sort_order) || 0,
+    levels: Array.isArray(t.levels) ? cleanChecklistLevels(t.levels) : ALL_CHECKLIST_LEVELS,
   }));
   const statuses: StaffChecklistStatus[] = (sRes.data || []).map((r) => ({
     areaLevel: String(r.area_level) as StaffChecklistStatus['areaLevel'],
@@ -1861,6 +1870,7 @@ export async function sbSaveStaffChecklistType(payload: {
   action: 'add' | 'edit' | 'delete';
   id?: string;
   name?: string;
+  levels?: StaffChecklistLevel[];
 }): Promise<{ success: boolean; message: string }> {
   const { sb, user } = await requireActiveUser();
   if (user.level !== 'Central') throw new Error('Hanya Pentadbir Pusat boleh mengurus jenis senarai semak.');
@@ -1868,6 +1878,8 @@ export async function sbSaveStaffChecklistType(payload: {
   if (payload.action === 'add') {
     const name = (payload.name || '').trim();
     if (!name) throw new Error('Nama jenis diperlukan');
+    const levels = cleanChecklistLevels(payload.levels);
+    if (levels.length === 0) throw new Error('Sila pilih sekurang-kurangnya satu peringkat (Y / Z / R)');
     const { data: last } = await sb
       .from('staff_checklist_types')
       .select('sort_order')
@@ -1876,7 +1888,7 @@ export async function sbSaveStaffChecklistType(payload: {
     const nextOrder = (Number(last?.[0]?.sort_order) || 0) + 1;
     const { error } = await sb
       .from('staff_checklist_types')
-      .insert({ id: `SC${Date.now()}`, name, sort_order: nextOrder });
+      .insert({ id: `SC${Date.now()}`, name, sort_order: nextOrder, levels });
     if (error) throw new Error(error.code === '23505' ? 'Nama jenis ini sudah wujud' : error.message);
     return { success: true, message: 'Jenis senarai semak berjaya ditambah' };
   }
@@ -1884,7 +1896,9 @@ export async function sbSaveStaffChecklistType(payload: {
   if (payload.action === 'edit') {
     const name = (payload.name || '').trim();
     if (!name) throw new Error('Nama jenis diperlukan');
-    const { error } = await sb.from('staff_checklist_types').update({ name }).eq('id', payload.id);
+    const levels = cleanChecklistLevels(payload.levels);
+    if (levels.length === 0) throw new Error('Sila pilih sekurang-kurangnya satu peringkat (Y / Z / R)');
+    const { error } = await sb.from('staff_checklist_types').update({ name, levels }).eq('id', payload.id);
     if (error) throw new Error(error.code === '23505' ? 'Nama jenis ini sudah wujud' : error.message);
     return { success: true, message: 'Jenis senarai semak berjaya dikemas kini' };
   }

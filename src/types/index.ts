@@ -139,15 +139,19 @@ export interface FinanceIncomeRow {
 }
 
 /** ประเภทตำแหน่งพนักงานที่ให้ติ๊กว่าครบหรือไม่ (ส่วนกลางเพิ่มเอง) */
+export type StaffChecklistLevel = 'Province' | 'District' | 'SubDistrict';
+
 export interface StaffChecklistType {
   id: string;
   name: string;
   sortOrder: number;
+  /** ระดับที่ประเภทนี้ต้องแสดงให้ติ๊ก (Y = Province, Z = District, R = SubDistrict) */
+  levels: StaffChecklistLevel[];
 }
 
 /** สถานะการติ๊ก 1 ช่อง = 1 พื้นที่ (Y/Z/R) x 1 ประเภท */
 export interface StaffChecklistStatus {
-  areaLevel: 'Province' | 'District' | 'SubDistrict';
+  areaLevel: StaffChecklistLevel;
   areaId: string;
   typeId: string;
   isComplete: boolean;

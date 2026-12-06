@@ -51,6 +51,7 @@ import type {
   PopulationRecord,
   ProvinceItem,
   PublicUser,
+  StaffChecklistLevel,
   StaffChecklistStatus,
   StaffChecklistType,
   SubDistrictItem,
@@ -108,9 +109,9 @@ function createInitialDatabase(): DatabaseSchema {
       { id: 'T5', name: 'Bendahari', number: '5' },
     ],
     staffChecklistTypes: [
-      { id: 'SC1', name: 'Pengerusi', sortOrder: 1 },
-      { id: 'SC2', name: 'Setiausaha', sortOrder: 2 },
-      { id: 'SC3', name: 'Bendahari', sortOrder: 3 },
+      { id: 'SC1', name: 'Pengerusi', sortOrder: 1, levels: ['Province', 'District', 'SubDistrict'] },
+      { id: 'SC2', name: 'Setiausaha', sortOrder: 2, levels: ['Province', 'District', 'SubDistrict'] },
+      { id: 'SC3', name: 'Bendahari', sortOrder: 3, levels: ['Province', 'District', 'SubDistrict'] },
     ],
     staffChecklistStatus: [],
     population: [
@@ -2512,6 +2513,13 @@ export async function saveTugasItem(
 // STAFF CHECKLIST (เช็กลิสต์ความครบถ้วนของพนักงานในแต่ละ Y / Z / R)
 // ============================================================================
 
+const ALL_CHECKLIST_LEVELS: StaffChecklistLevel[] = ['Province', 'District', 'SubDistrict'];
+
+function cleanChecklistLevels(raw: unknown): StaffChecklistLevel[] {
+  const list = Array.isArray(raw) ? raw : [];
+  return ALL_CHECKLIST_LEVELS.filter((l) => list.includes(l));
+}
+
 export async function getStaffChecklist(): Promise<{
   types: StaffChecklistType[];
   statuses: StaffChecklistStatus[];
@@ -2520,7 +2528,9 @@ export async function getStaffChecklist(): Promise<{
   if (!sb) {
     const db = readDatabase();
     return {
-      types: [...db.staffChecklistTypes].sort((a, b) => a.sortOrder - b.sortOrder),
+      types: [...db.staffChecklistTypes]
+        .map((t) => ({ ...t, levels: Array.isArray(t.levels) ? cleanChecklistLevels(t.levels) : ALL_CHECKLIST_LEVELS }))
+        .sort((a, b) => a.sortOrder - b.sortOrder),
       statuses: db.staffChecklistStatus,
     };
   }
@@ -2535,6 +2545,7 @@ export async function getStaffChecklist(): Promise<{
       id: String(t.id),
       name: String(t.name),
       sortOrder: Number(t.sort_order) || 0,
+      levels: Array.isArray(t.levels) ? cleanChecklistLevels(t.levels) : ALL_CHECKLIST_LEVELS,
     })),
     statuses: (sRes.data || []).map((r) => ({
       areaLevel: String(r.area_level) as StaffChecklistStatus['areaLevel'],
@@ -2547,10 +2558,14 @@ export async function getStaffChecklist(): Promise<{
 
 export async function saveStaffChecklistType(
   action: 'add' | 'edit' | 'delete',
-  payload: { id?: string; name?: string },
+  payload: { id?: string; name?: string; levels?: StaffChecklistLevel[] },
 ): Promise<{ success: boolean; message: string }> {
   const sb = getSupabaseAdmin();
   const name = (payload.name || '').trim();
+  const levels = cleanChecklistLevels(payload.levels);
+  if (action !== 'delete' && levels.length === 0) {
+    return { success: false, message: 'Sila pilih sekurang-kurangnya satu peringkat (Y / Z / R)' };
+  }
 
   if (!sb) {
     const db = readDatabase();
@@ -2560,7 +2575,7 @@ export async function saveStaffChecklistType(
         return { success: false, message: 'Nama jenis ini sudah wujud' };
       }
       const nextOrder = Math.max(0, ...db.staffChecklistTypes.map((t) => t.sortOrder)) + 1;
-      db.staffChecklistTypes.push({ id: `SC${Date.now()}`, name, sortOrder: nextOrder });
+      db.staffChecklistTypes.push({ id: `SC${Date.now()}`, name, sortOrder: nextOrder, levels });
       writeDatabase(db);
       return { success: true, message: 'Jenis senarai semak berjaya ditambah' };
     }
@@ -2571,7 +2586,7 @@ export async function saveStaffChecklistType(
       if (db.staffChecklistTypes.some((t, i) => i !== idx && t.name.toLowerCase() === name.toLowerCase())) {
         return { success: false, message: 'Nama jenis ini sudah wujud' };
       }
-      db.staffChecklistTypes[idx] = { ...db.staffChecklistTypes[idx], name };
+      db.staffChecklistTypes[idx] = { ...db.staffChecklistTypes[idx], name, levels };
       writeDatabase(db);
       return { success: true, message: 'Jenis senarai semak berjaya dikemas kini' };
     }
@@ -2594,14 +2609,14 @@ export async function saveStaffChecklistType(
     const nextOrder = (Number(last?.[0]?.sort_order) || 0) + 1;
     const { error } = await sb
       .from('staff_checklist_types')
-      .insert({ id: `SC${Date.now()}`, name, sort_order: nextOrder });
+      .insert({ id: `SC${Date.now()}`, name, sort_order: nextOrder, levels });
     if (error) return { success: false, message: error.code === '23505' ? 'Nama jenis ini sudah wujud' : error.message };
     return { success: true, message: 'Jenis senarai semak berjaya ditambah' };
   }
   if (!payload.id) return { success: false, message: 'Data jenis tidak dijumpai' };
   if (action === 'edit') {
     if (!name) return { success: false, message: 'Nama jenis diperlukan' };
-    const { error } = await sb.from('staff_checklist_types').update({ name }).eq('id', payload.id);
+    const { error } = await sb.from('staff_checklist_types').update({ name, levels }).eq('id', payload.id);
     if (error) return { success: false, message: error.code === '23505' ? 'Nama jenis ini sudah wujud' : error.message };
     return { success: true, message: 'Jenis senarai semak berjaya dikemas kini' };
   }

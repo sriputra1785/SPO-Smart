@@ -585,12 +585,13 @@ app.post(
   requireAuth,
   requireCentral,
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-    const { action, id, name } = req.body as {
+    const { action, id, name, levels } = req.body as {
       action: 'add' | 'edit' | 'delete';
       id?: string;
       name?: string;
+      levels?: Array<'Province' | 'District' | 'SubDistrict'>;
     };
-    const result = await saveStaffChecklistType(action, { id, name });
+    const result = await saveStaffChecklistType(action, { id, name, levels });
     res.status(result.success ? 200 : 400).json(result);
   }),
 );
