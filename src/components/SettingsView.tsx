@@ -120,6 +120,9 @@ export function SettingsView({
 }: SettingsViewProps) {
   const isCentral = currentUser.level === 'Central';
   const isAdmin = currentUser.role === 'Admin';
+  // Sandaran ke Sheet & Cuci Data Wilayah: ไม่แสดงสำหรับผู้ใช้ระดับ Z (District)
+  const canUseDataBackup =
+    (isCentral || isAdmin || currentUser.level === 'Province') && currentUser.level !== 'District';
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
   const [settings, setSettings] = useState<SettingsData | null>(null);
@@ -510,12 +513,21 @@ export function SettingsView({
     try {
       // R: เติมรหัสอำเภอนำหน้า เพื่อให้ใช้รหัส R เดิม (เช่น R1, R2) ซ้ำข้ามอำเภอได้
       const codeInput = areaId.trim();
+      const parentForSave =
+        areaType === 'Province'
+          ? ''
+          : areaParentId || (areaType === 'SubDistrict' ? settings?.districts[0]?.id || '' : areaParentId);
+      if (areaType !== 'Province' && !parentForSave) {
+        onNotify('error', 'Maklumat Tidak Lengkap', 'Sila pilih Kawasan Induk');
+        setSavingArea(false);
+        return;
+      }
       let finalId = codeInput;
       if (areaType === 'SubDistrict') {
         finalId =
           areaMode === 'edit' && codeInput === areaOldCode
             ? areaOldId
-            : `${areaParentId}-${codeInput}`;
+            : `${parentForSave}-${codeInput}`;
       }
       const res = await saveSettingsArea({
         areaType,
@@ -523,7 +535,7 @@ export function SettingsView({
         id: finalId,
         oldId: areaMode === 'edit' ? areaOldId : undefined,
         name: areaName.trim(),
-        parentId: areaType === 'Province' ? '' : areaParentId,
+        parentId: parentForSave,
         no: areaType === 'Village' ? areaNo.trim() : '',
       });
       setAreaModalOpen(false);
@@ -927,7 +939,7 @@ export function SettingsView({
       id: 'data-backup',
       label: 'Sandaran & Cuci Data',
       icon: DatabaseBackup,
-      visible: isCentral || isAdmin || currentUser.level === 'Province',
+      visible: canUseDataBackup,
     },
   ];
 
@@ -1655,7 +1667,7 @@ export function SettingsView({
           )}
 
           {/* 9. BACKUP & SCOPED CLEAR DATA TAB */}
-          {activeTab === 'data-backup' && (isCentral || isAdmin || currentUser.level === 'Province') && (
+          {activeTab === 'data-backup' && canUseDataBackup && (
             <div className="space-y-6">
               <div className="border-b border-slate-100 pb-4">
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -2137,17 +2149,24 @@ export function SettingsView({
                       </option>
                     ))}
                   {areaType === 'SubDistrict' &&
-                    settings.districts.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name} ({d.id})
-                      </option>
-                    ))}
+                    settings.districts.map((d) => {
+                      const prov = settings.provinces.find((p) => p.id === d.provId);
+                      return (
+                        <option key={d.id} value={d.id}>
+                          {d.name} ({d.id}){prov ? ` · Y: ${prov.name} (${prov.id})` : ''}
+                        </option>
+                      );
+                    })}
                   {areaType === 'Village' &&
-                    settings.subDistricts.map((sd) => (
-                      <option key={sd.id} value={sd.id}>
-                        {sd.name} ({getSubDistrictCode(sd.id, sd.distId)})
-                      </option>
-                    ))}
+                    settings.subDistricts.map((sd) => {
+                      const dist = settings.districts.find((d) => d.id === sd.distId);
+                      return (
+                        <option key={sd.id} value={sd.id}>
+                          {sd.name} ({getSubDistrictCode(sd.id, sd.distId)})
+                          {dist ? ` · Z: ${dist.name} (${dist.id})` : ''}
+                        </option>
+                      );
+                    })}
                 </select>
               </div>
             )}
@@ -2178,6 +2197,14 @@ export function SettingsView({
                 placeholder="Contohnya Y01, Z01, R01, KP01"
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono outline-none focus:ring-2 focus:ring-blue-500"
               />
+              {areaType === 'SubDistrict' && areaId.trim() && (
+                <p className="mt-1 text-[11px] text-slate-400 font-mono">
+                  ID sistem:{' '}
+                  {areaMode === 'edit' && areaId.trim() === areaOldCode
+                    ? areaOldId
+                    : `${areaParentId || settings?.districts[0]?.id || ''}-${areaId.trim()}`}
+                </p>
+              )}
             </div>
 
             <div>
