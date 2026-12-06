@@ -19,10 +19,8 @@ import {
   Home,
   MapPin,
   Search,
-  TrendingDown,
   TrendingUp,
   Users,
-  Wallet,
   X,
 } from 'lucide-react';
 import Chart from 'chart.js/auto';
@@ -32,6 +30,7 @@ import type {
   DashboardData,
   DashboardTab,
   DistrictItem,
+  FinanceIncomeRow,
   ProvinceItem,
   UserProfile,
 } from '../types';
@@ -68,6 +67,29 @@ function formatCurrency(val: number): string {
   return `Rp ${val.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** สีประจำแต่ละประเภทการเงินในกราฟแท่งซ้อน */
+const FIN_PALETTE = [
+  'rgba(16, 185, 129, 0.88)',
+  'rgba(37, 99, 235, 0.88)',
+  'rgba(245, 158, 11, 0.88)',
+  'rgba(124, 58, 237, 0.88)',
+  'rgba(244, 63, 94, 0.88)',
+  'rgba(6, 182, 212, 0.88)',
+  'rgba(132, 204, 22, 0.88)',
+  'rgba(236, 72, 153, 0.88)',
+];
+
+const MONTH_KEYS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+
+/** ระดับที่ใช้จัดกลุ่มกราฟรายรับ: Central -> Y, Province -> Z, District/SubDistrict -> R */
+type IncomeGroupBy = 'prov' | 'dist' | 'sub';
+
+function incomeGroupKey(row: FinanceIncomeRow, by: IncomeGroupBy): string {
+  if (by === 'prov') return row.provId;
+  if (by === 'dist') return row.distId;
+  return row.subdist;
+}
+
 export function DashboardView({
   currentUser,
   onNavigateTab,
@@ -83,7 +105,9 @@ export function DashboardView({
   const [selectedProv, setSelectedProv] = useState('ALL');
   const [selectedDist, setSelectedDist] = useState('ALL');
   const [financeMonth, setFinanceMonth] = useState('');
-  const [financeRegionFilter, setFinanceRegionFilter] = useState('ALL');
+  const [financeYear, setFinanceYear] = useState('');
+  // พื้นที่ที่กดดูรายรับรายเดือน (เฉพาะ Central / Y / Z)
+  const [drillArea, setDrillArea] = useState<{ key: string; name: string } | null>(null);
 
   // Modal แสดงประวัติกิจกรรมทั้งหมด 50 รายการ
   const [activityModalOpen, setActivityModalOpen] = useState(false);
@@ -213,29 +237,66 @@ export function DashboardView({
   }, [data]);
 
   /**
-   * รายการพื้นที่สำหรับตัวกรองกราฟเปรียบเทียบการเงิน
+   * ข้อมูลกราฟรายรับ: Central แสดงราย Y, Y แสดงราย Z, Z แสดงราย R (แยกสีตามประเภทการเงิน)
    */
-  const financeRegions = useMemo(() => {
-    if (!data) return [];
+  const incomeGroupBy: IncomeGroupBy =
+    simulatedScope.level === 'Central' ? 'prov' : simulatedScope.level === 'Province' ? 'dist' : 'sub';
+  const incomeAreaLabel =
+    incomeGroupBy === 'prov' ? 'Wilayah (Y)' : incomeGroupBy === 'dist' ? 'Daerah (Z)' : 'Mukim (R)';
+  // ผู้ใช้ระดับ Central / Y / Z กดดูรายเดือนของแต่ละพื้นที่ได้
+  const canDrill =
+    currentUser.level === 'Central' || currentUser.level === 'Province' || currentUser.level === 'District';
+
+  const incomeYears = useMemo(() => {
     const set = new Set<string>();
-    const uLevel = simulatedScope.level;
-    data.financeSummary.comparisonData.forEach((d) => {
-      if (uLevel === 'Central' && d.provId) set.add(d.provId);
-      else if (uLevel === 'Province' && d.distId) set.add(d.distId);
-      else if (uLevel === 'District' && d.subdist) set.add(d.subdist);
+    (data?.financeSummary.incomeRows || []).forEach((r) => {
+      if (r.year) set.add(r.year);
     });
-    return Array.from(set)
-      .sort()
-      .map((id) => {
-        let name = id;
-        if (uLevel === 'Central') name = data.financeSummary.areaDict.provNames[id] || id;
-        else if (uLevel === 'Province') name = data.financeSummary.areaDict.distNames[id] || id;
-        return { id, name };
-      });
-  }, [data, simulatedScope.level]);
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [data]);
+  const effectiveYear = incomeYears.includes(financeYear) ? financeYear : incomeYears[0] || '';
+
+  const incomeTypeOrder = useMemo(
+    () => (data?.financeSummary.byType || []).map((t) => t.typeName),
+    [data],
+  );
+
+  const incomeAreaName = (key: string): string => {
+    if (!data) return key;
+    if (incomeGroupBy === 'prov') return data.financeSummary.areaDict.provNames[key] || key;
+    if (incomeGroupBy === 'dist') return data.financeSummary.areaDict.distNames[key] || key;
+    return key;
+  };
+
+  const incomeChart = useMemo(() => {
+    const rows = (data?.financeSummary.incomeRows || []).filter(
+      (r) => r.year === effectiveYear && (!financeMonth || r.month === financeMonth),
+    );
+    const map = new Map<string, { key: string; name: string; total: number; byType: Record<string, number> }>();
+    const typesUsed = new Set<string>();
+    for (const r of rows) {
+      const key = incomeGroupKey(r, incomeGroupBy);
+      if (!key || !r.amount) continue;
+      typesUsed.add(r.type);
+      let entry = map.get(key);
+      if (!entry) {
+        entry = { key, name: incomeAreaName(key), total: 0, byType: {} };
+        map.set(key, entry);
+      }
+      entry.byType[r.type] = (entry.byType[r.type] || 0) + r.amount;
+      entry.total += r.amount;
+    }
+    const typeNames = [
+      ...incomeTypeOrder.filter((t) => typesUsed.has(t)),
+      ...Array.from(typesUsed).filter((t) => !incomeTypeOrder.includes(t)),
+    ];
+    const areas = Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+    return { areas, typeNames };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, effectiveYear, financeMonth, incomeGroupBy, incomeTypeOrder]);
 
   /**
-   * วาดกราฟเปรียบเทียบงบประมาณและรายจ่ายรายเดือน
+   * วาดกราฟแท่งซ้อนรายรับแยกตามประเภทการเงิน (คลิกแท่งเพื่อดูรายเดือนของพื้นที่นั้น)
    */
   useEffect(() => {
     if (!data || !finCanvasRef.current) return;
@@ -245,57 +306,43 @@ export function DashboardView({
     const ctx = finCanvasRef.current.getContext('2d');
     if (!ctx) return;
 
-    const uLevel = simulatedScope.level;
-    const filteredComp =
-      financeRegionFilter === 'ALL'
-        ? data.financeSummary.comparisonData
-        : data.financeSummary.comparisonData.filter((d) => {
-            if (uLevel === 'Central') return d.provId === financeRegionFilter;
-            if (uLevel === 'Province') return d.distId === financeRegionFilter;
-            if (uLevel === 'District') return d.subdist === financeRegionFilter;
-            return true;
-          });
-
-    const monthlyAgg: Record<string, { budget: number; expense: number }> = {};
-    filteredComp.forEach((d) => {
-      if (!d.month) return;
-      if (!monthlyAgg[d.month]) monthlyAgg[d.month] = { budget: 0, expense: 0 };
-      monthlyAgg[d.month].budget += d.budget;
-      monthlyAgg[d.month].expense += d.expense;
-    });
-
-    const monthKeys = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
-    const budgets = monthKeys.map((m) => monthlyAgg[m]?.budget || 0);
-    const expenses = monthKeys.map((m) => monthlyAgg[m]?.expense || 0);
+    const { areas, typeNames } = incomeChart;
 
     finChartRef.current = new Chart(ctx, {
       type: 'bar',
       data: {
-        labels: SHORT_MONTHS,
-        datasets: [
-          {
-            label: 'Anggaran Belanjawan',
-            data: budgets,
-            backgroundColor: 'rgba(22, 163, 74, 0.85)',
-            borderRadius: 4,
-          },
-          {
-            label: 'Perbelanjaan',
-            data: expenses,
-            backgroundColor: 'rgba(220, 38, 38, 0.8)',
-            borderRadius: 4,
-          },
-        ],
+        labels: areas.map((a) => a.name),
+        datasets: typeNames.map((t, i) => ({
+          label: t,
+          data: areas.map((a) => a.byType[t] || 0),
+          backgroundColor: FIN_PALETTE[i % FIN_PALETTE.length],
+          borderRadius: 4,
+        })),
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
           legend: { position: 'top' },
+          tooltip: {
+            callbacks: {
+              footer: (items) =>
+                `Jumlah: ${formatCurrency(items.reduce((sum, it) => sum + (Number(it.parsed.y) || 0), 0))}`,
+            },
+          },
         },
         scales: {
-          y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
-          x: { grid: { display: false } },
+          x: { stacked: true, grid: { display: false } },
+          y: { stacked: true, beginAtZero: true, grid: { color: '#f1f5f9' } },
+        },
+        onClick: (_evt, elements) => {
+          if (!canDrill || elements.length === 0) return;
+          const area = areas[elements[0].index];
+          if (area) setDrillArea({ key: area.key, name: area.name });
+        },
+        onHover: (evt, elements) => {
+          const target = evt.native?.target as HTMLElement | undefined;
+          if (target) target.style.cursor = canDrill && elements.length > 0 ? 'pointer' : 'default';
         },
       },
     });
@@ -303,35 +350,59 @@ export function DashboardView({
     return () => {
       finChartRef.current?.destroy();
     };
-  }, [data, simulatedScope.level, financeRegionFilter]);
+  }, [data, incomeChart, canDrill]);
 
   /**
-   * ข้อมูลตารางเปรียบเทียบการเงินรายเดือน (แก้ไขบั๊กที่ตารางนี้ไม่เคยแสดงผลในเวอร์ชัน GAS)
+   * รายรับรายเดือนของพื้นที่ที่กดดู (แยกตามประเภท) ตามปีที่เลือก
+   */
+  const drillData = useMemo(() => {
+    if (!data || !drillArea) return null;
+    const rows = data.financeSummary.incomeRows.filter(
+      (r) => r.year === effectiveYear && incomeGroupKey(r, incomeGroupBy) === drillArea.key,
+    );
+    const typesUsed = new Set<string>();
+    const months = MONTH_KEYS.map((m) => ({ month: m, byType: {} as Record<string, number>, total: 0 }));
+    for (const r of rows) {
+      const row = months.find((m) => m.month === r.month);
+      if (!row || !r.amount) continue;
+      typesUsed.add(r.type);
+      row.byType[r.type] = (row.byType[r.type] || 0) + r.amount;
+      row.total += r.amount;
+    }
+    const typeNames = [
+      ...incomeTypeOrder.filter((t) => typesUsed.has(t)),
+      ...Array.from(typesUsed).filter((t) => !incomeTypeOrder.includes(t)),
+    ];
+    return { months, typeNames, grandTotal: months.reduce((sum, m) => sum + m.total, 0) };
+  }, [data, drillArea, effectiveYear, incomeGroupBy, incomeTypeOrder]);
+
+  /**
+   * ข้อมูลตารางเปรียบเทียบรายเดือน (รายรับเท่านั้น, ตามปีที่เลือก)
    */
   const monthlyComparisonRows = useMemo(() => {
     if (!data) return [];
-    const uLevel = simulatedScope.level;
-    const aggMap: Record<string, { locName: string; month: string; budget: number; expense: number }> = {};
+    const aggMap: Record<string, { locName: string; month: string; income: number }> = {};
 
-    data.financeSummary.comparisonData.forEach((item) => {
-      let locName = 'Lain-lain';
-      if (uLevel === 'Central') {
-        locName = data.financeSummary.areaDict.provNames[item.provId] || item.provId || 'Lain-lain';
-      } else if (uLevel === 'Province') {
-        locName = data.financeSummary.areaDict.distNames[item.distId] || item.distId || 'Lain-lain';
-      } else {
-        locName = item.subdist || 'Lain-lain';
-      }
-      const key = `${locName}_${item.month}`;
-      if (!aggMap[key]) aggMap[key] = { locName, month: item.month, budget: 0, expense: 0 };
-      aggMap[key].budget += item.budget;
-      aggMap[key].expense += item.expense;
-    });
+    data.financeSummary.incomeRows
+      .filter((item) => item.year === effectiveYear)
+      .forEach((item) => {
+        let locName = 'Lain-lain';
+        if (incomeGroupBy === 'prov') {
+          locName = data.financeSummary.areaDict.provNames[item.provId] || item.provId || 'Lain-lain';
+        } else if (incomeGroupBy === 'dist') {
+          locName = data.financeSummary.areaDict.distNames[item.distId] || item.distId || 'Lain-lain';
+        } else {
+          locName = item.subdist || 'Lain-lain';
+        }
+        const key = `${locName}_${item.month}`;
+        if (!aggMap[key]) aggMap[key] = { locName, month: item.month, income: 0 };
+        aggMap[key].income += item.amount;
+      });
 
     return Object.values(aggMap).sort((a, b) =>
       a.month !== b.month ? a.month.localeCompare(b.month) : a.locName.localeCompare(b.locName),
     );
-  }, [data, simulatedScope.level]);
+  }, [data, effectiveYear, incomeGroupBy]);
 
   const filteredDistrictOptions = useMemo(() => {
     if (currentUser.level === 'Province') {
@@ -426,12 +497,7 @@ export function DashboardView({
     },
   ].filter((c) => c.show);
 
-  const compLocationHeader =
-    simulatedScope.level === 'Central'
-      ? 'Wilayah (Y)'
-      : simulatedScope.level === 'Province'
-        ? 'Daerah (Z)'
-        : 'Mukim (R)';
+  const compLocationHeader = incomeAreaLabel;
 
   return (
     <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
@@ -455,7 +521,7 @@ export function DashboardView({
                 onChange={(e) => {
                   setSelectedProv(e.target.value);
                   setSelectedDist('ALL');
-                  setFinanceRegionFilter('ALL');
+                  setDrillArea(null);
                 }}
                 className="px-3 py-2 text-sm font-medium border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none"
               >
@@ -473,7 +539,7 @@ export function DashboardView({
                 value={selectedDist}
                 onChange={(e) => {
                   setSelectedDist(e.target.value);
-                  setFinanceRegionFilter('ALL');
+                  setDrillArea(null);
                 }}
                 className="px-3 py-2 text-sm font-medium border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none"
               >
@@ -579,46 +645,24 @@ export function DashboardView({
               <div>
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <CircleDollarSign className="w-5 h-5 text-emerald-600" />
-                  Ringkasan Kewangan dan Belanjawan
+                  Ringkasan Pendapatan
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Ringkasan pendapatan, perbelanjaan, dan saldo bersih mengikut kategori anggaran
+                  Ringkasan pendapatan mengikut jenis kewangan
                 </p>
               </div>
             </div>
 
-            {/* การ์ดการเงิน 3 ใบสีสันสดใสพร้อมลายน้ำ */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* การ์ดรวมรายรับ */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 p-4 text-white shadow-sm">
                 <TrendingUp
                   aria-hidden="true"
                   className="pointer-events-none absolute -right-3 -bottom-3 w-20 h-20 text-white opacity-15 -rotate-12"
                 />
-                <div className="relative z-10 text-xs font-semibold text-white/85">Total Belanjawan</div>
+                <div className="relative z-10 text-xs font-semibold text-white/85">Total Pendapatan</div>
                 <div className="relative z-10 text-xl font-extrabold font-mono tabular-nums mt-1">
                   {formatCurrency(data.financeSummary.totalBudget)}
-                </div>
-              </div>
-
-              <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-rose-500 to-red-700 p-4 text-white shadow-sm">
-                <TrendingDown
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-3 -bottom-3 w-20 h-20 text-white opacity-15 -rotate-12"
-                />
-                <div className="relative z-10 text-xs font-semibold text-white/85">Total Pengeluaran</div>
-                <div className="relative z-10 text-xl font-extrabold font-mono tabular-nums mt-1">
-                  {formatCurrency(data.financeSummary.totalExpense)}
-                </div>
-              </div>
-
-              <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 p-4 text-white shadow-sm">
-                <Wallet
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-3 -bottom-3 w-20 h-20 text-white opacity-15 -rotate-12"
-                />
-                <div className="relative z-10 text-xs font-semibold text-white/85">Saldo Bersih</div>
-                <div className="relative z-10 text-xl font-extrabold font-mono tabular-nums mt-1">
-                  {formatCurrency(data.financeSummary.netBalance)}
                 </div>
               </div>
             </div>
@@ -626,7 +670,7 @@ export function DashboardView({
 
           <div className="p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h4 className="text-sm font-semibold text-slate-800">Ringkasan Mengikut Jenis Anggaran</h4>
+              <h4 className="text-sm font-semibold text-slate-800">Ringkasan Mengikut Jenis Kewangan</h4>
               <select
                 value={financeMonth}
                 onChange={(e) => setFinanceMonth(e.target.value)}
@@ -641,34 +685,22 @@ export function DashboardView({
             </div>
 
             {data.financeSummary.byType.length === 0 ? (
-              <p className="text-sm text-slate-500 py-6 text-center">Tiada data ringkasan jenis anggaran</p>
+              <p className="text-sm text-slate-500 py-6 text-center">Tiada data ringkasan jenis kewangan</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-slate-200 text-sm">
                   <thead>
                     <tr className="text-left text-xs font-semibold text-slate-500 uppercase">
-                      <th className="py-2.5 pr-4">Jenis Anggaran</th>
-                      <th className="py-2.5 px-4 text-right">Pendapatan</th>
-                      <th className="py-2.5 px-4 text-right">Pengeluaran</th>
-                      <th className="py-2.5 pl-4 text-right">Saldo Bersih</th>
+                      <th className="py-2.5 pr-4">Jenis Kewangan</th>
+                      <th className="py-2.5 pl-4 text-right">Pendapatan</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {data.financeSummary.byType.map((item) => (
                       <tr key={item.typeName} className="hover:bg-slate-50">
                         <td className="py-3 pr-4 font-medium text-slate-900">{item.typeName}</td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                        <td className="py-3 pl-4 text-right font-mono tabular-nums font-semibold text-emerald-700">
                           {formatCurrency(item.budget)}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
-                          {formatCurrency(item.expense)}
-                        </td>
-                        <td
-                          className={`py-3 pl-4 text-right font-mono tabular-nums font-semibold ${
-                            item.balance >= 0 ? 'text-emerald-600' : 'text-red-600'
-                          }`}
-                        >
-                          {formatCurrency(item.balance)}
                         </td>
                       </tr>
                     ))}
@@ -683,8 +715,10 @@ export function DashboardView({
       {/* ตารางเปรียบเทียบรายเดือน (Monthly Comparison — แก้บั๊กจากไฟล์ต้นฉบับให้แสดงผลจริง) */}
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
         <div className="p-6 border-b border-slate-100 bg-gradient-to-r from-indigo-50/70 via-white to-violet-50/50">
-          <h3 className="text-base font-bold text-slate-900">Perbandingan Bulanan Mengikut Wilayah</h3>
-          <p className="text-xs text-slate-500 mt-1">Perbandingan anggaran, pengeluaran, dan baki bersih antara kawasan</p>
+          <h3 className="text-base font-bold text-slate-900">Perbandingan Pendapatan Bulanan</h3>
+          <p className="text-xs text-slate-500 mt-1">
+            Pendapatan setiap bulan mengikut kawasan{effectiveYear ? ` (Tahun ${effectiveYear})` : ''}
+          </p>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
@@ -692,38 +726,25 @@ export function DashboardView({
               <tr>
                 <th className="px-6 py-3 text-left">{compLocationHeader}</th>
                 <th className="px-6 py-3 text-left">Bulan</th>
-                <th className="px-6 py-3 text-right">Belanjawan</th>
-                <th className="px-6 py-3 text-right">Pengeluaran</th>
-                <th className="px-6 py-3 text-right">Baki Bersih</th>
+                <th className="px-6 py-3 text-right">Pendapatan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {monthlyComparisonRows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-slate-500">
+                  <td colSpan={3} className="px-6 py-8 text-center text-slate-500">
                     Tiada data perbandingan bulanan
                   </td>
                 </tr>
               ) : (
                 monthlyComparisonRows.map((row, idx) => {
-                  const bal = row.budget - row.expense;
                   const mLabel = MONTH_OPTIONS.find((m) => m.value === row.month)?.label || row.month;
                   return (
                     <tr key={`${row.locName}_${row.month}_${idx}`} className="hover:bg-slate-50">
                       <td className="px-6 py-3 font-medium text-slate-900">{row.locName}</td>
                       <td className="px-6 py-3 text-slate-600">{mLabel}</td>
-                      <td className="px-6 py-3 text-right font-mono tabular-nums text-slate-700">
-                        {formatCurrency(row.budget)}
-                      </td>
-                      <td className="px-6 py-3 text-right font-mono tabular-nums text-slate-700">
-                        {formatCurrency(row.expense)}
-                      </td>
-                      <td
-                        className={`px-6 py-3 text-right font-mono tabular-nums font-semibold ${
-                          bal >= 0 ? 'text-emerald-600' : 'text-red-600'
-                        }`}
-                      >
-                        {formatCurrency(bal)}
+                      <td className="px-6 py-3 text-right font-mono tabular-nums font-semibold text-emerald-700">
+                        {formatCurrency(row.income)}
                       </td>
                     </tr>
                   );
@@ -812,29 +833,189 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* กราฟเปรียบเทียบการเงินรายเดือน */}
+      {/* กราฟรายรับแยกตามประเภทการเงิน: Central -> Y, Y -> Z, Z -> R */}
       <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h3 className="text-base font-bold text-slate-900">Ringkasan Perbandingan Kewangan (Graf)</h3>
-          {financeRegions.length > 0 && (
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">
+              Graf Pendapatan Mengikut {incomeAreaLabel}
+            </h3>
+            <p className="text-xs text-slate-500 mt-1">
+              Setiap warna ialah satu jenis kewangan
+              {canDrill ? ' · Klik bar atau butang untuk melihat pendapatan bulanan kawasan' : ''}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
             <select
-              value={financeRegionFilter}
-              onChange={(e) => setFinanceRegionFilter(e.target.value)}
-              className="px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-slate-50 focus:bg-white outline-none"
+              value={effectiveYear}
+              onChange={(e) => setFinanceYear(e.target.value)}
+              aria-label="Tahun kewangan"
+              className="px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg bg-slate-50 focus:bg-white outline-none"
             >
-              <option value="ALL">Semua Kawasan</option>
-              {financeRegions.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
+              {incomeYears.length === 0 && <option value="">Tiada tahun</option>}
+              {incomeYears.map((y) => (
+                <option key={y} value={y}>
+                  {y}
                 </option>
               ))}
             </select>
-          )}
+            <select
+              value={financeMonth}
+              onChange={(e) => setFinanceMonth(e.target.value)}
+              aria-label="Bulan"
+              className="px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-slate-50 focus:bg-white outline-none"
+            >
+              {MONTH_OPTIONS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
+
         <div className="relative h-72">
           <canvas ref={finCanvasRef} />
+          {incomeChart.areas.length === 0 && (
+            <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-500 bg-white/80">
+              Tiada data pendapatan untuk tempoh ini
+            </div>
+          )}
         </div>
+
+        {incomeChart.areas.length > 0 && (
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="min-w-full divide-y divide-slate-200 text-sm">
+              <thead className="bg-slate-50 text-xs font-semibold text-slate-600">
+                <tr>
+                  <th className="px-4 py-2.5 text-left">{incomeAreaLabel}</th>
+                  {incomeChart.typeNames.map((t, i) => (
+                    <th key={t} className="px-4 py-2.5 text-right whitespace-nowrap">
+                      <span
+                        aria-hidden="true"
+                        className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle"
+                        style={{ backgroundColor: FIN_PALETTE[i % FIN_PALETTE.length] }}
+                      />
+                      {t}
+                    </th>
+                  ))}
+                  <th className="px-4 py-2.5 text-right">Jumlah</th>
+                  {canDrill && <th className="px-4 py-2.5 text-center">Bulanan</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {incomeChart.areas.map((a) => (
+                  <tr key={a.key} className="hover:bg-slate-50">
+                    <td className="px-4 py-2.5 font-medium text-slate-900">{a.name}</td>
+                    {incomeChart.typeNames.map((t) => (
+                      <td key={t} className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-700">
+                        {formatCurrency(a.byType[t] || 0)}
+                      </td>
+                    ))}
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold text-emerald-700">
+                      {formatCurrency(a.total)}
+                    </td>
+                    {canDrill && (
+                      <td className="px-4 py-2.5 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setDrillArea({ key: a.key, name: a.name })}
+                          className="px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg whitespace-nowrap"
+                        >
+                          Lihat Bulanan
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
+
+      {/* Modal รายรับรายเดือนของพื้นที่ที่กดดู (Central / Y / Z) */}
+      {canDrill && drillArea && drillData && (
+        <div className="no-print fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-xl">
+            <div className="flex items-center justify-between gap-3 p-5 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">{drillArea.name}</h3>
+                <p className="text-xs text-slate-500">
+                  Pendapatan bulanan · Tahun <span className="font-mono">{effectiveYear}</span>
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={effectiveYear}
+                  onChange={(e) => setFinanceYear(e.target.value)}
+                  aria-label="Tahun kewangan"
+                  className="px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg bg-slate-50 outline-none"
+                >
+                  {incomeYears.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setDrillArea(null)}
+                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
+                  aria-label="Tutup"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto p-5">
+              <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <thead className="bg-slate-50 text-xs font-semibold text-slate-600">
+                  <tr>
+                    <th className="px-4 py-2.5 text-left">Bulan</th>
+                    {drillData.typeNames.map((t) => (
+                      <th key={t} className="px-4 py-2.5 text-right whitespace-nowrap">
+                        {t}
+                      </th>
+                    ))}
+                    <th className="px-4 py-2.5 text-right">Jumlah</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {drillData.months.map((m) => (
+                    <tr key={m.month} className="hover:bg-slate-50">
+                      <td className="px-4 py-2.5 text-slate-700">
+                        {MONTH_OPTIONS.find((o) => o.value === m.month)?.label || m.month}
+                      </td>
+                      {drillData.typeNames.map((t) => (
+                        <td key={t} className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-700">
+                          {m.byType[t] ? formatCurrency(m.byType[t]) : '-'}
+                        </td>
+                      ))}
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold text-emerald-700">
+                        {m.total ? formatCurrency(m.total) : '-'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="bg-slate-50 font-semibold">
+                  <tr>
+                    <td className="px-4 py-2.5 text-slate-700">Jumlah Setahun</td>
+                    {drillData.typeNames.map((t) => (
+                      <td key={t} className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-900">
+                        {formatCurrency(drillData.months.reduce((sum, m) => sum + (m.byType[t] || 0), 0))}
+                      </td>
+                    ))}
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-emerald-700">
+                      {formatCurrency(drillData.grandTotal)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal แสดงประวัติกิจกรรมทั้งหมด 50 รายการ */}
       {activityModalOpen && (
