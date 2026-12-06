@@ -68,7 +68,7 @@ function formatAmount(val: number): string {
 }
 
 /**
- * หน้าจอบันทึกและตั้งค่าข้อมูลการเงินรายเดือนแยกตาม Mukim (R)
+ * หน้าจอบันทึกและตั้งค่าข้อมูลการเงินรายเดือนแยกตาม R
  */
 export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
   const isCentral = currentUser.level === 'Central';
@@ -85,7 +85,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
   );
   const [selectedType, setSelectedType] = useState<string>('');
 
-  // ค่าที่กรอกในแต่ละแถว key = ชื่อ Mukim (R)
+  // ค่าที่กรอกในแต่ละแถว key = ชื่อ R
   const [rowValues, setRowValues] = useState<Record<string, { val1: string; val2: string }>>({});
   const [loadingInit, setLoadingInit] = useState(true);
   const [loadingRows, setLoadingRows] = useState(false);
@@ -160,7 +160,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
   }, []);
 
   /**
-   * กรองรายชื่อตำบล/Mukim (R) ตามสิทธิ์ระดับพื้นที่ของผู้ใช้
+   * กรองรายชื่อตำบล/R ตามสิทธิ์ระดับพื้นที่ของผู้ใช้
    */
   const visibleSubdistricts: SubDistrictItem[] = useMemo(() => {
     const allSubs = settings?.subDistricts || [];
@@ -264,7 +264,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
         },
       ]);
       setSavedSub(subName);
-      onNotify('success', 'Rekod Disimpan', `Kewangan mukim ${subName} berjaya dikemas kini`);
+      onNotify('success', 'Rekod Disimpan', `Kewangan R ${subName} berjaya dikemas kini`);
       setTimeout(() => {
         setSavedSub((curr) => (curr === subName ? null : curr));
       }, 2000);
@@ -457,7 +457,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
             <div>
               <h2 className="text-lg font-bold text-slate-900">Simpan Data Pendapatan</h2>
               <p className="text-xs text-slate-600 mt-0.5">
-                Rekod pendapatan bulanan mengikut Mukim (R)
+                Rekod pendapatan bulanan mengikut R
               </p>
             </div>
           </div>
@@ -550,7 +550,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
           </div>
         </div>
 
-        {/* ตารางกรอกตัวเลขการเงินราย Mukim (R) */}
+        {/* ตารางกรอกตัวเลขการเงินราย R */}
         <div className="overflow-x-auto border border-slate-200 rounded-xl">
           <table className="min-w-full divide-y divide-slate-200">
             <thead className="bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 text-white">
@@ -559,7 +559,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
                   #
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">
-                  Mukim (R)
+                  R
                 </th>
                 <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider w-48">
                   {col1Label}
@@ -589,7 +589,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
               ) : visibleSubdistricts.length === 0 ? (
                 <tr>
                   <td colSpan={isTwoCols ? 6 : 4} className="px-4 py-10 text-center text-slate-500">
-                    Tiada data Mukim (R) dalam skop kawasan anda.
+                    Tiada data R dalam skop kawasan anda.
                   </td>
                 </tr>
               ) : (
@@ -669,7 +669,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
               <tfoot className="bg-slate-50 border-t border-slate-200 font-semibold text-sm">
                 <tr>
                   <td colSpan={2} className="px-4 py-3 text-slate-700">
-                    Jumlah Keseluruhan ({visibleSubdistricts.length} Mukim)
+                    Jumlah Keseluruhan ({visibleSubdistricts.length} R)
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-900">
                     {formatAmount(tableTotals.sum1)}
@@ -696,7 +696,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
       <ConfirmModal
         open={confirmSaveAll}
         title="Simpan Semua Rekod Kewangan?"
-        message={`Adakah anda pasti mahu menyimpan pendapatan bagi kesemua ${visibleSubdistricts.length} mukim (Tahun ${selectedYear}, Bulan ${selectedMonth})?`}
+        message={`Adakah anda pasti mahu menyimpan pendapatan bagi kesemua ${visibleSubdistricts.length} R (Tahun ${selectedYear}, Bulan ${selectedMonth})?`}
         confirmLabel="Ya, Simpan Semua"
         loading={savingAll}
         onConfirm={() => void handleConfirmSaveAll()}

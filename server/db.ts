@@ -44,6 +44,10 @@ import type {
   FinanceRecord,
   FinanceType,
   FinanceYear,
+  MeetingAttendee,
+  MeetingRecord,
+  MeetingType,
+  MeetingTypeRole,
   MenuPermissions,
   NotificationConfig,
   PopGroup,
@@ -65,9 +69,9 @@ const DB_FILE_PATH = path.join(DATA_DIR, 'sm-smart-db.json');
 
 /** สิทธิ์เมนูเริ่มต้นของแต่ละบทบาท (Default Menu Permissions by Role) */
 export const DEFAULT_ROLE_PERMISSIONS: Record<string, MenuPermissions> = {
-  Admin: { population: true, idcard: true, grouping: true, finance: true, report: true },
-  Officer: { population: true, idcard: true, grouping: true, finance: true, report: true },
-  Viewer: { population: false, idcard: false, grouping: false, finance: false, report: true },
+  Admin: { population: true, idcard: true, grouping: true, finance: true, ems: true, report: true },
+  Officer: { population: true, idcard: true, grouping: true, finance: true, ems: true, report: true },
+  Viewer: { population: false, idcard: false, grouping: false, finance: false, ems: false, report: true },
 };
 
 // ============================================================================
@@ -114,6 +118,10 @@ function createInitialDatabase(): DatabaseSchema {
       { id: 'SC3', name: 'Bendahari', sortOrder: 3, levels: ['Province', 'District', 'SubDistrict'] },
     ],
     staffChecklistStatus: [],
+    meetingTypes: [],
+    meetingTypeRoles: [],
+    meetings: [],
+    meetingAttendees: [],
     population: [
       {
         uuid: crypto.randomUUID(),
@@ -3120,3 +3128,452 @@ export async function clearScopedData(
   };
 }
 
+
+// ============================================================================
+// E-MS — Mesyuarat (Meeting Records)
+// ============================================================================
+
+export async function fetchMeetingMeta(): Promise<{
+  types: MeetingType[];
+  typeRoles: MeetingTypeRole[];
+  staffTypes: StaffChecklistType[];
+}> {
+  const sb = getSupabaseAdmin();
+  if (!sb) {
+    const db = readDatabase();
+    return {
+      types: [...db.meetingTypes].sort((a, b) => a.sortOrder - b.sortOrder),
+      typeRoles: [...db.meetingTypeRoles],
+      staffTypes: [...db.staffChecklistTypes].sort((a, b) => a.sortOrder - b.sortOrder),
+    };
+  }
+  const [typesRes, rolesRes, staffRes] = await Promise.all([
+    sb.from('meeting_types').select('*').order('sort_order', { ascending: true }),
+    sb.from('meeting_type_roles').select('*'),
+    sb.from('staff_checklist_types').select('*').order('sort_order', { ascending: true }),
+  ]);
+  if (typesRes.error) throw new Error(typesRes.error.message);
+  if (rolesRes.error) throw new Error(rolesRes.error.message);
+  if (staffRes.error) throw new Error(staffRes.error.message);
+  return {
+    types: (typesRes.data || []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      sortOrder: r.sort_order,
+    })),
+    typeRoles: (rolesRes.data || []).map((r) => ({
+      meetingTypeId: r.meeting_type_id,
+      areaLevel: r.area_level as StaffChecklistLevel,
+      staffTypeId: r.staff_type_id,
+    })),
+    staffTypes: (staffRes.data || []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      sortOrder: r.sort_order,
+      levels: (r.levels || ['Province', 'District', 'SubDistrict']) as StaffChecklistLevel[],
+    })),
+  };
+}
+
+export async function saveMeetingType(
+  user: PublicUser,
+  payload: {
+    action: 'create' | 'update' | 'delete';
+    id?: string;
+    name?: string;
+    rolesByLevel?: Partial<Record<StaffChecklistLevel, string[]>>;
+  },
+): Promise<{ success: boolean; message: string; id?: string }> {
+  if (user.level !== 'Central') {
+    return { success: false, message: 'Hanya admin Pusat boleh urus jenis mesyuarat' };
+  }
+
+  const sb = getSupabaseAdmin();
+  const name = (payload.name || '').trim();
+
+  if (!sb) {
+    const db = readDatabase();
+    if (payload.action === 'create') {
+      if (!name) return { success: false, message: 'Nama jenis diperlukan' };
+      if (db.meetingTypes.some((t) => t.name.toLowerCase() === name.toLowerCase())) {
+        return { success: false, message: 'Nama jenis sudah wujud' };
+      }
+      const id = `MT${Date.now()}`;
+      const nextOrder = Math.max(0, ...db.meetingTypes.map((t) => t.sortOrder), 0) + 1;
+      db.meetingTypes.push({ id, name, sortOrder: nextOrder });
+      if (payload.rolesByLevel) {
+        for (const level of ['Province', 'District', 'SubDistrict'] as StaffChecklistLevel[]) {
+          const roles = payload.rolesByLevel[level] || [];
+          for (const staffTypeId of roles) {
+            db.meetingTypeRoles.push({ meetingTypeId: id, areaLevel: level, staffTypeId });
+          }
+        }
+      }
+      writeDatabase(db);
+      return { success: true, message: 'Jenis mesyuarat ditambah', id };
+    }
+    if (payload.action === 'update') {
+      const idx = db.meetingTypes.findIndex((t) => t.id === payload.id);
+      if (idx === -1) return { success: false, message: 'Jenis tidak dijumpai' };
+      if (name) {
+        if (db.meetingTypes.some((t, i) => i !== idx && t.name.toLowerCase() === name.toLowerCase())) {
+          return { success: false, message: 'Nama jenis sudah wujud' };
+        }
+        db.meetingTypes[idx] = { ...db.meetingTypes[idx], name };
+      }
+      if (payload.rolesByLevel) {
+        db.meetingTypeRoles = db.meetingTypeRoles.filter((r) => r.meetingTypeId !== payload.id);
+        for (const level of ['Province', 'District', 'SubDistrict'] as StaffChecklistLevel[]) {
+          const roles = payload.rolesByLevel[level] || [];
+          for (const staffTypeId of roles) {
+            db.meetingTypeRoles.push({
+              meetingTypeId: payload.id!,
+              areaLevel: level,
+              staffTypeId,
+            });
+          }
+        }
+      }
+      writeDatabase(db);
+      return { success: true, message: 'Jenis mesyuarat dikemas kini', id: payload.id };
+    }
+    // delete
+    const idx = db.meetingTypes.findIndex((t) => t.id === payload.id);
+    if (idx === -1) return { success: false, message: 'Jenis tidak dijumpai' };
+    if (db.meetings.some((m) => m.meetingTypeId === payload.id)) {
+      return { success: false, message: 'Tidak boleh padam: masih ada rekod mesyuarat menggunakan jenis ini' };
+    }
+    db.meetingTypes.splice(idx, 1);
+    db.meetingTypeRoles = db.meetingTypeRoles.filter((r) => r.meetingTypeId !== payload.id);
+    writeDatabase(db);
+    return { success: true, message: 'Jenis mesyuarat dipadam' };
+  }
+
+  // Supabase path
+  if (payload.action === 'create') {
+    if (!name) return { success: false, message: 'Nama jenis diperlukan' };
+    const id = `MT${Date.now()}`;
+    const { data: existing } = await sb.from('meeting_types').select('sort_order').order('sort_order', { ascending: false }).limit(1);
+    const nextOrder = ((existing && existing[0]?.sort_order) || 0) + 1;
+    const { error } = await sb.from('meeting_types').insert({ id, name, sort_order: nextOrder });
+    if (error) return { success: false, message: error.message };
+    if (payload.rolesByLevel) {
+      const rows: Array<{ meeting_type_id: string; area_level: string; staff_type_id: string }> = [];
+      for (const level of ['Province', 'District', 'SubDistrict'] as StaffChecklistLevel[]) {
+        for (const staffTypeId of payload.rolesByLevel[level] || []) {
+          rows.push({ meeting_type_id: id, area_level: level, staff_type_id: staffTypeId });
+        }
+      }
+      if (rows.length) {
+        const { error: rErr } = await sb.from('meeting_type_roles').insert(rows);
+        if (rErr) return { success: false, message: rErr.message };
+      }
+    }
+    return { success: true, message: 'Jenis mesyuarat ditambah', id };
+  }
+  if (payload.action === 'update') {
+    if (name) {
+      const { error } = await sb.from('meeting_types').update({ name }).eq('id', payload.id);
+      if (error) return { success: false, message: error.message };
+    }
+    if (payload.rolesByLevel) {
+      await sb.from('meeting_type_roles').delete().eq('meeting_type_id', payload.id);
+      const rows: Array<{ meeting_type_id: string; area_level: string; staff_type_id: string }> = [];
+      for (const level of ['Province', 'District', 'SubDistrict'] as StaffChecklistLevel[]) {
+        for (const staffTypeId of payload.rolesByLevel[level] || []) {
+          rows.push({ meeting_type_id: payload.id!, area_level: level, staff_type_id: staffTypeId });
+        }
+      }
+      if (rows.length) {
+        const { error: rErr } = await sb.from('meeting_type_roles').insert(rows);
+        if (rErr) return { success: false, message: rErr.message };
+      }
+    }
+    return { success: true, message: 'Jenis mesyuarat dikemas kini', id: payload.id };
+  }
+  // delete
+  const { count } = await sb
+    .from('meetings')
+    .select('id', { count: 'exact', head: true })
+    .eq('meeting_type_id', payload.id);
+  if ((count || 0) > 0) {
+    return { success: false, message: 'Tidak boleh padam: masih ada rekod mesyuarat menggunakan jenis ini' };
+  }
+  const { error } = await sb.from('meeting_types').delete().eq('id', payload.id);
+  if (error) return { success: false, message: error.message };
+  return { success: true, message: 'Jenis mesyuarat dipadam' };
+}
+
+export async function fetchMeetings(
+  user: PublicUser,
+  filters?: { areaLevel?: StaffChecklistLevel; areaId?: string; year?: number; month?: number },
+): Promise<Array<MeetingRecord & { attendees: MeetingAttendee[]; meetingTypeName?: string }>> {
+  const areas = await loadAllAreas();
+  const scope = computeAreaHierarchy(areas, user.level, user.areaId);
+  const allowedLevels: StaffChecklistLevel[] = [];
+  const allowedAreaIds = new Set<string>();
+
+  if (user.level === 'Central') {
+    // all
+  } else {
+    for (const p of scope.provinces) {
+      allowedLevels.push('Province');
+      allowedAreaIds.add(p.id);
+    }
+    for (const d of scope.districts) {
+      allowedAreaIds.add(d.id);
+    }
+    for (const s of scope.subDistricts) {
+      allowedAreaIds.add(s.id);
+    }
+  }
+
+  const sb = getSupabaseAdmin();
+  if (!sb) {
+    const db = readDatabase();
+    let list = db.meetings.slice();
+    if (user.level !== 'Central') {
+      list = list.filter((m) => allowedAreaIds.has(m.areaId));
+    }
+    if (filters?.areaLevel) list = list.filter((m) => m.areaLevel === filters.areaLevel);
+    if (filters?.areaId) list = list.filter((m) => m.areaId === filters.areaId);
+    if (filters?.year) {
+      list = list.filter((m) => new Date(m.meetingDate).getFullYear() === filters.year);
+    }
+    if (filters?.month) {
+      list = list.filter((m) => new Date(m.meetingDate).getMonth() + 1 === filters.month);
+    }
+    list.sort((a, b) => (a.meetingDate < b.meetingDate ? 1 : -1));
+    const typeMap = Object.fromEntries(db.meetingTypes.map((t) => [t.id, t.name]));
+    return list.map((m) => ({
+      ...m,
+      meetingTypeName: typeMap[m.meetingTypeId],
+      attendees: db.meetingAttendees.filter((a) => a.meetingId === m.id),
+    }));
+  }
+
+  let q = sb.from('meetings').select('*').order('meeting_date', { ascending: false });
+  if (filters?.areaLevel) q = q.eq('area_level', filters.areaLevel);
+  if (filters?.areaId) q = q.eq('area_id', filters.areaId);
+  if (filters?.year) {
+    const y = filters.year;
+    const start = `${y}-01-01`;
+    const end = `${y}-12-31`;
+    q = q.gte('meeting_date', start).lte('meeting_date', end);
+  }
+  if (filters?.month && filters?.year) {
+    const m = String(filters.month).padStart(2, '0');
+    const start = `${filters.year}-${m}-01`;
+    const lastDay = new Date(filters.year, filters.month, 0).getDate();
+    const end = `${filters.year}-${m}-${String(lastDay).padStart(2, '0')}`;
+    q = q.gte('meeting_date', start).lte('meeting_date', end);
+  }
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  let rows = data || [];
+  if (user.level !== 'Central') {
+    rows = rows.filter((r) => allowedAreaIds.has(r.area_id));
+  }
+  const ids = rows.map((r) => r.id);
+  let attendees: MeetingAttendee[] = [];
+  if (ids.length) {
+    const { data: attData, error: attErr } = await sb.from('meeting_attendees').select('*').in('meeting_id', ids);
+    if (attErr) throw new Error(attErr.message);
+    attendees = (attData || []).map((a) => ({
+      meetingId: a.meeting_id,
+      staffTypeId: a.staff_type_id,
+      attended: a.attended,
+    }));
+  }
+  const { data: typesData } = await sb.from('meeting_types').select('id, name');
+  const typeMap = Object.fromEntries((typesData || []).map((t) => [t.id, t.name]));
+  return rows.map((r) => ({
+    id: r.id,
+    areaLevel: r.area_level as StaffChecklistLevel,
+    areaId: r.area_id,
+    meetingTypeId: r.meeting_type_id,
+    meetingTypeName: typeMap[r.meeting_type_id],
+    meetingDate: r.meeting_date,
+    sequenceNo: r.sequence_no,
+    code: r.code,
+    details: r.details || '',
+    createdBy: r.created_by,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    attendees: attendees.filter((a) => a.meetingId === r.id),
+  }));
+}
+
+export async function saveMeeting(
+  user: PublicUser,
+  payload: {
+    id?: string;
+    areaLevel: StaffChecklistLevel;
+    areaId: string;
+    meetingTypeId: string;
+    meetingDate: string;
+    details: string;
+    attendees: Array<{ staffTypeId: string; attended: boolean }>;
+  },
+): Promise<{ success: boolean; message: string; id?: string; code?: string }> {
+  if (user.role === 'Viewer') {
+    return { success: false, message: 'Viewer tidak boleh merekod mesyuarat' };
+  }
+  if (!payload.areaLevel || !payload.areaId || !payload.meetingTypeId || !payload.meetingDate) {
+    return { success: false, message: 'Data tidak lengkap' };
+  }
+  if (!(await canEditStaffArea(user, payload.areaLevel, payload.areaId))) {
+    return { success: false, message: 'Anda tiada kebenaran merekod kawasan ini' };
+  }
+
+  const nowIso = new Date().toISOString();
+  const sb = getSupabaseAdmin();
+
+  if (!sb) {
+    const db = readDatabase();
+    if (!db.meetingTypes.some((t) => t.id === payload.meetingTypeId)) {
+      return { success: false, message: 'Jenis mesyuarat tidak dijumpai' };
+    }
+    if (payload.id) {
+      const idx = db.meetings.findIndex((m) => m.id === payload.id);
+      if (idx === -1) return { success: false, message: 'Rekod tidak dijumpai' };
+      db.meetings[idx] = {
+        ...db.meetings[idx],
+        meetingTypeId: payload.meetingTypeId,
+        meetingDate: payload.meetingDate,
+        details: payload.details || '',
+        updatedAt: nowIso,
+      };
+      db.meetingAttendees = db.meetingAttendees.filter((a) => a.meetingId !== payload.id);
+      for (const a of payload.attendees || []) {
+        db.meetingAttendees.push({
+          meetingId: payload.id,
+          staffTypeId: a.staffTypeId,
+          attended: Boolean(a.attended),
+        });
+      }
+      writeDatabase(db);
+      return { success: true, message: 'Rekod mesyuarat dikemas kini', id: payload.id, code: db.meetings[idx].code };
+    }
+    // create
+    const existing = db.meetings.filter(
+      (m) => m.areaLevel === payload.areaLevel && m.areaId === payload.areaId,
+    );
+    const nextSeq = Math.max(0, ...existing.map((m) => m.sequenceNo), 0) + 1;
+    const code = `MS${nextSeq}`;
+    const id = `M${Date.now()}`;
+    db.meetings.push({
+      id,
+      areaLevel: payload.areaLevel,
+      areaId: payload.areaId,
+      meetingTypeId: payload.meetingTypeId,
+      meetingDate: payload.meetingDate,
+      sequenceNo: nextSeq,
+      code,
+      details: payload.details || '',
+      createdBy: user.username,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    for (const a of payload.attendees || []) {
+      db.meetingAttendees.push({
+        meetingId: id,
+        staffTypeId: a.staffTypeId,
+        attended: Boolean(a.attended),
+      });
+    }
+    writeDatabase(db);
+    return { success: true, message: 'Rekod mesyuarat disimpan', id, code };
+  }
+
+  // Supabase
+  if (payload.id) {
+    const { error } = await sb
+      .from('meetings')
+      .update({
+        meeting_type_id: payload.meetingTypeId,
+        meeting_date: payload.meetingDate,
+        details: payload.details || '',
+      })
+      .eq('id', payload.id);
+    if (error) return { success: false, message: error.message };
+    await sb.from('meeting_attendees').delete().eq('meeting_id', payload.id);
+    if (payload.attendees?.length) {
+      const { error: aErr } = await sb.from('meeting_attendees').insert(
+        payload.attendees.map((a) => ({
+          meeting_id: payload.id,
+          staff_type_id: a.staffTypeId,
+          attended: Boolean(a.attended),
+        })),
+      );
+      if (aErr) return { success: false, message: aErr.message };
+    }
+    const { data } = await sb.from('meetings').select('code').eq('id', payload.id).maybeSingle();
+    return { success: true, message: 'Rekod mesyuarat dikemas kini', id: payload.id, code: data?.code };
+  }
+
+  const { data: seqRows } = await sb
+    .from('meetings')
+    .select('sequence_no')
+    .eq('area_level', payload.areaLevel)
+    .eq('area_id', payload.areaId)
+    .order('sequence_no', { ascending: false })
+    .limit(1);
+  const nextSeq = ((seqRows && seqRows[0]?.sequence_no) || 0) + 1;
+  const code = `MS${nextSeq}`;
+  const id = `M${Date.now()}`;
+  const { error } = await sb.from('meetings').insert({
+    id,
+    area_level: payload.areaLevel,
+    area_id: payload.areaId,
+    meeting_type_id: payload.meetingTypeId,
+    meeting_date: payload.meetingDate,
+    sequence_no: nextSeq,
+    code,
+    details: payload.details || '',
+    created_by: user.username,
+  });
+  if (error) return { success: false, message: error.message };
+  if (payload.attendees?.length) {
+    const { error: aErr } = await sb.from('meeting_attendees').insert(
+      payload.attendees.map((a) => ({
+        meeting_id: id,
+        staff_type_id: a.staffTypeId,
+        attended: Boolean(a.attended),
+      })),
+    );
+    if (aErr) return { success: false, message: aErr.message };
+  }
+  return { success: true, message: 'Rekod mesyuarat disimpan', id, code };
+}
+
+export async function deleteMeeting(
+  user: PublicUser,
+  meetingId: string,
+): Promise<{ success: boolean; message: string }> {
+  if (user.role === 'Viewer') {
+    return { success: false, message: 'Viewer tidak boleh memadam rekod' };
+  }
+  const sb = getSupabaseAdmin();
+  if (!sb) {
+    const db = readDatabase();
+    const idx = db.meetings.findIndex((m) => m.id === meetingId);
+    if (idx === -1) return { success: false, message: 'Rekod tidak dijumpai' };
+    const m = db.meetings[idx];
+    if (!(await canEditStaffArea(user, m.areaLevel, m.areaId))) {
+      return { success: false, message: 'Anda tiada kebenaran memadam kawasan ini' };
+    }
+    db.meetings.splice(idx, 1);
+    db.meetingAttendees = db.meetingAttendees.filter((a) => a.meetingId !== meetingId);
+    writeDatabase(db);
+    return { success: true, message: 'Rekod mesyuarat dipadam' };
+  }
+  const { data: row } = await sb.from('meetings').select('area_level, area_id').eq('id', meetingId).maybeSingle();
+  if (!row) return { success: false, message: 'Rekod tidak dijumpai' };
+  if (!(await canEditStaffArea(user, row.area_level as StaffChecklistLevel, row.area_id))) {
+    return { success: false, message: 'Anda tiada kebenaran memadam kawasan ini' };
+  }
+  const { error } = await sb.from('meetings').delete().eq('id', meetingId);
+  if (error) return { success: false, message: error.message };
+  return { success: true, message: 'Rekod mesyuarat dipadam' };
+}

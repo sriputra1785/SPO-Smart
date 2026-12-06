@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   BarChart3,
   CircleDollarSign,
+  ClipboardList,
   FileSpreadsheet,
   FolderKanban,
   Image as ImageIcon,
@@ -26,6 +27,8 @@ import {
 import {
   fetchFinanceReport,
   fetchKaderReport,
+  fetchMeetings,
+  fetchMeetingMeta,
   fetchPopGroups,
   fetchPopulationList,
   fetchSettingsData,
@@ -33,6 +36,8 @@ import {
 import type {
   AreaLevel,
   FinanceReportRow,
+  MeetingRecord,
+  MeetingType,
   PopGroup,
   PopulationRecord,
   SettingsData,
@@ -49,7 +54,7 @@ interface ReportViewProps {
   onNotify: (type: 'success' | 'error' | 'info', title: string, description?: string) => void;
 }
 
-type FocusSection = 'all' | 'pop' | 'group' | 'fin';
+type FocusSection = 'all' | 'pop' | 'group' | 'fin' | 'ems';
 
 const LEVEL_ORDER: AreaLevel[] = ['Central', 'Province', 'District', 'SubDistrict', 'Village'];
 
@@ -75,6 +80,10 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
   const [population, setPopulation] = useState<PopulationRecord[]>([]);
   const [groups, setGroups] = useState<PopGroup[]>([]);
   const [financeRows, setFinanceRows] = useState<FinanceReportRow[]>([]);
+  const [meetingRecords, setMeetingRecords] = useState<MeetingRecord[]>([]);
+  const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([]);
+  const [emsYear, setEmsYear] = useState(() => new Date().getFullYear());
+  const [emsMonth, setEmsMonth] = useState<number | 'ALL'>('ALL');
   const [loading, setLoading] = useState(true);
   const [exportingJpg, setExportingJpg] = useState(false);
 
@@ -213,14 +222,18 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
     setLoading(true);
     try {
       const effectiveArea = lvl === 'Central' ? '' : area;
-      const [popList, grpList, finList] = await Promise.all([
+      const [popList, grpList, finList, meetList, meetMeta] = await Promise.all([
         fetchPopulationList(lvl, effectiveArea),
         fetchPopGroups(lvl, effectiveArea),
         fetchFinanceReport(lvl, effectiveArea),
+        fetchMeetings(),
+        fetchMeetingMeta(),
       ]);
       setPopulation(popList || []);
       setGroups(grpList || []);
       setFinanceRows(finList || []);
+      setMeetingRecords(meetList || []);
+      setMeetingTypes(meetMeta.types || []);
     } catch (err) {
       onNotify(
         'error',
@@ -424,6 +437,12 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
               icon: CircleDollarSign,
               activeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
             },
+            {
+              key: 'ems',
+              label: 'Laporan E-MS',
+              icon: ClipboardList,
+              activeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+            },
           ] as const
         ).map((tab) => {
           const isActive = focus === tab.key;
@@ -543,7 +562,7 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
                         key={sd}
                         className="flex items-center justify-between text-xs py-2 border-b border-slate-100 last:border-0"
                       >
-                        <span className="text-slate-700 font-medium">Mukim {sd}</span>
+                        <span className="text-slate-700 font-medium">R {sd}</span>
                         <span className="font-mono tabular-nums font-semibold text-slate-900">
                           {count.toLocaleString()} orang
                         </span>
@@ -671,6 +690,138 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
                     </tbody>
                   </table>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {(focus === 'all' || focus === 'ems') && (
+            <div className="bg-white rounded-2xl border border-indigo-200/70 shadow-sm overflow-hidden md:col-span-2 print-break-inside-avoid">
+              <div className="px-5 py-4 border-b border-indigo-100 bg-gradient-to-r from-indigo-50 via-violet-50/60 to-white flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ClipboardList className="w-4 h-4 text-indigo-600" />
+                  <h3 className="text-sm font-bold text-slate-900">Laporan E-MS (Mesyuarat)</h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={emsYear}
+                    onChange={(e) => setEmsYear(Number(e.target.value))}
+                    className="px-2 py-1.5 border border-slate-200 rounded-lg text-xs font-mono"
+                  >
+                    {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i).map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={emsMonth}
+                    onChange={(e) =>
+                      setEmsMonth(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))
+                    }
+                    className="px-2 py-1.5 border border-slate-200 rounded-lg text-xs"
+                  >
+                    <option value="ALL">Seluruh Tahun</option>
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                      <option key={m} value={m}>
+                        Bulan {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="p-5 space-y-4">
+                {(() => {
+                  const filtered = meetingRecords.filter((m) => {
+                    const d = new Date(m.meetingDate);
+                    if (d.getFullYear() !== emsYear) return false;
+                    if (emsMonth !== 'ALL' && d.getMonth() + 1 !== emsMonth) return false;
+                    return true;
+                  });
+                  const byType = meetingTypes.map((t) => {
+                    const rows = filtered.filter((m) => m.meetingTypeId === t.id);
+                    const attended = new Set<string>();
+                    const absent = new Set<string>();
+                    for (const m of rows) {
+                      for (const a of m.attendees || []) {
+                        const name =
+                          (a as { staffTypeName?: string }).staffTypeName || a.staffTypeId;
+                        if (a.attended) attended.add(name);
+                        else absent.add(name);
+                      }
+                    }
+                    return {
+                      typeName: t.name,
+                      count: rows.length,
+                      attended: Array.from(attended),
+                      absent: Array.from(absent),
+                    };
+                  });
+                  return (
+                    <>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="bg-indigo-50/60 rounded-xl p-3 border border-indigo-200/60">
+                          <div className="text-[11px] font-semibold text-indigo-800">Jumlah Mesyuarat</div>
+                          <div className="text-xl font-bold text-indigo-700 font-mono tabular-nums mt-1">
+                            {filtered.length}
+                          </div>
+                        </div>
+                        {byType.slice(0, 3).map((t) => (
+                          <div
+                            key={t.typeName}
+                            className="bg-slate-50 rounded-xl p-3 border border-slate-200"
+                          >
+                            <div className="text-[11px] font-semibold text-slate-600 truncate">
+                              {t.typeName}
+                            </div>
+                            <div className="text-xl font-bold text-slate-800 font-mono tabular-nums mt-1">
+                              {t.count}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                        <table className="min-w-full divide-y divide-slate-200 text-xs">
+                          <thead className="bg-slate-50 text-slate-600">
+                            <tr>
+                              <th className="px-4 py-2.5 text-left font-semibold uppercase">Jenis</th>
+                              <th className="px-4 py-2.5 text-right font-semibold uppercase">Bilangan</th>
+                              <th className="px-4 py-2.5 text-left font-semibold uppercase">Hadir</th>
+                              <th className="px-4 py-2.5 text-left font-semibold uppercase">Tidak Hadir</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {byType.every((t) => t.count === 0) ? (
+                              <tr>
+                                <td colSpan={4} className="px-4 py-6 text-center text-slate-400">
+                                  Tiada rekod mesyuarat bagi tempoh ini
+                                </td>
+                              </tr>
+                            ) : (
+                              byType
+                                .filter((t) => t.count > 0)
+                                .map((t) => (
+                                  <tr key={t.typeName} className="hover:bg-slate-50">
+                                    <td className="px-4 py-2.5 font-medium text-slate-800">
+                                      {t.typeName}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
+                                      {t.count}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-emerald-700">
+                                      {t.attended.length ? t.attended.join(', ') : '—'}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-rose-700">
+                                      {t.absent.length ? t.absent.join(', ') : '—'}
+                                    </td>
+                                  </tr>
+                                ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             </div>
           )}

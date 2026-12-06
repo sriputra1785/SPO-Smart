@@ -169,7 +169,7 @@ export function IDCardView({ onNotify }: IDCardViewProps) {
                       </div>
                       <div>
                         <div className="text-[10px] font-semibold uppercase text-slate-500">
-                          Mukim (R)
+                          R
                         </div>
                         <div className="text-xs text-slate-700 truncate">
                           {selected.subdistrict || '-'}

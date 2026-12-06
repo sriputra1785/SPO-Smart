@@ -18,6 +18,7 @@ import {
   BarChart3,
   Bell,
   CircleDollarSign,
+  ClipboardList,
   CreditCard,
   FolderKanban,
   GraduationCap,
@@ -31,6 +32,7 @@ import { DashboardView } from './components/DashboardView';
 import { FinanceView } from './components/FinanceView';
 import { IDCardView } from './components/IDCardView';
 import { LoginView } from './components/LoginView';
+import { MeetingView } from './components/MeetingView';
 import { PopGroupView } from './components/PopGroupView';
 import { PopRegistrationView } from './components/PopRegistrationView';
 import { ReportView } from './components/ReportView';
@@ -131,10 +133,10 @@ export default function App() {
    */
   const effectivePermissions: MenuPermissions = useMemo(() => {
     if (!currentUser) {
-      return { population: false, idcard: false, grouping: false, finance: false, report: false };
+      return { population: false, idcard: false, grouping: false, finance: false, ems: false, report: false };
     }
     if (currentUser.role === 'Admin') {
-      return { population: true, idcard: true, grouping: true, finance: true, report: true };
+      return { population: true, idcard: true, grouping: true, finance: true, ems: true, report: true };
     }
     const roleDefault = rolePermissions[currentUser.role];
     const userPerm = currentUser.menuPermissions;
@@ -143,6 +145,7 @@ export default function App() {
       idcard: userPerm?.idcard ?? roleDefault?.idcard ?? false,
       grouping: userPerm?.grouping ?? roleDefault?.grouping ?? false,
       finance: userPerm?.finance ?? roleDefault?.finance ?? false,
+      ems: userPerm?.ems ?? roleDefault?.ems ?? true,
       report: userPerm?.report ?? roleDefault?.report ?? true,
     };
   }, [currentUser, rolePermissions]);
@@ -226,6 +229,14 @@ export default function App() {
         visible: effectivePermissions.finance,
         iconColor: 'text-lime-600',
         activeBg: 'from-lime-500 to-green-500',
+      },
+      {
+        id: 'ems',
+        label: 'E-MS',
+        icon: ClipboardList,
+        visible: effectivePermissions.ems,
+        iconColor: 'text-indigo-500',
+        activeBg: 'from-indigo-500 to-violet-500',
       },
       {
         id: 'report',
@@ -435,6 +446,10 @@ export default function App() {
 
         {activePage === 'finance' && effectivePermissions.finance && (
           <FinanceView currentUser={currentUser} onNotify={notify} />
+        )}
+
+        {activePage === 'ems' && effectivePermissions.ems && (
+          <MeetingView currentUser={currentUser} onNotify={notify} />
         )}
 
         {activePage === 'report' && effectivePermissions.report && (

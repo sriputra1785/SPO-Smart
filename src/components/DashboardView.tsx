@@ -242,7 +242,7 @@ export function DashboardView({
   const incomeGroupBy: IncomeGroupBy =
     simulatedScope.level === 'Central' ? 'prov' : simulatedScope.level === 'Province' ? 'dist' : 'sub';
   const incomeAreaLabel =
-    incomeGroupBy === 'prov' ? 'Wilayah (Y)' : incomeGroupBy === 'dist' ? 'Daerah (Z)' : 'Mukim (R)';
+    incomeGroupBy === 'prov' ? 'Wilayah (Y)' : incomeGroupBy === 'dist' ? 'Z' : 'R';
   // ผู้ใช้ระดับ Central / Y / Z กดดูรายเดือนของแต่ละพื้นที่ได้
   const canDrill =
     currentUser.level === 'Central' || currentUser.level === 'Province' || currentUser.level === 'District';
@@ -510,7 +510,7 @@ export function DashboardView({
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900">Tapis Paparan Wilayah</h2>
-              <p className="text-xs text-slate-500">Pilih peringkat paparan mengikut Wilayah atau Daerah</p>
+              <p className="text-xs text-slate-500">Pilih peringkat paparan mengikut Wilayah atau Z</p>
             </div>
           </div>
 
@@ -543,7 +543,7 @@ export function DashboardView({
                 }}
                 className="px-3 py-2 text-sm font-medium border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none"
               >
-                <option value="ALL">Semua Daerah</option>
+                <option value="ALL">Semua Z</option>
                 {filteredDistrictOptions.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
@@ -602,7 +602,7 @@ export function DashboardView({
             {data.popSummary.byDistrict.length > 0 && (
               <div className="p-6 space-y-3">
                 <h4 className="text-xs font-bold text-indigo-700 uppercase tracking-wide">
-                  Berdasarkan Z (Daerah)
+                  Berdasarkan Z
                 </h4>
                 <div className="divide-y divide-slate-100">
                   {data.popSummary.byDistrict.map((item) => (
@@ -619,7 +619,7 @@ export function DashboardView({
             {data.popSummary.bySubDistrict.length > 0 && (
               <div className="p-6 space-y-3">
                 <h4 className="text-xs font-bold text-emerald-700 uppercase tracking-wide">
-                  Berdasarkan R (Mukim)
+                  Berdasarkan R
                 </h4>
                 <div className="divide-y divide-slate-100">
                   {data.popSummary.bySubDistrict.map((item) => (

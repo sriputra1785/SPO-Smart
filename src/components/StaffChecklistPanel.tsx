@@ -40,8 +40,8 @@ interface StaffChecklistPanelProps {
 
 const LEVEL_TABS: Array<{ key: ChecklistLevel; label: string }> = [
   { key: 'Province', label: 'Wilayah (Y)' },
-  { key: 'District', label: 'Daerah (Z)' },
-  { key: 'SubDistrict', label: 'Mukim (R)' },
+  { key: 'District', label: 'Z' },
+  { key: 'SubDistrict', label: 'R' },
 ];
 
 const ALL_LEVELS: ChecklistLevel[] = ['Province', 'District', 'SubDistrict'];

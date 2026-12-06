@@ -8,13 +8,14 @@
 
 export type AreaLevel = 'Central' | 'Province' | 'District' | 'SubDistrict' | 'Village';
 
-export type DashboardTab = 'main' | 'population' | 'idcard' | 'grouping' | 'finance' | 'report';
+export type DashboardTab = 'main' | 'population' | 'idcard' | 'grouping' | 'finance' | 'ems' | 'report';
 
 export interface MenuPermissions {
   population: boolean;
   idcard: boolean;
   grouping: boolean;
   finance: boolean;
+  ems: boolean;
   report: boolean;
 }
 
@@ -277,5 +278,93 @@ export interface ClearDataResult {
   deletedGroups: number;
   deletedFinance: number;
   deletedLogs: number;
+}
+
+/** ============================================================================
+ * E-MS — Sistem Rekod Mesyuarat
+ * ============================================================================ */
+
+/** Jenis mesyuarat (ditambah oleh Central) */
+export interface MeetingType {
+  id: string;
+  name: string;
+  sortOrder: number;
+}
+
+/** Peranan wajib hadir mengikut jenis mesyuarat + peringkat kawasan */
+export interface MeetingTypeRole {
+  meetingTypeId: string;
+  areaLevel: StaffChecklistLevel;
+  staffTypeId: string;
+}
+
+/** Rekod mesyuarat satu sesi */
+export interface MeetingRecord {
+  id: string;
+  areaLevel: StaffChecklistLevel;
+  areaId: string;
+  meetingTypeId: string;
+  meetingTypeName?: string;
+  meetingDate: string; // YYYY-MM-DD
+  sequenceNo: number;
+  code: string; // MS1, MS2, ...
+  details: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  attendees: MeetingAttendee[];
+}
+
+export interface MeetingAttendee {
+  staffTypeId: string;
+  staffTypeName?: string;
+  attended: boolean;
+}
+
+export interface MeetingTypePayload {
+  action: 'create' | 'update' | 'delete';
+  id?: string;
+  name?: string;
+  /** staffTypeId yang wajib hadir, dikelompokkan mengikut peringkat */
+  rolesByLevel?: Partial<Record<StaffChecklistLevel, string[]>>;
+}
+
+export interface MeetingSavePayload {
+  id?: string; // kosong = cipta baharu
+  areaLevel: StaffChecklistLevel;
+  areaId: string;
+  meetingTypeId: string;
+  meetingDate: string;
+  details: string;
+  attendees: Array<{ staffTypeId: string; attended: boolean }>;
+}
+
+export interface MeetingSummary {
+  totalMeetings: number;
+  byType: Array<{ typeId: string; typeName: string; count: number }>;
+}
+
+export interface MeetingReportFilter {
+  year: number;
+  month?: number; // 1-12, undefined = seluruh tahun
+  areaLevel?: StaffChecklistLevel | 'ALL';
+  areaId?: string;
+}
+
+export interface MeetingReportRow {
+  year: number;
+  month: number;
+  typeId: string;
+  typeName: string;
+  totalMeetings: number;
+  attendedRoles: string[];
+  absentRoles: string[];
+}
+
+export interface MeetingDashboardData {
+  summary: MeetingSummary;
+  recentMeetings: MeetingRecord[];
+  types: MeetingType[];
+  typeRoles: MeetingTypeRole[];
 }
 

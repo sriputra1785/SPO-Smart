@@ -17,6 +17,10 @@ import type {
   FinanceReportRow,
   FinanceType,
   FinanceYear,
+  MeetingRecord,
+  MeetingType,
+  MeetingTypePayload,
+  MeetingTypeRole,
   MenuPermissions,
   NotificationConfig,
   PopGroup,
@@ -26,6 +30,7 @@ import type {
   StaffChecklistData,
   StaffChecklistLevel,
   StaffChecklistStatus,
+  StaffChecklistType,
   UserProfile,
 } from '../types';
 import {
@@ -68,6 +73,11 @@ import {
   sbSignOut,
   sbTestTelegramNotification,
   sbUpdateMyProfile,
+  sbFetchMeetingMeta,
+  sbSaveMeetingType,
+  sbFetchMeetings,
+  sbSaveMeeting,
+  sbDeleteMeeting,
 } from './supabaseClient';
 
 /** ตัวแปรเก็บ Bearer Token ใน Memory (ไม่เก็บใน localStorage เพื่อความปลอดภัย) */
@@ -566,6 +576,76 @@ export function setStaffChecklistStatus(payload: {
     method: 'POST',
     body: JSON.stringify(payload),
   });
+}
+
+// ----------------------------------------------------------------------------
+// E-MS — Rekod Mesyuarat
+// ----------------------------------------------------------------------------
+
+export function fetchMeetingMeta(): Promise<{
+  types: MeetingType[];
+  typeRoles: MeetingTypeRole[];
+  staffTypes: StaffChecklistType[];
+}> {
+  if (isDirectSupabaseMode()) {
+    return sbFetchMeetingMeta();
+  }
+  return requestJson('/api/meetings/meta');
+}
+
+export function saveMeetingType(
+  payload: MeetingTypePayload,
+): Promise<{ success: boolean; message: string; id?: string }> {
+  if (isDirectSupabaseMode()) {
+    return sbSaveMeetingType(payload);
+  }
+  return requestJson('/api/meetings/types', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchMeetings(filters?: {
+  areaLevel?: StaffChecklistLevel;
+  areaId?: string;
+  year?: number;
+  month?: number;
+}): Promise<MeetingRecord[]> {
+  if (isDirectSupabaseMode()) {
+    return sbFetchMeetings(filters);
+  }
+  const qs = new URLSearchParams();
+  if (filters?.areaLevel) qs.set('areaLevel', filters.areaLevel);
+  if (filters?.areaId) qs.set('areaId', filters.areaId);
+  if (filters?.year) qs.set('year', String(filters.year));
+  if (filters?.month) qs.set('month', String(filters.month));
+  const q = qs.toString();
+  return requestJson(`/api/meetings${q ? `?${q}` : ''}`);
+}
+
+export function saveMeeting(payload: {
+  id?: string;
+  areaLevel: StaffChecklistLevel;
+  areaId: string;
+  meetingTypeId: string;
+  meetingDate: string;
+  details: string;
+  attendees: Array<{ staffTypeId: string; attended: boolean }>;
+}): Promise<{ success: boolean; message: string; id?: string; code?: string }> {
+  if (isDirectSupabaseMode()) {
+    return sbSaveMeeting(payload);
+  }
+  return requestJson('/api/meetings', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteMeeting(id: string): Promise<{ success: boolean; message: string }> {
+  if (isDirectSupabaseMode()) {
+    return sbDeleteMeeting(id);
+  }
+  return requestJson(`/api/meetings/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export function fetchNotificationConfig(level = 'Central'): Promise<NotificationConfig> {

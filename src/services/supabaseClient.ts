@@ -40,9 +40,9 @@ import type {
 } from '../types';
 
 const DEFAULT_ROLE_PERMISSIONS: Record<string, MenuPermissions> = {
-  Admin: { population: true, idcard: true, grouping: true, finance: true, report: true },
-  Officer: { population: true, idcard: true, grouping: true, finance: true, report: true },
-  Viewer: { population: false, idcard: false, grouping: false, finance: false, report: true },
+  Admin: { population: true, idcard: true, grouping: true, finance: true, ems: true, report: true },
+  Officer: { population: true, idcard: true, grouping: true, finance: true, ems: true, report: true },
+  Viewer: { population: false, idcard: false, grouping: false, finance: false, ems: false, report: true },
 };
 
 const ALL_CHECKLIST_LEVELS: StaffChecklistLevel[] = ['Province', 'District', 'SubDistrict'];
@@ -140,6 +140,7 @@ function mapUserProfile(row: Record<string, unknown>): UserProfile {
       idcard: rawPerms.idcard ?? fallback.idcard,
       grouping: rawPerms.grouping ?? fallback.grouping,
       finance: rawPerms.finance ?? fallback.finance,
+      ems: rawPerms.ems ?? (fallback as any).ems ?? true,
       report: rawPerms.report ?? fallback.report,
     },
   };
@@ -2303,4 +2304,230 @@ export async function sbClearScopedData(payload: ClearDataPayload): Promise<Clea
     deletedFinance,
     deletedLogs,
   };
+}
+
+// ============================================================================
+// E-MS — Rekod Mesyuarat (Supabase Direct)
+// ============================================================================
+
+export async function sbFetchMeetingMeta(): Promise<{
+  types: import('../types').MeetingType[];
+  typeRoles: import('../types').MeetingTypeRole[];
+  staffTypes: import('../types').StaffChecklistType[];
+}> {
+  const { sb } = await requireActiveUser();
+  const [typesRes, rolesRes, staffRes] = await Promise.all([
+    sb.from('meeting_types').select('*').order('sort_order', { ascending: true }),
+    sb.from('meeting_type_roles').select('*'),
+    sb.from('staff_checklist_types').select('*').order('sort_order', { ascending: true }),
+  ]);
+  if (typesRes.error) throw new Error(typesRes.error.message);
+  if (rolesRes.error) throw new Error(rolesRes.error.message);
+  if (staffRes.error) throw new Error(staffRes.error.message);
+  return {
+    types: (typesRes.data || []).map((r: any) => ({
+      id: r.id,
+      name: r.name,
+      sortOrder: r.sort_order,
+    })),
+    typeRoles: (rolesRes.data || []).map((r: any) => ({
+      meetingTypeId: r.meeting_type_id,
+      areaLevel: r.area_level,
+      staffTypeId: r.staff_type_id,
+    })),
+    staffTypes: (staffRes.data || []).map((r: any) => ({
+      id: r.id,
+      name: r.name,
+      sortOrder: r.sort_order,
+      levels: (r.levels || ['Province', 'District', 'SubDistrict']) as import('../types').StaffChecklistLevel[],
+    })),
+  };
+}
+
+export async function sbSaveMeetingType(
+  payload: import('../types').MeetingTypePayload,
+): Promise<{ success: boolean; message: string; id?: string }> {
+  const { sb } = await requireActiveUser();
+  const name = (payload.name || '').trim();
+  if (payload.action === 'create') {
+    if (!name) return { success: false, message: 'Nama jenis diperlukan' };
+    const id = `MT${Date.now()}`;
+    const { data: existing } = await sb
+      .from('meeting_types')
+      .select('sort_order')
+      .order('sort_order', { ascending: false })
+      .limit(1);
+    const nextOrder = ((existing && existing[0]?.sort_order) || 0) + 1;
+    const { error } = await sb.from('meeting_types').insert({ id, name, sort_order: nextOrder });
+    if (error) return { success: false, message: error.message };
+    if (payload.rolesByLevel) {
+      const rows: Array<{ meeting_type_id: string; area_level: string; staff_type_id: string }> = [];
+      for (const level of ['Province', 'District', 'SubDistrict'] as const) {
+        for (const staffTypeId of payload.rolesByLevel[level] || []) {
+          rows.push({ meeting_type_id: id, area_level: level, staff_type_id: staffTypeId });
+        }
+      }
+      if (rows.length) {
+        const { error: rErr } = await sb.from('meeting_type_roles').insert(rows);
+        if (rErr) return { success: false, message: rErr.message };
+      }
+    }
+    return { success: true, message: 'Jenis mesyuarat ditambah', id };
+  }
+  if (payload.action === 'update') {
+    if (name) {
+      const { error } = await sb.from('meeting_types').update({ name }).eq('id', payload.id);
+      if (error) return { success: false, message: error.message };
+    }
+    if (payload.rolesByLevel) {
+      await sb.from('meeting_type_roles').delete().eq('meeting_type_id', payload.id);
+      const rows: Array<{ meeting_type_id: string; area_level: string; staff_type_id: string }> = [];
+      for (const level of ['Province', 'District', 'SubDistrict'] as const) {
+        for (const staffTypeId of payload.rolesByLevel[level] || []) {
+          rows.push({ meeting_type_id: payload.id!, area_level: level, staff_type_id: staffTypeId });
+        }
+      }
+      if (rows.length) {
+        const { error: rErr } = await sb.from('meeting_type_roles').insert(rows);
+        if (rErr) return { success: false, message: rErr.message };
+      }
+    }
+    return { success: true, message: 'Jenis mesyuarat dikemas kini', id: payload.id };
+  }
+  const { count } = await sb
+    .from('meetings')
+    .select('id', { count: 'exact', head: true })
+    .eq('meeting_type_id', payload.id);
+  if ((count || 0) > 0) {
+    return { success: false, message: 'Tidak boleh padam: masih ada rekod mesyuarat menggunakan jenis ini' };
+  }
+  const { error } = await sb.from('meeting_types').delete().eq('id', payload.id);
+  if (error) return { success: false, message: error.message };
+  return { success: true, message: 'Jenis mesyuarat dipadam' };
+}
+
+export async function sbFetchMeetings(filters?: {
+  areaLevel?: import('../types').StaffChecklistLevel;
+  areaId?: string;
+  year?: number;
+  month?: number;
+}): Promise<import('../types').MeetingRecord[]> {
+  const { sb } = await requireActiveUser();
+  let q = sb.from('meetings').select('*').order('meeting_date', { ascending: false });
+  if (filters?.areaLevel) q = q.eq('area_level', filters.areaLevel);
+  if (filters?.areaId) q = q.eq('area_id', filters.areaId);
+  if (filters?.year && filters?.month) {
+    const m = String(filters.month).padStart(2, '0');
+    const lastDay = new Date(filters.year, filters.month, 0).getDate();
+    q = q.gte('meeting_date', `${filters.year}-${m}-01`).lte('meeting_date', `${filters.year}-${m}-${String(lastDay).padStart(2, '0')}`);
+  } else if (filters?.year) {
+    q = q.gte('meeting_date', `${filters.year}-01-01`).lte('meeting_date', `${filters.year}-12-31`);
+  }
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  const rows = data || [];
+  const ids = rows.map((r: any) => r.id);
+  let attendees: Array<{ meetingId: string; staffTypeId: string; attended: boolean }> = [];
+  if (ids.length) {
+    const { data: attData, error: attErr } = await sb.from('meeting_attendees').select('*').in('meeting_id', ids);
+    if (attErr) throw new Error(attErr.message);
+    attendees = (attData || []).map((a: any) => ({
+      meetingId: a.meeting_id,
+      staffTypeId: a.staff_type_id,
+      attended: a.attended,
+    }));
+  }
+  const { data: typesData } = await sb.from('meeting_types').select('id, name');
+  const typeMap = Object.fromEntries((typesData || []).map((t: any) => [t.id, t.name]));
+  return rows.map((r: any) => ({
+    id: r.id,
+    areaLevel: r.area_level,
+    areaId: r.area_id,
+    meetingTypeId: r.meeting_type_id,
+    meetingTypeName: typeMap[r.meeting_type_id],
+    meetingDate: r.meeting_date,
+    sequenceNo: r.sequence_no,
+    code: r.code,
+    details: r.details || '',
+    createdBy: r.created_by,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    attendees: attendees.filter((a) => a.meetingId === r.id),
+  }));
+}
+
+export async function sbSaveMeeting(payload: {
+  id?: string;
+  areaLevel: import('../types').StaffChecklistLevel;
+  areaId: string;
+  meetingTypeId: string;
+  meetingDate: string;
+  details: string;
+  attendees: Array<{ staffTypeId: string; attended: boolean }>;
+}): Promise<{ success: boolean; message: string; id?: string; code?: string }> {
+  const { sb, user } = await requireActiveUser();
+  if (payload.id) {
+    const { error } = await sb
+      .from('meetings')
+      .update({
+        meeting_type_id: payload.meetingTypeId,
+        meeting_date: payload.meetingDate,
+        details: payload.details || '',
+      })
+      .eq('id', payload.id);
+    if (error) return { success: false, message: error.message };
+    await sb.from('meeting_attendees').delete().eq('meeting_id', payload.id);
+    if (payload.attendees?.length) {
+      const { error: aErr } = await sb.from('meeting_attendees').insert(
+        payload.attendees.map((a) => ({
+          meeting_id: payload.id,
+          staff_type_id: a.staffTypeId,
+          attended: Boolean(a.attended),
+        })),
+      );
+      if (aErr) return { success: false, message: aErr.message };
+    }
+    const { data } = await sb.from('meetings').select('code').eq('id', payload.id).maybeSingle();
+    return { success: true, message: 'Rekod mesyuarat dikemas kini', id: payload.id, code: data?.code };
+  }
+  const { data: seqRows } = await sb
+    .from('meetings')
+    .select('sequence_no')
+    .eq('area_level', payload.areaLevel)
+    .eq('area_id', payload.areaId)
+    .order('sequence_no', { ascending: false })
+    .limit(1);
+  const nextSeq = ((seqRows && seqRows[0]?.sequence_no) || 0) + 1;
+  const code = `MS${nextSeq}`;
+  const id = `M${Date.now()}`;
+  const { error } = await sb.from('meetings').insert({
+    id,
+    area_level: payload.areaLevel,
+    area_id: payload.areaId,
+    meeting_type_id: payload.meetingTypeId,
+    meeting_date: payload.meetingDate,
+    sequence_no: nextSeq,
+    code,
+    details: payload.details || '',
+    created_by: user.username,
+  });
+  if (error) return { success: false, message: error.message };
+  if (payload.attendees?.length) {
+    const { error: aErr } = await sb.from('meeting_attendees').insert(
+      payload.attendees.map((a) => ({
+        meeting_id: id,
+        staff_type_id: a.staffTypeId,
+        attended: Boolean(a.attended),
+      })),
+    );
+    if (aErr) return { success: false, message: aErr.message };
+  }
+  return { success: true, message: 'Rekod mesyuarat disimpan', id, code };
+}
+
+export async function sbDeleteMeeting(id: string): Promise<{ success: boolean; message: string }> {
+  const { sb } = await requireActiveUser();
+  const { error } = await sb.from('meetings').delete().eq('id', id);
+  if (error) return { success: false, message: error.message };
+  return { success: true, message: 'Rekod mesyuarat dipadam' };
 }

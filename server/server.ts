@@ -60,6 +60,11 @@ import {
   updateMyProfile,
   verifyUserPassword,
   writeLog,
+  fetchMeetingMeta,
+  saveMeetingType,
+  fetchMeetings,
+  saveMeeting,
+  deleteMeeting,
 } from './server/db.ts';
 import { testTelegramMessage } from './server/notifications.ts';
 import { isSupabaseEnabled } from './server/supabase.ts';
@@ -606,6 +611,62 @@ app.post(
       isComplete: boolean;
     };
     const result = await setStaffChecklistStatus(req.authUser!, { areaLevel, areaId, typeId, isComplete });
+    res.status(result.success ? 200 : 400).json(result);
+  }),
+);
+
+// ---- E-MS Mesyuarat ----
+app.get(
+  '/api/meetings/meta',
+  requireAuth,
+  asyncHandler(async (_req: AuthenticatedRequest, res: Response) => {
+    res.json(await fetchMeetingMeta());
+  }),
+);
+
+app.post(
+  '/api/meetings/types',
+  requireAuth,
+  requireCentral,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const result = await saveMeetingType(req.authUser!, req.body);
+    res.status(result.success ? 200 : 400).json(result);
+  }),
+);
+
+app.get(
+  '/api/meetings',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const areaLevel = req.query.areaLevel ? String(req.query.areaLevel) : undefined;
+    const areaId = req.query.areaId ? String(req.query.areaId) : undefined;
+    const year = req.query.year ? Number(req.query.year) : undefined;
+    const month = req.query.month ? Number(req.query.month) : undefined;
+    res.json(
+      await fetchMeetings(req.authUser!, {
+        areaLevel: areaLevel as 'Province' | 'District' | 'SubDistrict' | undefined,
+        areaId,
+        year,
+        month,
+      }),
+    );
+  }),
+);
+
+app.post(
+  '/api/meetings',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const result = await saveMeeting(req.authUser!, req.body);
+    res.status(result.success ? 200 : 400).json(result);
+  }),
+);
+
+app.delete(
+  '/api/meetings/:id',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const result = await deleteMeeting(req.authUser!, String(req.params.id));
     res.status(result.success ? 200 : 400).json(result);
   }),
 );

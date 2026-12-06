@@ -108,6 +108,7 @@ const DEFAULT_MENU_PERMS: MenuPermissions = {
   idcard: true,
   grouping: true,
   finance: true,
+  ems: true,
   report: true,
 };
 
@@ -367,6 +368,7 @@ export function SettingsView({
         idcard: false,
         grouping: false,
         finance: false,
+        ems: false,
         report: true,
       };
     }
@@ -598,6 +600,7 @@ export function SettingsView({
         idcard: false,
         grouping: true,
         finance: false,
+        ems: true,
         report: true,
       },
     }));
@@ -1261,6 +1264,7 @@ export function SettingsView({
                       <th className="px-4 py-3 text-center font-semibold uppercase">ID Card</th>
                       <th className="px-4 py-3 text-center font-semibold uppercase">Kelompok</th>
                       <th className="px-4 py-3 text-center font-semibold uppercase">Kewangan</th>
+                      <th className="px-4 py-3 text-center font-semibold uppercase">E-MS</th>
                       <th className="px-4 py-3 text-center font-semibold uppercase">Laporan</th>
                     </tr>
                   </thead>
@@ -1278,7 +1282,7 @@ export function SettingsView({
                               </span>
                             )}
                           </td>
-                          {(['population', 'idcard', 'grouping', 'finance', 'report'] as const).map(
+                          {(['population', 'idcard', 'grouping', 'finance', 'ems', 'report'] as const).map(
                             (k) => (
                               <td key={k} className="px-4 py-3 text-center">
                                 <input
@@ -1689,7 +1693,7 @@ export function SettingsView({
                   Sandaran ke Sheet &amp; Cuci Data Wilayah
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Muat turun atau salin data ke helaian (Google Sheets / Excel) mengikut e-mel yang ditetapkan, dan cuci data bagi Wilayah (Y) atau Daerah (Z) terpilih.
+                  Muat turun atau salin data ke helaian (Google Sheets / Excel) mengikut e-mel yang ditetapkan, dan cuci data bagi Wilayah (Y) atau Z terpilih.
                 </p>
               </div>
 
@@ -1702,7 +1706,7 @@ export function SettingsView({
                     </div>
                     <div>
                       <h4 className="text-sm font-bold text-slate-900">Sandaran Data ke Sheet (Excel / Google Sheets)</h4>
-                      <p className="text-xs text-slate-500">Pilih e-mel sasaran serta skop Wilayah / Daerah</p>
+                      <p className="text-xs text-slate-500">Pilih e-mel sasaran serta skop Wilayah / Z</p>
                     </div>
                   </div>
 
@@ -1748,14 +1752,14 @@ export function SettingsView({
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Daerah (Z)
+                        Z
                       </label>
                       <select
                         value={backupDistId}
                         onChange={(e) => setBackupDistId(e.target.value)}
                         className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500"
                       >
-                        <option value="ALL">Semua Daerah</option>
+                        <option value="ALL">Semua Z</option>
                         {backupDistrictOptions.map((d) => (
                           <option key={d.id} value={d.id}>
                             {d.name} ({d.id})
@@ -1826,7 +1830,7 @@ export function SettingsView({
                       </div>
                       <div>
                         <h4 className="text-sm font-bold text-slate-900">Cuci / Padam Data Wilayah</h4>
-                        <p className="text-xs text-slate-500">Pilih Wilayah (Y) atau Daerah (Z) serta kategori data untuk dibersihkan</p>
+                        <p className="text-xs text-slate-500">Pilih Wilayah (Y) atau Z serta kategori data untuk dibersihkan</p>
                       </div>
                     </div>
 
@@ -1857,14 +1861,14 @@ export function SettingsView({
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Daerah (Z) untuk Dicuci
+                          Z untuk Dicuci
                         </label>
                         <select
                           value={clearDistId}
                           onChange={(e) => setClearDistId(e.target.value)}
                           className="w-full px-3 py-2 bg-white border border-rose-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-rose-500"
                         >
-                          <option value="ALL">Semua Daerah</option>
+                          <option value="ALL">Semua Z</option>
                           {clearDistrictOptions.map((d) => (
                             <option key={d.id} value={d.id}>
                               {d.name} ({d.id})
@@ -2089,6 +2093,7 @@ export function SettingsView({
                     { key: 'idcard', label: 'ID Card' },
                     { key: 'grouping', label: 'Kelompok' },
                     { key: 'finance', label: 'Kewangan' },
+                    { key: 'ems', label: 'E-MS' },
                     { key: 'report', label: 'Laporan' },
                   ] as const
                 ).map((item) => (
@@ -2254,7 +2259,7 @@ export function SettingsView({
                 required
                 value={newRoleName}
                 onChange={(e) => setNewRoleName(e.target.value)}
-                placeholder="Contohnya Ketua Mukim"
+                placeholder="Contohnya Ketua R"
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -2462,7 +2467,7 @@ export function SettingsView({
         title="Sahkan Pembersihan Data Wilayah?"
         message={
           autoBackupBeforeClear
-            ? 'Sistem akan memuat turun sandaran Excel (.xlsx) secara automatik sebelum memadam data bagi Wilayah/Daerah yang dipilih.'
+            ? 'Sistem akan memuat turun sandaran Excel (.xlsx) secara automatik sebelum memadam data bagi Wilayah/Z yang dipilih.'
             : 'Data yang dipilih akan dipadam secara kekal daripada pangkalan data dan tidak boleh dikembalikan.'
         }
         confirmLabel="Ya, Cuci Data"
@@ -2571,7 +2576,7 @@ function AreaTreeList({ settings, userLevel, onEdit, onDelete }: AreaTreeListPro
 
         {unlinkedDists.length > 0 && (
           <div className="pt-4 border-t border-slate-200 space-y-2">
-            <p className="text-xs font-semibold text-slate-500">Daerah tanpa pautan Y</p>
+            <p className="text-xs font-semibold text-slate-500">Z tanpa pautan Y</p>
             {unlinkedDists.map((d) => (
               <AreaBranch
                 key={d.id}

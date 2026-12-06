@@ -13,6 +13,7 @@ export interface MenuPermissions {
   idcard: boolean;
   grouping: boolean;
   finance: boolean;
+  ems: boolean;
   report: boolean;
 }
 
@@ -89,6 +90,38 @@ export interface StaffChecklistStatus {
   areaId: string;
   typeId: string;
   isComplete: boolean;
+}
+
+export interface MeetingType {
+  id: string;
+  name: string;
+  sortOrder: number;
+}
+
+export interface MeetingTypeRole {
+  meetingTypeId: string;
+  areaLevel: StaffChecklistLevel;
+  staffTypeId: string;
+}
+
+export interface MeetingRecord {
+  id: string;
+  areaLevel: StaffChecklistLevel;
+  areaId: string;
+  meetingTypeId: string;
+  meetingDate: string;
+  sequenceNo: number;
+  code: string;
+  details: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MeetingAttendee {
+  meetingId: string;
+  staffTypeId: string;
+  attended: boolean;
 }
 
 export interface PopulationRecord {
@@ -176,6 +209,10 @@ export interface DatabaseSchema {
   tugasList: TugasItem[];
   staffChecklistTypes: StaffChecklistType[];
   staffChecklistStatus: StaffChecklistStatus[];
+  meetingTypes: MeetingType[];
+  meetingTypeRoles: MeetingTypeRole[];
+  meetings: MeetingRecord[];
+  meetingAttendees: MeetingAttendee[];
   population: PopulationRecord[];
   popGroups: PopGroup[];
   popGroupMembers: PopGroupMember[];

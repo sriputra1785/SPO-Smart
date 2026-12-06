@@ -1215,3 +1215,106 @@ ON CONFLICT DO NOTHING;
 INSERT INTO public.notification_configs (level, email_enabled, email_recipient, telegram_enabled, telegram_token, telegram_chat_id) VALUES
   ('Central', FALSE, '', FALSE, '', '')
 ON CONFLICT (level) DO NOTHING;
+
+-- ============================================================================
+-- E-MS — Sistem Rekod Mesyuarat
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.meeting_types (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL UNIQUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+COMMENT ON TABLE public.meeting_types IS 'Jenis mesyuarat (ditambah/urus oleh admin Pusat)';
+
+DROP TRIGGER IF EXISTS trg_meeting_types_updated_at ON public.meeting_types;
+CREATE TRIGGER trg_meeting_types_updated_at
+  BEFORE UPDATE ON public.meeting_types
+  FOR EACH ROW EXECUTE FUNCTION public.sm_set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.meeting_type_roles (
+  meeting_type_id TEXT NOT NULL REFERENCES public.meeting_types(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  area_level      TEXT NOT NULL CHECK (area_level IN ('Province', 'District', 'SubDistrict')),
+  staff_type_id   TEXT NOT NULL REFERENCES public.staff_checklist_types(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  PRIMARY KEY (meeting_type_id, area_level, staff_type_id)
+);
+
+COMMENT ON TABLE public.meeting_type_roles IS 'Senarai jawatan (dari Senarai Semak Kakitangan) yang wajib hadir bagi setiap jenis mesyuarat mengikut peringkat Y/Z/R';
+
+CREATE TABLE IF NOT EXISTS public.meetings (
+  id              TEXT PRIMARY KEY,
+  area_level      TEXT NOT NULL CHECK (area_level IN ('Province', 'District', 'SubDistrict')),
+  area_id         TEXT NOT NULL,
+  meeting_type_id TEXT NOT NULL REFERENCES public.meeting_types(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+  meeting_date    DATE NOT NULL,
+  sequence_no     INTEGER NOT NULL,
+  code            TEXT NOT NULL,
+  details         TEXT NOT NULL DEFAULT '',
+  created_by      TEXT NOT NULL DEFAULT 'system',
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (area_level, area_id, sequence_no)
+);
+
+COMMENT ON TABLE public.meetings IS 'Rekod mesyuarat setiap sesi mengikut kawasan Y/Z/R';
+CREATE INDEX IF NOT EXISTS idx_meetings_area ON public.meetings(area_level, area_id);
+CREATE INDEX IF NOT EXISTS idx_meetings_date ON public.meetings(meeting_date);
+CREATE INDEX IF NOT EXISTS idx_meetings_type ON public.meetings(meeting_type_id);
+
+DROP TRIGGER IF EXISTS trg_meetings_updated_at ON public.meetings;
+CREATE TRIGGER trg_meetings_updated_at
+  BEFORE UPDATE ON public.meetings
+  FOR EACH ROW EXECUTE FUNCTION public.sm_set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.meeting_attendees (
+  meeting_id    TEXT NOT NULL REFERENCES public.meetings(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  staff_type_id TEXT NOT NULL REFERENCES public.staff_checklist_types(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  attended      BOOLEAN NOT NULL DEFAULT FALSE,
+  PRIMARY KEY (meeting_id, staff_type_id)
+);
+
+COMMENT ON TABLE public.meeting_attendees IS 'Kehadiran jawatan bagi setiap rekod mesyuarat';
+
+ALTER TABLE public.meeting_types       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.meeting_type_roles  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.meetings            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.meeting_attendees   ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow authenticated read meeting_types" ON public.meeting_types;
+CREATE POLICY "Allow authenticated read meeting_types"
+  ON public.meeting_types FOR SELECT TO authenticated USING (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow central write meeting_types" ON public.meeting_types;
+CREATE POLICY "Allow central write meeting_types"
+  ON public.meeting_types FOR ALL TO authenticated
+  USING (public.is_central_user()) WITH CHECK (public.is_central_user());
+
+DROP POLICY IF EXISTS "Allow authenticated read meeting_type_roles" ON public.meeting_type_roles;
+CREATE POLICY "Allow authenticated read meeting_type_roles"
+  ON public.meeting_type_roles FOR SELECT TO authenticated USING (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow central write meeting_type_roles" ON public.meeting_type_roles;
+CREATE POLICY "Allow central write meeting_type_roles"
+  ON public.meeting_type_roles FOR ALL TO authenticated
+  USING (public.is_central_user()) WITH CHECK (public.is_central_user());
+
+DROP POLICY IF EXISTS "Allow authenticated read meetings" ON public.meetings;
+CREATE POLICY "Allow authenticated read meetings"
+  ON public.meetings FOR SELECT TO authenticated USING (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow scoped write meetings" ON public.meetings;
+CREATE POLICY "Allow scoped write meetings"
+  ON public.meetings FOR ALL TO authenticated
+  USING (public.is_sm_user()) WITH CHECK (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow authenticated read meeting_attendees" ON public.meeting_attendees;
+CREATE POLICY "Allow authenticated read meeting_attendees"
+  ON public.meeting_attendees FOR SELECT TO authenticated USING (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow scoped write meeting_attendees" ON public.meeting_attendees;
+CREATE POLICY "Allow scoped write meeting_attendees"
+  ON public.meeting_attendees FOR ALL TO authenticated
+  USING (public.is_sm_user()) WITH CHECK (public.is_sm_user());
