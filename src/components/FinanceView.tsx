@@ -194,9 +194,9 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
     selectedType === 'Rahmat/Dana'
       ? 'Rahmat'
       : isTwoCols
-        ? 'Jumlah Wang Utama'
-        : 'Jumlah Wang Keseluruhan';
-  const col2Label = selectedType === 'Rahmat/Dana' ? 'Dana' : 'Jumlah Tambahan';
+        ? 'Pendapatan Utama'
+        : 'Jumlah Pendapatan';
+  const col2Label = selectedType === 'Rahmat/Dana' ? 'Dana' : 'Pendapatan Tambahan';
 
   /**
    * โหลดตัวเลขที่เคยบันทึกไว้เมื่อเปลี่ยน ปี, เดือน, หรือ ประเภท
@@ -455,9 +455,9 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
               <CircleDollarSign className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900">Simpan Data Kewangan</h2>
+              <h2 className="text-lg font-bold text-slate-900">Simpan Data Pendapatan</h2>
               <p className="text-xs text-slate-600 mt-0.5">
-                Rekod kutipan dan belanjawan bulanan mengikut Mukim (R)
+                Rekod pendapatan bulanan mengikut Mukim (R)
               </p>
             </div>
           </div>
@@ -696,7 +696,7 @@ export function FinanceView({ currentUser, onNotify }: FinanceViewProps) {
       <ConfirmModal
         open={confirmSaveAll}
         title="Simpan Semua Rekod Kewangan?"
-        message={`Adakah anda pasti mahu menyimpan belanjawan bagi kesemua ${visibleSubdistricts.length} mukim (Tahun ${selectedYear}, Bulan ${selectedMonth})?`}
+        message={`Adakah anda pasti mahu menyimpan pendapatan bagi kesemua ${visibleSubdistricts.length} mukim (Tahun ${selectedYear}, Bulan ${selectedMonth})?`}
         confirmLabel="Ya, Simpan Semua"
         loading={savingAll}
         onConfirm={() => void handleConfirmSaveAll()}
