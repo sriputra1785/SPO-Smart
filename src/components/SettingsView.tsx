@@ -35,6 +35,7 @@ import {
   ShieldAlert,
   Trash2,
   User as UserIcon,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -70,6 +71,7 @@ import type {
 } from '../types';
 import { buildGoogleSheetsTsv, exportBackupWorkbook } from '../utils/exportUtils';
 import { ConfirmModal } from './ConfirmModal';
+import { StaffChecklistPanel } from './StaffChecklistPanel';
 
 type SettingsTab =
   | 'profile'
@@ -79,6 +81,7 @@ type SettingsTab =
   | 'budget-year'
   | 'budget-type'
   | 'tugas'
+  | 'staff-check'
   | 'notification'
   | 'data-backup';
 
@@ -934,6 +937,12 @@ export function SettingsView({
     { id: 'budget-year', label: 'Tahun Kewangan', icon: Calendar, visible: isCentral },
     { id: 'budget-type', label: 'Jenis Belanjawan', icon: CircleDollarSign, visible: isCentral },
     { id: 'tugas', label: 'Urus Tugas (Kader)', icon: ClipboardList, visible: isCentral },
+    {
+      id: 'staff-check',
+      label: 'Senarai Semak Kakitangan',
+      icon: UserCheck,
+      visible: currentUser.level !== 'Village',
+    },
     { id: 'notification', label: 'Pemberitahuan', icon: Bell, visible: isCentral },
     {
       id: 'data-backup',
@@ -1462,6 +1471,11 @@ export function SettingsView({
                 </table>
               </div>
             </div>
+          )}
+
+          {/* 7.1 STAFF CHECKLIST TAB (ติ๊กความครบถ้วนของพนักงานราย Y/Z/R) */}
+          {activeTab === 'staff-check' && (
+            <StaffChecklistPanel currentUser={currentUser} onNotify={onNotify} />
           )}
 
           {/* 7. TUGAS (KADER) TAB */}
