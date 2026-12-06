@@ -51,6 +51,8 @@ import type {
   PopulationRecord,
   ProvinceItem,
   PublicUser,
+  StaffChecklistStatus,
+  StaffChecklistType,
   SubDistrictItem,
   TugasItem,
   UserRecord,
@@ -105,6 +107,12 @@ function createInitialDatabase(): DatabaseSchema {
       { id: 'T4', name: 'Setiausaha', number: '4' },
       { id: 'T5', name: 'Bendahari', number: '5' },
     ],
+    staffChecklistTypes: [
+      { id: 'SC1', name: 'Pengerusi', sortOrder: 1 },
+      { id: 'SC2', name: 'Setiausaha', sortOrder: 2 },
+      { id: 'SC3', name: 'Bendahari', sortOrder: 3 },
+    ],
+    staffChecklistStatus: [],
     population: [
       {
         uuid: crypto.randomUUID(),
@@ -203,7 +211,7 @@ function createInitialDatabase(): DatabaseSchema {
         type: 'Belanjawanpada',
         subdistrict: 'Mukim Yarom',
         val1: 25000,
-        val2: 8500,
+        val2: 0,
         updatedBy: 'system',
         updatedAt: nowIso,
       },
@@ -1011,6 +1019,15 @@ export async function getDashboardData(
     typeSumMap[t.name] = { budget: 0, expense: 0 };
   }
 
+  const incomeRows: Array<{
+    year: string;
+    month: string;
+    type: string;
+    subdist: string;
+    distId: string;
+    provId: string;
+    amount: number;
+  }> = [];
   const compMap: Record<
     string,
     { month: string; subdist: string; distId: string; provId: string; budget: number; expense: number }
@@ -1025,11 +1042,21 @@ export async function getDashboardData(
 
     const val1 = Number(rec.val1) || 0;
     const val2 = Number(rec.val2) || 0;
+    // ระบบบันทึกเฉพาะรายรับ: ไม่มีรายจ่าย
     const budgetAdd = colsCount === 2 ? val1 + val2 : val1;
-    const expenseAdd = colsCount === 2 ? 0 : val2;
+    const expenseAdd = 0;
 
     const sdInfo = subByName.get(rec.subdistrict);
     if (month && rec.subdistrict) {
+      incomeRows.push({
+        year: String(rec.year || ''),
+        month,
+        type: typeName,
+        subdist: rec.subdistrict,
+        distId: sdInfo?.distId || '',
+        provId: sdInfo?.provId || '',
+        amount: budgetAdd,
+      });
       const key = `${month}_${rec.subdistrict}_${sdInfo?.distId || ''}`;
       if (!compMap[key]) {
         compMap[key] = {
@@ -1115,6 +1142,7 @@ export async function getDashboardData(
       byType,
       comparisonData: Object.values(compMap),
       areaDict: { provNames, distNames },
+      incomeRows,
     },
     chartData: {
       labels: chartLabels.length > 0 ? chartLabels : ['Tiada Data'],
@@ -1793,7 +1821,7 @@ export async function getFinanceDataForReport(userLevel: AreaLevel, areaId: stri
 
   const rows: Array<{
     date: string;
-    category: 'Pendapatan' | 'senaraiBayar';
+    category: 'Pendapatan';
     amount: number;
     subdistrict: string;
     description: string;
@@ -1825,15 +1853,6 @@ export async function getFinanceDataForReport(userLevel: AreaLevel, areaId: stri
           amount: val1,
           subdistrict: r.subdistrict,
           description: `${typeName} (${r.subdistrict})`,
-        });
-      }
-      if (val2 > 0) {
-        rows.push({
-          date: r.updatedAt,
-          category: 'senaraiBayar',
-          amount: val2,
-          subdistrict: r.subdistrict,
-          description: `Perbelanjaan (${r.subdistrict})`,
         });
       }
     }
@@ -2487,6 +2506,177 @@ export async function saveTugasItem(
   }
 
   return { success: false, message: 'Tindakan tidak sah' };
+}
+
+// ============================================================================
+// STAFF CHECKLIST (เช็กลิสต์ความครบถ้วนของพนักงานในแต่ละ Y / Z / R)
+// ============================================================================
+
+export async function getStaffChecklist(): Promise<{
+  types: StaffChecklistType[];
+  statuses: StaffChecklistStatus[];
+}> {
+  const sb = getSupabaseAdmin();
+  if (!sb) {
+    const db = readDatabase();
+    return {
+      types: [...db.staffChecklistTypes].sort((a, b) => a.sortOrder - b.sortOrder),
+      statuses: db.staffChecklistStatus,
+    };
+  }
+  const [tRes, sRes] = await Promise.all([
+    sb.from('staff_checklist_types').select('*').order('sort_order', { ascending: true }),
+    sb.from('staff_checklist_status').select('*'),
+  ]);
+  if (tRes.error) throw new Error(tRes.error.message);
+  if (sRes.error) throw new Error(sRes.error.message);
+  return {
+    types: (tRes.data || []).map((t) => ({
+      id: String(t.id),
+      name: String(t.name),
+      sortOrder: Number(t.sort_order) || 0,
+    })),
+    statuses: (sRes.data || []).map((r) => ({
+      areaLevel: String(r.area_level) as StaffChecklistStatus['areaLevel'],
+      areaId: String(r.area_id),
+      typeId: String(r.type_id),
+      isComplete: Boolean(r.is_complete),
+    })),
+  };
+}
+
+export async function saveStaffChecklistType(
+  action: 'add' | 'edit' | 'delete',
+  payload: { id?: string; name?: string },
+): Promise<{ success: boolean; message: string }> {
+  const sb = getSupabaseAdmin();
+  const name = (payload.name || '').trim();
+
+  if (!sb) {
+    const db = readDatabase();
+    if (action === 'add') {
+      if (!name) return { success: false, message: 'Nama jenis diperlukan' };
+      if (db.staffChecklistTypes.some((t) => t.name.toLowerCase() === name.toLowerCase())) {
+        return { success: false, message: 'Nama jenis ini sudah wujud' };
+      }
+      const nextOrder = Math.max(0, ...db.staffChecklistTypes.map((t) => t.sortOrder)) + 1;
+      db.staffChecklistTypes.push({ id: `SC${Date.now()}`, name, sortOrder: nextOrder });
+      writeDatabase(db);
+      return { success: true, message: 'Jenis senarai semak berjaya ditambah' };
+    }
+    const idx = db.staffChecklistTypes.findIndex((t) => t.id === payload.id);
+    if (idx === -1) return { success: false, message: 'Data jenis tidak dijumpai' };
+    if (action === 'edit') {
+      if (!name) return { success: false, message: 'Nama jenis diperlukan' };
+      if (db.staffChecklistTypes.some((t, i) => i !== idx && t.name.toLowerCase() === name.toLowerCase())) {
+        return { success: false, message: 'Nama jenis ini sudah wujud' };
+      }
+      db.staffChecklistTypes[idx] = { ...db.staffChecklistTypes[idx], name };
+      writeDatabase(db);
+      return { success: true, message: 'Jenis senarai semak berjaya dikemas kini' };
+    }
+    if (action === 'delete') {
+      db.staffChecklistTypes.splice(idx, 1);
+      db.staffChecklistStatus = db.staffChecklistStatus.filter((s) => s.typeId !== payload.id);
+      writeDatabase(db);
+      return { success: true, message: 'Jenis senarai semak berjaya dipadam' };
+    }
+    return { success: false, message: 'Tindakan tidak sah' };
+  }
+
+  if (action === 'add') {
+    if (!name) return { success: false, message: 'Nama jenis diperlukan' };
+    const { data: last } = await sb
+      .from('staff_checklist_types')
+      .select('sort_order')
+      .order('sort_order', { ascending: false })
+      .limit(1);
+    const nextOrder = (Number(last?.[0]?.sort_order) || 0) + 1;
+    const { error } = await sb
+      .from('staff_checklist_types')
+      .insert({ id: `SC${Date.now()}`, name, sort_order: nextOrder });
+    if (error) return { success: false, message: error.code === '23505' ? 'Nama jenis ini sudah wujud' : error.message };
+    return { success: true, message: 'Jenis senarai semak berjaya ditambah' };
+  }
+  if (!payload.id) return { success: false, message: 'Data jenis tidak dijumpai' };
+  if (action === 'edit') {
+    if (!name) return { success: false, message: 'Nama jenis diperlukan' };
+    const { error } = await sb.from('staff_checklist_types').update({ name }).eq('id', payload.id);
+    if (error) return { success: false, message: error.code === '23505' ? 'Nama jenis ini sudah wujud' : error.message };
+    return { success: true, message: 'Jenis senarai semak berjaya dikemas kini' };
+  }
+  if (action === 'delete') {
+    const { error } = await sb.from('staff_checklist_types').delete().eq('id', payload.id);
+    if (error) return { success: false, message: error.message };
+    return { success: true, message: 'Jenis senarai semak berjaya dipadam' };
+  }
+  return { success: false, message: 'Tindakan tidak sah' };
+}
+
+/** ตรวจว่าผู้ใช้มีสิทธิ์ติ๊กพื้นที่นี้หรือไม่ (ตัวเอง + พื้นที่ใต้สังกัดเท่านั้น) */
+async function canEditStaffArea(
+  user: PublicUser,
+  areaLevel: StaffChecklistStatus['areaLevel'],
+  areaId: string,
+): Promise<boolean> {
+  if (user.role === 'Viewer') return false;
+  if (user.level === 'Central') return true;
+  const areas = await loadAllAreas();
+  const scope = computeAreaHierarchy(areas, user.level, user.areaId);
+  if (areaLevel === 'Province') return scope.provinces.some((p) => p.id === areaId);
+  if (areaLevel === 'District') return scope.districts.some((d) => d.id === areaId);
+  return scope.subDistricts.some((s) => s.id === areaId);
+}
+
+export async function setStaffChecklistStatus(
+  user: PublicUser,
+  payload: {
+    areaLevel: StaffChecklistStatus['areaLevel'];
+    areaId: string;
+    typeId: string;
+    isComplete: boolean;
+  },
+): Promise<{ success: boolean; message: string }> {
+  if (!['Province', 'District', 'SubDistrict'].includes(payload.areaLevel) || !payload.areaId || !payload.typeId) {
+    return { success: false, message: 'Data tidak lengkap' };
+  }
+  if (!(await canEditStaffArea(user, payload.areaLevel, payload.areaId))) {
+    return { success: false, message: 'Anda tiada kebenaran mengemas kini kawasan ini' };
+  }
+
+  const sb = getSupabaseAdmin();
+  if (!sb) {
+    const db = readDatabase();
+    if (!db.staffChecklistTypes.some((t) => t.id === payload.typeId)) {
+      return { success: false, message: 'Jenis tidak dijumpai' };
+    }
+    const idx = db.staffChecklistStatus.findIndex(
+      (s) => s.areaLevel === payload.areaLevel && s.areaId === payload.areaId && s.typeId === payload.typeId,
+    );
+    const row: StaffChecklistStatus = {
+      areaLevel: payload.areaLevel,
+      areaId: payload.areaId,
+      typeId: payload.typeId,
+      isComplete: Boolean(payload.isComplete),
+    };
+    if (idx === -1) db.staffChecklistStatus.push(row);
+    else db.staffChecklistStatus[idx] = row;
+    writeDatabase(db);
+    return { success: true, message: 'Senarai semak dikemas kini' };
+  }
+
+  const { error } = await sb.from('staff_checklist_status').upsert(
+    {
+      area_level: payload.areaLevel,
+      area_id: payload.areaId,
+      type_id: payload.typeId,
+      is_complete: Boolean(payload.isComplete),
+      updated_by: user.username,
+    },
+    { onConflict: 'area_level,area_id,type_id' },
+  );
+  if (error) return { success: false, message: error.message };
+  return { success: true, message: 'Senarai semak dikemas kini' };
 }
 
 export async function getSystemNotificationConfig(level = 'Central'): Promise<NotificationConfig> {
