@@ -16,10 +16,18 @@ import {
   EyeOff,
   GraduationCap,
   Lock,
+  ShieldCheck,
   User,
 } from 'lucide-react';
 import heroImageUrl from '../assets/images/login_civic_architecture_1796470302526.jpg';
-import { loginUser, setAuthToken, setupInitialAdmin } from '../services/api';
+import {
+  cancelLogin2FA,
+  loginUser,
+  resendLogin2FA,
+  setAuthToken,
+  setupInitialAdmin,
+  verifyLogin2FA,
+} from '../services/api';
 import type { UserProfile } from '../types';
 
 interface LoginViewProps {
@@ -40,6 +48,9 @@ export function LoginView({ setupRequired, onAuthenticated, onNotify }: LoginVie
   const [imageFailed, setImageFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  // ขั้นตอนยืนยันรหัสที่ส่งเข้า Telegram (แอดมินส่วนกลาง)
+  const [pending2FAUser, setPending2FAUser] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState('');
 
   /**
    * ตรวจสอบข้อมูลและเข้าสู่ระบบด้วย Username และ Password
@@ -75,7 +86,11 @@ export function LoginView({ setupRequired, onAuthenticated, onNotify }: LoginVie
       }
 
       const res = await loginUser(cleanUser, password);
-      if (res.user && res.token) {
+      if (res.require2FA) {
+        setPending2FAUser(res.username || cleanUser);
+        setOtpCode('');
+        onNotify('info', 'Kod Pengesahan', 'Kod 6 digit telah dihantar ke Telegram.');
+      } else if (res.user && res.token) {
         setAuthToken(res.token);
         onNotify('success', 'Berjaya Masuk', `Selamat datang ${res.user.name}`);
         onAuthenticated(res.user);
@@ -88,6 +103,57 @@ export function LoginView({ setupRequired, onAuthenticated, onNotify }: LoginVie
     } finally {
       setLoading(false);
     }
+  }
+
+  /** ตรวจรหัส 6 หลักจาก Telegram */
+  async function handleVerify2FA(e: FormEvent) {
+    e.preventDefault();
+    setErrorMsg('');
+    if (!pending2FAUser) return;
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setErrorMsg('Sila masukkan kod 6 digit.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await verifyLogin2FA(pending2FAUser, otpCode.trim());
+      setAuthToken(res.token);
+      onNotify('success', 'Berjaya Masuk', `Selamat datang ${res.user.name}`);
+      onAuthenticated(res.user);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Kod tidak sah';
+      setErrorMsg(msg);
+      // หมดอายุ/ผิดเกินกำหนด: ให้กลับไปล็อกอินใหม่
+      if (msg.includes('log masuk semula')) {
+        setPending2FAUser(null);
+        setOtpCode('');
+        setPassword('');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResend2FA() {
+    if (!pending2FAUser) return;
+    setErrorMsg('');
+    setLoading(true);
+    try {
+      const res = await resendLogin2FA(pending2FAUser, password);
+      onNotify('info', 'Kod Dihantar', res.message);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menghantar kod baharu');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleCancel2FA() {
+    cancelLogin2FA();
+    setPending2FAUser(null);
+    setOtpCode('');
+    setPassword('');
+    setErrorMsg('');
   }
 
   return (
@@ -154,6 +220,56 @@ export function LoginView({ setupRequired, onAuthenticated, onNotify }: LoginVie
             </div>
           )}
 
+          {pending2FAUser && (
+            <form onSubmit={handleVerify2FA} className="space-y-5">
+              <div className="flex flex-col items-center text-center gap-2">
+                <ShieldCheck className="w-8 h-8 text-teal-600" />
+                <p className="text-sm text-slate-600">
+                  Masukkan kod 6 digit yang dihantar ke Telegram pentadbir pusat untuk{' '}
+                  <span className="font-semibold text-slate-900">{pending2FAUser}</span>
+                </p>
+              </div>
+              <input
+                id="login-otp"
+                name="otp"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoFocus
+                maxLength={6}
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                placeholder="------"
+                className="w-full text-center tracking-[0.5em] font-mono text-xl py-3 min-h-[46px] text-slate-900 border border-slate-200 rounded-xl bg-slate-50/80 focus:bg-white focus:border-teal-500 outline-none transition-all"
+              />
+              <button
+                type="submit"
+                disabled={loading || otpCode.length !== 6}
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-3 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 hover:opacity-95 disabled:opacity-60 transition-all"
+              >
+                {loading ? 'Mengesahkan...' : 'Sahkan & Masuk'}
+              </button>
+              <div className="flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={() => void handleResend2FA()}
+                  disabled={loading}
+                  className="text-teal-700 hover:underline disabled:opacity-60"
+                >
+                  Hantar kod semula
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCancel2FA}
+                  className="text-slate-500 hover:underline"
+                >
+                  Batal
+                </button>
+              </div>
+            </form>
+          )}
+
+          {!pending2FAUser && (
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="space-y-1.5">
               <label
@@ -219,6 +335,7 @@ export function LoginView({ setupRequired, onAuthenticated, onNotify }: LoginVie
               {!loading && <ArrowRight className="w-4 h-4" />}
             </button>
           </form>
+          )}
         </div>
       </main>
     </div>
