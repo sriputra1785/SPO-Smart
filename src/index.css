@@ -30,3 +30,22 @@
     break-inside: avoid;
   }
 }
+
+/* เพิ่มต่อท้าย src/index.css */
+@keyframes tab-pop {
+  0%   { transform: scale(0.6) rotate(-14deg); }
+  50%  { transform: scale(1.35) rotate(8deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes tab-wiggle {
+  0%, 100% { transform: rotate(0); }
+  25%      { transform: rotate(-12deg) scale(1.15); }
+  75%      { transform: rotate(12deg) scale(1.15); }
+}
+.animate-tab-pop { animation: tab-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.group:hover .group-hover\:animate-tab-wiggle { animation: tab-wiggle 0.5s ease-in-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-tab-pop,
+  .group:hover .group-hover\:animate-tab-wiggle { animation: none; }
+}
