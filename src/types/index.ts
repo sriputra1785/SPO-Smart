@@ -127,6 +127,37 @@ export interface FinanceYear {
   isActive: boolean;
 }
 
+/** รายการรายรับรายเดือนแยกตามประเภทและ R (ใช้วาดกราฟ Dashboard) */
+export interface FinanceIncomeRow {
+  year: string;
+  month: string;
+  type: string;
+  subdist: string;
+  distId: string;
+  provId: string;
+  amount: number;
+}
+
+/** ประเภทตำแหน่งพนักงานที่ให้ติ๊กว่าครบหรือไม่ (ส่วนกลางเพิ่มเอง) */
+export interface StaffChecklistType {
+  id: string;
+  name: string;
+  sortOrder: number;
+}
+
+/** สถานะการติ๊ก 1 ช่อง = 1 พื้นที่ (Y/Z/R) x 1 ประเภท */
+export interface StaffChecklistStatus {
+  areaLevel: 'Province' | 'District' | 'SubDistrict';
+  areaId: string;
+  typeId: string;
+  isComplete: boolean;
+}
+
+export interface StaffChecklistData {
+  types: StaffChecklistType[];
+  statuses: StaffChecklistStatus[];
+}
+
 export interface FinanceReportRow {
   date: string;
   category: 'Pendapatan' | 'senaraiBayar';
@@ -184,6 +215,8 @@ export interface DashboardData {
       provNames: Record<string, string>;
       distNames: Record<string, string>;
     };
+    /** รายรับรายเดือนแยกตามประเภท/พื้นที่ (ไม่กรองเดือน) */
+    incomeRows: FinanceIncomeRow[];
   };
   chartData: {
     labels: string[];
