@@ -6,8 +6,11 @@
  * 1. ตรวจสอบสถานะการตั้งค่าผู้ดูแลระบบเริ่มต้น (`fetchAuthStatus`)
  * 2. จัดการสถานะผู้ใช้ปัจจุบัน (Session อยู่ใน Memory ผ่าน `api.ts`)
  * 3. คำนวณสิทธิ์เมนูรายแท็บตาม Role และสิทธิ์เฉพาะบุคคล (`menuPermissions`)
- * 4. แสดง Top Navigation Bar แบบ 3 โซนที่สะอาด กระชับ และไม่แสดงผลตอนสั่งพิมพ์ PDF (`.no-print`)
+ * 4. เดสก์ท็อป: เมนูอยู่บน Top Bar / มือถือ: Bottom Tab Bar แบบแอปโทรศัพท์
  * 5. สลับหน้าจอระหว่าง Dashboard, Penduduk, ID Card, Kelompok, Kewangan, Laporan และ Tetapan
+ *
+ * หมายเหตุ: ต้องเพิ่ม keyframes/animation (tab-pop, tab-wiggle) ใน src/index.css
+ * ============================================================================
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -172,34 +175,66 @@ export default function App() {
     });
   }
 
+  /**
+   * รายการแท็บ พร้อมสีประจำแท็บ (ใช้ Tailwind class แบบเต็ม ไม่ต่อสตริง)
+   */
   const navTabs = useMemo(() => {
     const allTabs: Array<{
       id: DashboardTab;
       label: string;
       icon: typeof LayoutDashboard;
       visible: boolean;
+      iconColor: string;
+      activeBg: string;
     }> = [
-      { id: 'main', label: 'Dashboard', icon: LayoutDashboard, visible: true },
+      {
+        id: 'main',
+        label: 'Dashboard',
+        icon: LayoutDashboard,
+        visible: true,
+        iconColor: 'text-emerald-500',
+        activeBg: 'from-emerald-500 to-teal-500',
+      },
       {
         id: 'population',
         label: 'Penduduk',
         icon: Users,
         visible: effectivePermissions.population,
+        iconColor: 'text-blue-500',
+        activeBg: 'from-blue-500 to-cyan-500',
       },
-      { id: 'idcard', label: 'ID Card', icon: CreditCard, visible: effectivePermissions.idcard },
+      {
+        id: 'idcard',
+        label: 'ID Card',
+        icon: CreditCard,
+        visible: effectivePermissions.idcard,
+        iconColor: 'text-violet-500',
+        activeBg: 'from-violet-500 to-fuchsia-500',
+      },
       {
         id: 'grouping',
         label: 'Kelompok',
         icon: FolderKanban,
         visible: effectivePermissions.grouping,
+        iconColor: 'text-amber-500',
+        activeBg: 'from-amber-500 to-orange-500',
       },
       {
         id: 'finance',
         label: 'Kewangan',
         icon: CircleDollarSign,
         visible: effectivePermissions.finance,
+        iconColor: 'text-lime-600',
+        activeBg: 'from-lime-500 to-green-500',
       },
-      { id: 'report', label: 'Laporan', icon: BarChart3, visible: effectivePermissions.report },
+      {
+        id: 'report',
+        label: 'Laporan',
+        icon: BarChart3,
+        visible: effectivePermissions.report,
+        iconColor: 'text-rose-500',
+        activeBg: 'from-rose-500 to-pink-500',
+      },
     ];
     return allTabs.filter((t) => t.visible);
   }, [effectivePermissions]);
@@ -252,10 +287,10 @@ export default function App() {
             </div>
           </button>
 
-          {/* โซนกลาง: เมนูนำทางหลัก (แสดงเฉพาะไอคอนบนสมาร์ทโฟน, แสดงข้อความบนหน้าจอใหญ่) */}
+          {/* โซนกลาง: เมนูนำทางหลัก (เฉพาะเดสก์ท็อป — มือถือใช้ Bottom Tab Bar) */}
           <nav
             aria-label="Navigasi Utama"
-            className="flex items-center gap-1 overflow-x-auto py-1"
+            className="hidden md:flex items-center gap-1 overflow-x-auto py-1"
           >
             {navTabs.map((tab) => {
               const Icon = tab.icon;
@@ -267,14 +302,18 @@ export default function App() {
                   onClick={() => setActivePage(tab.id)}
                   aria-label={tab.label}
                   title={tab.label}
-                  className={`inline-flex items-center justify-center gap-1.5 min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 px-2.5 md:px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+                  className={`group inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
                     isActive
-                      ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-blue-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-blue-700 hover:bg-blue-50/70'
+                      ? `bg-gradient-to-r ${tab.activeBg} text-white shadow-sm`
+                      : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="hidden md:inline">{tab.label}</span>
+                  <Icon
+                    className={`w-4 h-4 shrink-0 group-hover:animate-tab-wiggle ${
+                      isActive ? '' : tab.iconColor
+                    }`}
+                  />
+                  <span>{tab.label}</span>
                 </button>
               );
             })}
@@ -371,8 +410,8 @@ export default function App() {
         </div>
       </header>
 
-      {/* เนื้อหาหลักของแต่ละหน้า */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      {/* เนื้อหาหลักของแต่ละหน้า (เว้นล่างบนมือถือให้พ้น Bottom Tab Bar) */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 md:pb-6">
         {activePage === 'main' && (
           <DashboardView
             currentUser={currentUser}
@@ -412,6 +451,54 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* Bottom Tab Bar สำหรับมือถือ (ซ่อนเมื่อพิมพ์ PDF และบนเดสก์ท็อป) */}
+      <nav
+        aria-label="Navigasi Bawah"
+        className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="flex items-stretch justify-around px-1">
+          {navTabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activePage === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActivePage(tab.id)}
+                aria-label={tab.label}
+                aria-current={isActive ? 'page' : undefined}
+                className="relative flex-1 flex flex-col items-center gap-0.5 pt-2.5 pb-1.5 active:scale-90 transition-transform focus:outline-none"
+              >
+                {isActive && (
+                  <span
+                    className={`absolute top-0 h-[3px] w-8 rounded-full bg-gradient-to-r ${tab.activeBg}`}
+                  />
+                )}
+                <span
+                  className={`flex items-center justify-center w-11 h-8 rounded-2xl transition-all duration-300 ${
+                    isActive
+                      ? `bg-gradient-to-br ${tab.activeBg} text-white shadow-lg -translate-y-1 scale-110`
+                      : tab.iconColor
+                  }`}
+                >
+                  <Icon
+                    key={isActive ? 'on' : 'off'}
+                    className={`w-5 h-5 ${isActive ? 'animate-tab-pop' : ''}`}
+                  />
+                </span>
+                <span
+                  className={`text-[10px] leading-tight font-semibold transition-colors ${
+                    isActive ? 'text-slate-900' : 'text-slate-500'
+                  }`}
+                >
+                  {tab.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* Modal ยืนยันการออกจากระบบ */}
       <ConfirmModal
