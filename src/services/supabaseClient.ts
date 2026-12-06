@@ -286,10 +286,120 @@ export async function sbSetupInitialAdmin(payload: {
   return { success: true, user: profile, token: data.session.access_token };
 }
 
+type LoginResult = {
+  success: boolean;
+  require2FA: boolean;
+  username?: string;
+  user?: UserProfile;
+  token?: string;
+};
+
+/** ข้อมูลล็อกอินที่รอยืนยันรหัส Telegram (ยังไม่ให้เข้าระบบจนกว่ารหัสจะถูกต้อง) */
+let pendingLogin: { profile: UserProfile; email: string; token: string } | null = null;
+
+async function finalizeLogin(
+  sb: SupabaseClient,
+  profile: UserProfile,
+  email: string,
+  token: string,
+): Promise<LoginResult> {
+  pendingLogin = null;
+  cachedCurrentUser = profile;
+  cachedLoginEmail = email;
+  await writeActivityLog(sb, profile.username, 'LOGIN_SUCCESS', profile.level, 'Berjaya log masuk ke sistem');
+  return { success: true, require2FA: false, user: profile, token };
+}
+
+/** แอดมินส่วนกลาง (Central) ต้องกรอกรหัสที่ส่งเข้า Telegram ก่อนเข้าระบบ */
+async function completeLogin(
+  sb: SupabaseClient,
+  profile: UserProfile,
+  email: string,
+  token: string,
+): Promise<LoginResult> {
+  if (profile.level !== 'Central') {
+    return finalizeLogin(sb, profile, email, token);
+  }
+
+  const status = await requestLoginOtp(sb);
+  if (status === 'sent') {
+    pendingLogin = { profile, email, token };
+    return { success: true, require2FA: true, username: profile.username };
+  }
+  // Central ยังไม่ได้เปิดใช้ Telegram จึงไม่บังคับ (กันแอดมินล็อกตัวเองออกจากระบบ)
+  return finalizeLogin(sb, profile, email, token);
+}
+
+async function requestLoginOtp(sb: SupabaseClient): Promise<'not_required' | 'not_configured' | 'sent'> {
+  const { data, error } = await sb.rpc('sm_issue_login_otp');
+  if (error) {
+    await sb.auth.signOut().catch(() => undefined);
+    const m = error.message.toLowerCase();
+    if (m.includes('sm_issue_login_otp') || m.includes('could not find the function')) {
+      throw new Error('Sila jalankan supabase/patch_central_2fa.sql di Supabase SQL Editor dahulu.');
+    }
+    throw new Error(error.message);
+  }
+  const status = String(data || '');
+  if (status === 'send_failed') {
+    await sb.auth.signOut().catch(() => undefined);
+    throw new Error(
+      'Gagal menghantar kod ke Telegram. Semak Bot Token/Chat ID pusat dan pastikan sambungan pg_net diaktifkan.',
+    );
+  }
+  if (status === 'sent') return 'sent';
+  return status === 'not_required' ? 'not_required' : 'not_configured';
+}
+
+/** ส่งรหัส Telegram ใหม่ให้ผู้ใช้ที่กำลังรอยืนยัน */
+export async function sbResendLogin2FA(): Promise<{ success: boolean; message: string }> {
+  if (!pendingLogin) throw new Error('Sesi log masuk tamat. Sila log masuk semula.');
+  const sb = getClient();
+  const { data, error } = await sb.rpc('sm_issue_login_otp');
+  if (error) throw new Error(error.message);
+  if (String(data) !== 'sent') throw new Error('Gagal menghantar kod ke Telegram.');
+  return { success: true, message: 'Kod baharu telah dihantar ke Telegram.' };
+}
+
+/** ตรวจรหัส Telegram แล้วจึงให้เข้าระบบ */
+export async function sbVerifyLogin2FA(code: string): Promise<{ success: boolean; user: UserProfile; token: string }> {
+  if (!pendingLogin) throw new Error('Sesi log masuk tamat. Sila log masuk semula.');
+  const cleanCode = code.trim();
+  if (!/^\d{6}$/.test(cleanCode)) throw new Error('Sila masukkan kod 6 digit.');
+
+  const sb = getClient();
+  const { data, error } = await sb.rpc('sm_verify_login_otp', { p_code: cleanCode });
+  if (error) throw new Error(error.message);
+
+  const result = String(data || '');
+  if (result === 'ok') {
+    const { profile, email, token } = pendingLogin;
+    const res = await finalizeLogin(sb, profile, email, token);
+    return { success: true, user: res.user!, token: res.token! };
+  }
+  if (result === 'invalid') throw new Error('Kod tidak sah. Sila cuba lagi.');
+
+  // expired / locked: ต้องเริ่มล็อกอินใหม่
+  await sbCancelLogin2FA();
+  throw new Error(
+    result === 'locked'
+      ? 'Terlalu banyak percubaan gagal. Sila log masuk semula.'
+      : 'Kod telah tamat tempoh. Sila log masuk semula.',
+  );
+}
+
+/** ยกเลิกการยืนยันรหัส (ออกจาก Session ที่ยังไม่ผ่านการยืนยัน) */
+export async function sbCancelLogin2FA(): Promise<void> {
+  pendingLogin = null;
+  if (browserClient) {
+    await browserClient.auth.signOut().catch(() => undefined);
+  }
+}
+
 export async function sbLoginUser(
   username: string,
   password: string,
-): Promise<{ success: boolean; require2FA: boolean; user?: UserProfile; token?: string }> {
+): Promise<LoginResult> {
   const sb = getClient();
   const cleanUser = username.trim();
   if (!cleanUser || !password) throw new Error('Sila masukkan username dan password.');
@@ -342,11 +452,7 @@ export async function sbLoginUser(
       .maybeSingle();
     if (uErr || !userRow) throw new Error(uErr?.message || 'Profil pengguna tidak dijumpai.');
 
-    const profile = mapUserProfile(userRow);
-    cachedCurrentUser = profile;
-    cachedLoginEmail = syntheticEmail;
-    await writeActivityLog(sb, profile.username, 'LOGIN_SUCCESS', profile.level, 'Berjaya log masuk ke sistem');
-    return { success: true, require2FA: false, user: profile, token: signUpData.session.access_token };
+    return completeLogin(sb, mapUserProfile(userRow), syntheticEmail, signUpData.session.access_token);
   }
 
   if (!loginEmail || !loginEmail.includes('@')) {
@@ -372,14 +478,11 @@ export async function sbLoginUser(
   if (uErr) throw new Error(uErr.message);
   if (!userRow) throw new Error('Profil pengguna tidak dijumpai.');
 
-  const profile = mapUserProfile(userRow);
-  cachedCurrentUser = profile;
-  cachedLoginEmail = loginEmail;
-  await writeActivityLog(sb, profile.username, 'LOGIN_SUCCESS', profile.level, 'Berjaya log masuk ke sistem');
-  return { success: true, require2FA: false, user: profile, token: authData.session.access_token };
+  return completeLogin(sb, mapUserProfile(userRow), loginEmail, authData.session.access_token);
 }
 
 export async function sbSignOut(): Promise<void> {
+  pendingLogin = null;
   cachedCurrentUser = null;
   cachedLoginEmail = '';
   if (browserClient) {
