@@ -273,15 +273,15 @@ export default function App() {
             type="button"
             onClick={() => setActivePage('main')}
             className="flex items-center gap-2.5 shrink-0 text-left focus:outline-none group"
-            aria-label="SM-Smart"
-            title="SM-Smart"
+            aria-label="SPO-Smart"
+            title="SPO-Smart"
           >
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
               <GraduationCap className="w-5 h-5" />
             </div>
             <div className="hidden sm:block whitespace-nowrap">
               <div className="text-sm font-extrabold bg-gradient-to-r from-emerald-700 via-blue-700 to-indigo-700 bg-clip-text text-transparent leading-tight">
-                SM-Smart
+                SPO-Smart
               </div>
               <div className="text-[11px] font-medium text-slate-500 leading-tight">Pengurusan Wilayah</div>
             </div>
