@@ -164,6 +164,7 @@ export function SettingsView({
   const [areaType, setAreaType] = useState<AreaNodeType>('Province');
   const [areaId, setAreaId] = useState('');
   const [areaOldId, setAreaOldId] = useState('');
+  const [areaOldCode, setAreaOldCode] = useState('');
   const [areaName, setAreaName] = useState('');
   const [areaParentId, setAreaParentId] = useState('');
   const [areaNo, setAreaNo] = useState('');
@@ -473,6 +474,7 @@ export function SettingsView({
     setAreaType(firstType);
     setAreaId('');
     setAreaOldId('');
+    setAreaOldCode('');
     setAreaName('');
     setAreaParentId(getDefaultParentForType(firstType));
     setAreaNo('');
@@ -486,10 +488,12 @@ export function SettingsView({
     parentId = '',
     no = '',
   ) {
+    const displayCode = type === 'SubDistrict' ? getSubDistrictCode(id, parentId) : id;
     setAreaMode('edit');
     setAreaType(type);
-    setAreaId(id);
+    setAreaId(displayCode);
     setAreaOldId(id);
+    setAreaOldCode(displayCode);
     setAreaName(name);
     setAreaParentId(parentId);
     setAreaNo(no);
@@ -504,10 +508,19 @@ export function SettingsView({
     }
     setSavingArea(true);
     try {
+      // R: เติมรหัสอำเภอนำหน้า เพื่อให้ใช้รหัส R เดิม (เช่น R1, R2) ซ้ำข้ามอำเภอได้
+      const codeInput = areaId.trim();
+      let finalId = codeInput;
+      if (areaType === 'SubDistrict') {
+        finalId =
+          areaMode === 'edit' && codeInput === areaOldCode
+            ? areaOldId
+            : `${areaParentId}-${codeInput}`;
+      }
       const res = await saveSettingsArea({
         areaType,
         action: areaMode,
-        id: areaId.trim(),
+        id: finalId,
         oldId: areaMode === 'edit' ? areaOldId : undefined,
         name: areaName.trim(),
         parentId: areaType === 'Province' ? '' : areaParentId,
@@ -2080,7 +2093,7 @@ export function SettingsView({
       {/* Area Add/Edit Modal */}
       {areaModalOpen && (
         <ModalFrame
-          title={areaMode === 'add' ? 'Tambah Kawasan Baru' : `Sunting Kawasan (${areaOldId})`}
+          title={areaMode === 'add' ? 'Tambah Kawasan Baru' : `Sunting Kawasan (${areaOldCode || areaOldId})`}
           onClose={() => setAreaModalOpen(false)}
         >
           <form onSubmit={(e) => void handleSaveArea(e)} className="space-y-3.5">
@@ -2132,7 +2145,7 @@ export function SettingsView({
                   {areaType === 'Village' &&
                     settings.subDistricts.map((sd) => (
                       <option key={sd.id} value={sd.id}>
-                        {sd.name} ({sd.id})
+                        {sd.name} ({getSubDistrictCode(sd.id, sd.distId)})
                       </option>
                     ))}
                 </select>
@@ -2434,6 +2447,15 @@ interface AreaTreeListProps {
 /**
  * แสดงผลโครงสร้างพื้นที่แบบ Nested Tree (Province -> District -> SubDistrict -> Village)
  */
+/**
+ * รหัส R ซ้ำกันได้ข้ามอำเภอ: id ภายในเก็บเป็น "<รหัสอำเภอ>-<รหัสR>" (ไม่ซ้ำกันทั้งระบบ)
+ * ฟังก์ชันนี้ตัด prefix อำเภอออกเพื่อแสดงเฉพาะรหัส R ที่ผู้ใช้กรอก (ข้อมูลเก่าที่ไม่มี prefix แสดงตามเดิม)
+ */
+function getSubDistrictCode(id: string, distId: string): string {
+  const prefix = `${distId}-`;
+  return distId && id.startsWith(prefix) ? id.slice(prefix.length) : id;
+}
+
 function AreaTreeList({ settings, userLevel, onEdit, onDelete }: AreaTreeListProps) {
   const renderVillages = (subDistId: string | null) =>
     settings.villages
@@ -2459,7 +2481,7 @@ function AreaTreeList({ settings, userLevel, onEdit, onDelete }: AreaTreeListPro
             key={sd.id}
             dotColor="bg-purple-500"
             label={`R ${sd.name}`}
-            code={sd.id}
+            code={getSubDistrictCode(sd.id, sd.distId)}
             onEdit={() => onEdit('SubDistrict', sd.id, sd.name, sd.distId)}
             onDelete={() => onDelete('SubDistrict', sd.id, `R ${sd.name}`)}
           >
