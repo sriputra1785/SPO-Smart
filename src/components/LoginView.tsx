@@ -163,7 +163,7 @@ export function LoginView({ setupRequired, onAuthenticated, onNotify }: LoginVie
         {!imageFailed && (
           <img
             src={HERO_IMAGE_URL}
-            alt="SM-Smart"
+            alt="SPO-Smart"
             referrerPolicy="no-referrer"
             onError={() => setImageFailed(true)}
             className="absolute inset-0 w-full h-full object-cover object-center opacity-55 mix-blend-luminosity"
@@ -206,7 +206,7 @@ export function LoginView({ setupRequired, onAuthenticated, onNotify }: LoginVie
               <GraduationCap className="w-8 h-8" />
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 bg-clip-text text-transparent">
-              SM-Smart
+              SPO-Smart
             </h1>
           </div>
 
