@@ -41,6 +41,7 @@ import {
   getPopProfiles,
   getRolePermissions,
   getSettingsData,
+  getStaffChecklist,
   getSystemNotificationConfig,
   isInitialSetupRequired,
   managePopGroup,
@@ -51,8 +52,10 @@ import {
   saveFinanceRecordsBatch,
   savePopProfile,
   saveRolePermissions,
+  saveStaffChecklistType,
   saveSystemNotificationConfig,
   saveTugasItem,
+  setStaffChecklistStatus,
   saveUser,
   updateMyProfile,
   verifyUserPassword,
@@ -565,6 +568,44 @@ app.post(
       number?: string;
     };
     const result = await saveTugasItem(action, { id, name, number });
+    res.status(result.success ? 200 : 400).json(result);
+  }),
+);
+
+app.get(
+  '/api/staff-checklist',
+  requireAuth,
+  asyncHandler(async (_req: AuthenticatedRequest, res: Response) => {
+    res.json(await getStaffChecklist());
+  }),
+);
+
+app.post(
+  '/api/staff-checklist/types',
+  requireAuth,
+  requireCentral,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const { action, id, name } = req.body as {
+      action: 'add' | 'edit' | 'delete';
+      id?: string;
+      name?: string;
+    };
+    const result = await saveStaffChecklistType(action, { id, name });
+    res.status(result.success ? 200 : 400).json(result);
+  }),
+);
+
+app.post(
+  '/api/staff-checklist/status',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const { areaLevel, areaId, typeId, isComplete } = req.body as {
+      areaLevel: 'Province' | 'District' | 'SubDistrict';
+      areaId: string;
+      typeId: string;
+      isComplete: boolean;
+    };
+    const result = await setStaffChecklistStatus(req.authUser!, { areaLevel, areaId, typeId, isComplete });
     res.status(result.success ? 200 : 400).json(result);
   }),
 );

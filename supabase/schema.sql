@@ -555,6 +555,39 @@ CREATE TRIGGER trg_tugas_list_updated_at
   BEFORE UPDATE ON public.tugas_list
   FOR EACH ROW EXECUTE FUNCTION public.sm_set_updated_at();
 
+-- ----------------------------------------------------------------------------
+-- 3.1 เช็กลิสต์ความครบถ้วนของพนักงานในแต่ละพื้นที่ (Y / Z / R)
+--     - staff_checklist_types : ประเภทตำแหน่งที่ให้ติ๊ก (ส่วนกลางเพิ่ม/แก้/ลบเอง)
+--     - staff_checklist_status: ผลการติ๊กต่อพื้นที่ x ประเภท
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.staff_checklist_types (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL UNIQUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+COMMENT ON TABLE public.staff_checklist_types IS 'ประเภทพนักงาน/ตำแหน่งที่ใช้ติ๊กตรวจความครบถ้วนในแต่ละ Y/Z/R (เพิ่มได้โดยส่วนกลาง)';
+
+DROP TRIGGER IF EXISTS trg_staff_checklist_types_updated_at ON public.staff_checklist_types;
+CREATE TRIGGER trg_staff_checklist_types_updated_at
+  BEFORE UPDATE ON public.staff_checklist_types
+  FOR EACH ROW EXECUTE FUNCTION public.sm_set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.staff_checklist_status (
+  area_level  TEXT NOT NULL CHECK (area_level IN ('Province', 'District', 'SubDistrict')),
+  area_id     TEXT NOT NULL,
+  type_id     TEXT NOT NULL REFERENCES public.staff_checklist_types(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  is_complete BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_by  TEXT NOT NULL DEFAULT 'system',
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (area_level, area_id, type_id)
+);
+
+COMMENT ON TABLE public.staff_checklist_status IS 'ผลติ๊กว่าแต่ละ Y (Province) / Z (District) / R (SubDistrict) มีพนักงานครบในแต่ละประเภทหรือไม่';
+CREATE INDEX IF NOT EXISTS idx_staff_checklist_status_type ON public.staff_checklist_status(type_id);
+
 -- ============================================================================
 -- 4. ทะเบียนราษฎร์และข้อมูลนักเรียน/ประชากร (Population & ID Card)
 -- ============================================================================
@@ -783,9 +816,8 @@ SELECT
   d.prov_id,
   COALESCE(ft.cols_count, 1) AS cols_count,
   CASE WHEN COALESCE(ft.cols_count, 1) = 2 THEN fr.val1 + fr.val2 ELSE fr.val1 END AS budget_amount,
-  CASE WHEN COALESCE(ft.cols_count, 1) = 2 THEN 0 ELSE fr.val2 END AS expense_amount,
-  (CASE WHEN COALESCE(ft.cols_count, 1) = 2 THEN fr.val1 + fr.val2 ELSE fr.val1 END)
-  - (CASE WHEN COALESCE(ft.cols_count, 1) = 2 THEN 0 ELSE fr.val2 END) AS net_balance,
+  0::NUMERIC AS expense_amount,  -- ระบบบันทึกเฉพาะรายรับ ไม่มีรายจ่าย
+  (CASE WHEN COALESCE(ft.cols_count, 1) = 2 THEN fr.val1 + fr.val2 ELSE fr.val1 END) AS net_balance,
   fr.updated_by,
   fr.updated_at
 FROM public.finance_records fr
@@ -808,6 +840,8 @@ ALTER TABLE public.villages             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.role_permissions     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.users                ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tugas_list           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.staff_checklist_types  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.staff_checklist_status ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.population           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pop_groups           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pop_group_members    ENABLE ROW LEVEL SECURITY;
@@ -904,6 +938,57 @@ DROP POLICY IF EXISTS "Allow central write tugas_list" ON public.tugas_list;
 CREATE POLICY "Allow central write tugas_list"
   ON public.tugas_list FOR ALL TO authenticated
   USING (public.is_sm_admin_or_central()) WITH CHECK (public.is_sm_admin_or_central());
+
+-- Policies สำหรับเช็กลิสต์พนักงาน: ทุกคนอ่านได้ / เฉพาะส่วนกลางจัดการประเภท / ติ๊กได้เฉพาะพื้นที่ในขอบเขตตัวเอง
+CREATE OR REPLACE FUNCTION public.sm_can_edit_staff_area(p_level TEXT, p_area_id TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.users u
+    WHERE u.auth_user_id = auth.uid()
+      AND u.role <> 'Viewer'
+      AND (
+        u.level = 'Central'
+        OR (u.level = 'Province' AND (
+              (p_level = 'Province' AND p_area_id = u.area_id)
+           OR (p_level = 'District' AND EXISTS (
+                 SELECT 1 FROM public.districts d WHERE d.id = p_area_id AND d.prov_id = u.area_id))
+           OR (p_level = 'SubDistrict' AND EXISTS (
+                 SELECT 1 FROM public.sub_districts sd JOIN public.districts d ON d.id = sd.dist_id
+                 WHERE sd.id = p_area_id AND d.prov_id = u.area_id))
+        ))
+        OR (u.level = 'District' AND (
+              (p_level = 'District' AND p_area_id = u.area_id)
+           OR (p_level = 'SubDistrict' AND EXISTS (
+                 SELECT 1 FROM public.sub_districts sd WHERE sd.id = p_area_id AND sd.dist_id = u.area_id))
+        ))
+        OR (u.level = 'SubDistrict' AND p_level = 'SubDistrict' AND p_area_id = u.area_id)
+      )
+  );
+$$;
+
+DROP POLICY IF EXISTS "Allow authenticated read staff_checklist_types" ON public.staff_checklist_types;
+CREATE POLICY "Allow authenticated read staff_checklist_types"
+  ON public.staff_checklist_types FOR SELECT TO authenticated USING (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow central write staff_checklist_types" ON public.staff_checklist_types;
+CREATE POLICY "Allow central write staff_checklist_types"
+  ON public.staff_checklist_types FOR ALL TO authenticated
+  USING (public.is_sm_central()) WITH CHECK (public.is_sm_central());
+
+DROP POLICY IF EXISTS "Allow authenticated read staff_checklist_status" ON public.staff_checklist_status;
+CREATE POLICY "Allow authenticated read staff_checklist_status"
+  ON public.staff_checklist_status FOR SELECT TO authenticated USING (public.is_sm_user());
+
+DROP POLICY IF EXISTS "Allow scoped write staff_checklist_status" ON public.staff_checklist_status;
+CREATE POLICY "Allow scoped write staff_checklist_status"
+  ON public.staff_checklist_status FOR ALL TO authenticated
+  USING (public.sm_can_edit_staff_area(area_level, area_id))
+  WITH CHECK (public.sm_can_edit_staff_area(area_level, area_id));
 
 DROP POLICY IF EXISTS "Allow authenticated read role_permissions" ON public.role_permissions;
 CREATE POLICY "Allow authenticated read role_permissions"
@@ -1031,6 +1116,13 @@ INSERT INTO public.tugas_list (id, name, number) VALUES
   ('T5', 'Bendahari', '5')
 ON CONFLICT DO NOTHING;
 
+-- 10.3.1 ประเภทพนักงานสำหรับเช็กลิสต์ความครบถ้วน (ส่วนกลางเพิ่มเองได้ภายหลัง)
+INSERT INTO public.staff_checklist_types (id, name, sort_order) VALUES
+  ('SC1', 'Pengerusi', 1),
+  ('SC2', 'Setiausaha', 2),
+  ('SC3', 'Bendahari', 3)
+ON CONFLICT DO NOTHING;
+
 -- 10.4 ประเภทและปีงบประมาณ (พ.ศ.)
 INSERT INTO public.finance_types (id, name, cols_count) VALUES
   ('FT1', 'Belanjawanpada', 1),
@@ -1111,7 +1203,7 @@ INSERT INTO public.pop_group_members (group_id, member_uuid) VALUES
 ON CONFLICT (group_id, member_uuid) DO NOTHING;
 
 INSERT INTO public.finance_records (record_id, year, month, type, subdistrict, val1, val2, updated_by) VALUES
-  ('FR1001', ((EXTRACT(YEAR FROM NOW())::INT + 543))::TEXT, TO_CHAR(NOW(), 'MM'), 'Belanjawanpada', 'Mukim Yarom', 25000.00, 8500.00, 'system'),
+  ('FR1001', ((EXTRACT(YEAR FROM NOW())::INT + 543))::TEXT, TO_CHAR(NOW(), 'MM'), 'Belanjawanpada', 'Mukim Yarom', 25000.00, 0.00, 'system'),
   ('FR1002', ((EXTRACT(YEAR FROM NOW())::INT + 543))::TEXT, TO_CHAR(NOW(), 'MM'), 'Rahmat/Dana', 'Mukim Tano Maero', 12000.00, 6000.00, 'system')
 ON CONFLICT DO NOTHING;
 
