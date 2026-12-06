@@ -192,7 +192,7 @@ export function LoginView({ setupRequired, onAuthenticated, onNotify }: LoginVie
             <GraduationCap className="w-12 h-12 text-white drop-shadow-sm" />
           </div>
           <span className="text-4xl xl:text-5xl font-extrabold tracking-tight text-white drop-shadow-sm">
-            SM-Smart
+            SPO-Smart
           </span>
         </div>
       </section>
