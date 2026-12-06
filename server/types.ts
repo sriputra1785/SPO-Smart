@@ -75,6 +75,19 @@ export interface TugasItem {
   number: string;
 }
 
+export interface StaffChecklistType {
+  id: string;
+  name: string;
+  sortOrder: number;
+}
+
+export interface StaffChecklistStatus {
+  areaLevel: 'Province' | 'District' | 'SubDistrict';
+  areaId: string;
+  typeId: string;
+  isComplete: boolean;
+}
+
 export interface PopulationRecord {
   uuid: string;
   idCard: string;
@@ -158,6 +171,8 @@ export interface DatabaseSchema {
   subDistricts: SubDistrictItem[];
   villages: VillageItem[];
   tugasList: TugasItem[];
+  staffChecklistTypes: StaffChecklistType[];
+  staffChecklistStatus: StaffChecklistStatus[];
   population: PopulationRecord[];
   popGroups: PopGroup[];
   popGroupMembers: PopGroupMember[];
