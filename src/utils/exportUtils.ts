@@ -66,8 +66,6 @@ export function exportSummaryToExcel(params: {
     ['Tarikh Dijana', generatedAt],
     [],
     ['Jumlah Pendapatan', params.totalIncome],
-    ['Jumlah Perbelanjaan', params.totalExpense],
-    ['Baki Bersih', params.totalIncome - params.totalExpense],
     [],
     ['Tarikh', 'Perincian / Tujuan', 'Jenis Akaun', 'Jumlah'],
     ...params.financeRows.map((tx) => [
