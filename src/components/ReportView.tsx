@@ -603,29 +603,17 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
               </div>
 
               <div className="p-5 space-y-5">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 gap-4">
                   <div className="bg-emerald-50/60 rounded-xl p-4 border border-emerald-200/60">
                     <div className="text-xs font-semibold text-emerald-800">Jumlah Pendapatan</div>
                     <div className="text-lg font-bold text-emerald-700 font-mono tabular-nums mt-1">
                       Rp {financeTotals.income.toLocaleString('id-ID')}
                     </div>
                   </div>
-                  <div className="bg-red-50/60 rounded-xl p-4 border border-red-200/60">
-                    <div className="text-xs font-semibold text-red-800">Jumlah Perbelanjaan</div>
-                    <div className="text-lg font-bold text-red-700 font-mono tabular-nums mt-1">
-                      Rp {financeTotals.expense.toLocaleString('id-ID')}
-                    </div>
-                  </div>
                   <div className="bg-blue-50/60 rounded-xl p-4 border border-blue-200/60">
                     <div className="text-xs font-semibold text-blue-800">Bilangan Transaksi</div>
                     <div className="text-lg font-bold text-blue-700 font-mono tabular-nums mt-1">
                       {financeTotals.count.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="bg-indigo-50/60 rounded-xl p-4 border border-indigo-200/60">
-                    <div className="text-xs font-semibold text-indigo-800">Baki Bersih</div>
-                    <div className="text-lg font-bold text-indigo-700 font-mono tabular-nums mt-1">
-                      Rp {financeTotals.balance.toLocaleString('id-ID')}
                     </div>
                   </div>
                 </div>
