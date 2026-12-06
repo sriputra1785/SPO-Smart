@@ -312,25 +312,27 @@ export async function sbLoginUser(
       throw new Error('Nama pengguna atau kata laluan salah');
     }
 
-    const syntheticEmail = toSyntheticAuthEmail(cleanUser);
-    const { data: signUpData, error: signUpErr } = await sb.auth.signUp({
-      email: syntheticEmail,
-      password,
-      options: { data: { username: cleanUser } },
-    });
-    if (signUpErr) throw new Error(signUpErr.message);
-    if (!signUpData.session || !signUpData.user) {
-      throw new Error(
-        'Sila matikan "Confirm email" dalam Supabase Auth (Authentication → Providers → Email) untuk log masuk.',
-      );
-    }
-    const { data: linked, error: linkErr } = await sb.rpc('sm_link_legacy_user', {
+    // สร้างบัญชี Auth ฝั่งฐานข้อมูล (ไม่ผ่านการตรวจอีเมลของ Supabase เพราะโดเมน .local ถูกปฏิเสธ)
+    const { data: provisioned, error: provErr } = await sb.rpc('sm_provision_legacy_auth', {
       p_username: cleanUser,
       p_password: password,
     });
-    if (linkErr || !linked) {
-      await sb.auth.signOut();
-      throw new Error('Gagal memautkan akaun pengguna.');
+    if (provErr) {
+      const m = provErr.message.toLowerCase();
+      if (m.includes('sm_provision_legacy_auth') || m.includes('could not find the function')) {
+        throw new Error('Sila jalankan supabase/patch_legacy_login.sql di Supabase SQL Editor dahulu.');
+      }
+      throw new Error(provErr.message);
+    }
+    const syntheticEmail = String(provisioned || '').trim();
+    if (!syntheticEmail) throw new Error('Nama pengguna atau kata laluan salah');
+
+    const { data: signUpData, error: signUpErr } = await sb.auth.signInWithPassword({
+      email: syntheticEmail,
+      password,
+    });
+    if (signUpErr || !signUpData.session || !signUpData.user) {
+      throw new Error('Gagal log masuk selepas mencipta akaun. Sila cuba lagi.');
     }
 
     const { data: userRow, error: uErr } = await sb
@@ -2094,4 +2096,3 @@ export async function sbClearScopedData(payload: ClearDataPayload): Promise<Clea
     deletedLogs,
   };
 }
-
