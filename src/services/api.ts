@@ -43,7 +43,10 @@ import {
   sbFetchPopGroups,
   sbFetchPopulationList,
   sbFetchSettingsData,
+  sbCancelLogin2FA,
   sbLoginUser,
+  sbResendLogin2FA,
+  sbVerifyLogin2FA,
   sbManagePopGroup,
   sbRemoveGroupMember,
   sbSaveFinanceRecords,
@@ -167,6 +170,41 @@ export function loginUser(
     method: 'POST',
     body: JSON.stringify({ username, password }),
   });
+}
+
+/** ยืนยันรหัส 2FA ที่ส่งเข้า Telegram (แอดมินส่วนกลาง) */
+export function verifyLogin2FA(
+  username: string,
+  code: string,
+): Promise<{ success: boolean; user: UserProfile; token: string }> {
+  if (isDirectSupabaseMode()) {
+    return sbVerifyLogin2FA(code);
+  }
+  return requestJson('/api/auth/verify-2fa', {
+    method: 'POST',
+    body: JSON.stringify({ username, code }),
+  });
+}
+
+/** ขอรหัส 2FA ใหม่ (โหมด Server ให้ล็อกอินใหม่เพื่อรับรหัสใหม่) */
+export function resendLogin2FA(
+  username: string,
+  password: string,
+): Promise<{ success: boolean; message: string }> {
+  if (isDirectSupabaseMode()) {
+    return sbResendLogin2FA();
+  }
+  return requestJson<{ success: boolean }>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+  }).then(() => ({ success: true, message: 'Kod baharu telah dihantar ke Telegram.' }));
+}
+
+/** ยกเลิกขั้นตอนยืนยัน 2FA */
+export function cancelLogin2FA(): void {
+  if (isDirectSupabaseMode()) {
+    void sbCancelLogin2FA();
+  }
 }
 
 // ============================================================================
@@ -542,4 +580,3 @@ export function clearScopedData(payload: ClearDataPayload): Promise<ClearDataRes
     body: JSON.stringify(payload),
   });
 }
-
