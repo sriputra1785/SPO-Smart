@@ -69,9 +69,9 @@ const DB_FILE_PATH = path.join(DATA_DIR, 'sm-smart-db.json');
 
 /** สิทธิ์เมนูเริ่มต้นของแต่ละบทบาท (Default Menu Permissions by Role) */
 export const DEFAULT_ROLE_PERMISSIONS: Record<string, MenuPermissions> = {
-  Admin: { population: true, idcard: true, grouping: true, finance: true, ems: true, report: true },
-  Officer: { population: true, idcard: true, grouping: true, finance: true, ems: true, report: true },
-  Viewer: { population: false, idcard: false, grouping: false, finance: false, ems: false, report: true },
+  Admin: { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, report: true },
+  Officer: { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, report: true },
+  Viewer: { population: false, idcard: false, grouping: false, finance: false, ems: false, ebudget: false, report: true },
 };
 
 // ============================================================================

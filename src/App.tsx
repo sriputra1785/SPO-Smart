@@ -22,6 +22,7 @@ import {
   CreditCard,
   FolderKanban,
   GraduationCap,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -29,6 +30,7 @@ import {
 } from 'lucide-react';
 import { ConfirmModal } from './components/ConfirmModal';
 import { DashboardView } from './components/DashboardView';
+import { EBudgetView } from './components/EBudgetView';
 import { FinanceView } from './components/FinanceView';
 import { IDCardView } from './components/IDCardView';
 import { LoginView } from './components/LoginView';
@@ -133,10 +135,10 @@ export default function App() {
    */
   const effectivePermissions: MenuPermissions = useMemo(() => {
     if (!currentUser) {
-      return { population: false, idcard: false, grouping: false, finance: false, ems: false, report: false };
+      return { population: false, idcard: false, grouping: false, finance: false, ems: false, ebudget: false, report: false };
     }
     if (currentUser.role === 'Admin') {
-      return { population: true, idcard: true, grouping: true, finance: true, ems: true, report: true };
+      return { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, report: true };
     }
     const roleDefault = rolePermissions[currentUser.role];
     const userPerm = currentUser.menuPermissions;
@@ -146,6 +148,7 @@ export default function App() {
       grouping: userPerm?.grouping ?? roleDefault?.grouping ?? false,
       finance: userPerm?.finance ?? roleDefault?.finance ?? false,
       ems: userPerm?.ems ?? roleDefault?.ems ?? true,
+      ebudget: userPerm?.ebudget ?? roleDefault?.ebudget ?? true,
       report: userPerm?.report ?? roleDefault?.report ?? true,
     };
   }, [currentUser, rolePermissions]);
@@ -237,6 +240,14 @@ export default function App() {
         visible: effectivePermissions.ems,
         iconColor: 'text-indigo-500',
         activeBg: 'from-indigo-500 to-violet-500',
+      },
+      {
+        id: 'ebudget',
+        label: 'E-Budget',
+        icon: Landmark,
+        visible: effectivePermissions.ebudget,
+        iconColor: 'text-cyan-600',
+        activeBg: 'from-cyan-500 to-sky-500',
       },
       {
         id: 'report',
@@ -426,6 +437,7 @@ export default function App() {
         {activePage === 'main' && (
           <DashboardView
             currentUser={currentUser}
+            showEBudget={effectivePermissions.ebudget}
             onNavigateTab={(tab) => setActivePage(tab)}
             onDataLoaded={handleDashboardDataLoaded}
             onNotify={notify}
@@ -450,6 +462,10 @@ export default function App() {
 
         {activePage === 'ems' && effectivePermissions.ems && (
           <MeetingView currentUser={currentUser} onNotify={notify} />
+        )}
+
+        {activePage === 'ebudget' && effectivePermissions.ebudget && (
+          <EBudgetView currentUser={currentUser} onNotify={notify} />
         )}
 
         {activePage === 'report' && effectivePermissions.report && (

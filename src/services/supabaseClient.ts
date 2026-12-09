@@ -17,6 +17,8 @@ import type {
   DashboardData,
   DataBackupBundle,
   DistrictItem,
+  EBudgetData,
+  EBudgetQuarter,
   FinanceIncomeRow,
   FinanceReportRow,
   FinanceType,
@@ -40,9 +42,9 @@ import type {
 } from '../types';
 
 const DEFAULT_ROLE_PERMISSIONS: Record<string, MenuPermissions> = {
-  Admin: { population: true, idcard: true, grouping: true, finance: true, ems: true, report: true },
-  Officer: { population: true, idcard: true, grouping: true, finance: true, ems: true, report: true },
-  Viewer: { population: false, idcard: false, grouping: false, finance: false, ems: false, report: true },
+  Admin: { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, report: true },
+  Officer: { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, report: true },
+  Viewer: { population: false, idcard: false, grouping: false, finance: false, ems: false, ebudget: false, report: true },
 };
 
 const ALL_CHECKLIST_LEVELS: StaffChecklistLevel[] = ['Province', 'District', 'SubDistrict'];
@@ -141,6 +143,7 @@ function mapUserProfile(row: Record<string, unknown>): UserProfile {
       grouping: rawPerms.grouping ?? fallback.grouping,
       finance: rawPerms.finance ?? fallback.finance,
       ems: rawPerms.ems ?? (fallback as any).ems ?? true,
+      ebudget: rawPerms.ebudget ?? fallback.ebudget ?? true,
       report: rawPerms.report ?? fallback.report,
     },
   };
@@ -1777,6 +1780,7 @@ export async function sbFetchMenuPermissions(): Promise<Record<string, MenuPermi
       idcard: Boolean(r.idcard),
       grouping: Boolean(r.grouping),
       finance: Boolean(r.finance),
+      ebudget: r.ebudget === undefined || r.ebudget === null ? true : Boolean(r.ebudget),
       report: Boolean(r.report),
     };
   }
@@ -1793,6 +1797,7 @@ export async function sbSaveMenuPermissions(
     idcard: Boolean(p.idcard),
     grouping: Boolean(p.grouping),
     finance: Boolean(p.finance),
+    ebudget: p.ebudget !== false,
     report: Boolean(p.report),
   }));
   if (rows.length > 0) {
@@ -2530,4 +2535,205 @@ export async function sbDeleteMeeting(id: string): Promise<{ success: boolean; m
   const { error } = await sb.from('meetings').delete().eq('id', id);
   if (error) return { success: false, message: error.message };
   return { success: true, message: 'Rekod mesyuarat dipadam' };
+}
+
+
+// ============================================================================
+// E-BUDGET — ระบบงบประมาณ (ตาราง eb_*)
+// ============================================================================
+
+type EBResult = { success: boolean; message: string };
+
+/** แปลงรหัสข้อผิดพลาด PostgreSQL เป็นข้อความที่ผู้ใช้เข้าใจ */
+function ebError(error: { code?: string; message: string }, fallbackUse = 'rekod lain'): Error {
+  if (error.code === '23503') {
+    return new Error(`Data ini masih digunakan oleh ${fallbackUse}. Sila padam/ubah rekod berkaitan dahulu.`);
+  }
+  if (error.code === '23505') return new Error('Data ini sudah wujud dalam sistem.');
+  if (error.code === '42501') return new Error('Anda tidak mempunyai kebenaran untuk tindakan ini.');
+  return new Error(error.message);
+}
+
+/** ดึงข้อมูลทั้งหมดแบบแบ่งหน้า (Supabase จำกัด 1,000 แถวต่อคำขอ) */
+async function ebFetchAll<T>(
+  build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const page = 1000;
+  const out: T[] = [];
+  for (let from = 0; ; from += page) {
+    const { data, error } = await build(from, from + page - 1);
+    if (error) throw new Error(error.message);
+    const rows = data || [];
+    out.push(...rows);
+    if (rows.length < page) break;
+  }
+  return out;
+}
+
+export async function sbEBFetchData(): Promise<EBudgetData> {
+  const { sb } = await requireActiveUser();
+  const [types, categories, income, expenses] = await Promise.all([
+    ebFetchAll<Record<string, unknown>>((a, b) =>
+      sb.from('eb_budget_types').select('*').order('sort_order').order('name').range(a, b),
+    ),
+    ebFetchAll<Record<string, unknown>>((a, b) =>
+      sb.from('eb_categories').select('*').order('budget_type').order('item_name').range(a, b),
+    ),
+    ebFetchAll<Record<string, unknown>>((a, b) => sb.from('eb_income').select('*').order('id').range(a, b)),
+    ebFetchAll<Record<string, unknown>>((a, b) =>
+      sb.from('eb_expenses').select('*').order('id', { ascending: false }).range(a, b),
+    ),
+  ]);
+
+  return {
+    types: types.map((r) => String(r.name)),
+    categories: categories.map((r) => ({
+      id: String(r.id),
+      budgetType: String(r.budget_type),
+      item: String(r.item_name),
+    })),
+    income: income.map((r) => ({
+      id: String(r.id),
+      budgetType: String(r.budget_type),
+      item: String(r.item),
+      allocated: Number(r.allocated) || 0,
+      updatedAt: r.updated_at ? String(r.updated_at) : '',
+      user: String(r.created_by || ''),
+    })),
+    expenses: expenses.map((r) => ({
+      id: String(r.id),
+      budgetType: String(r.budget_type),
+      item: String(r.item),
+      amount: Number(r.amount) || 0,
+      quarter: (Number(r.quarter) || 1) as EBudgetQuarter,
+      updatedAt: r.updated_at ? String(r.updated_at) : '',
+      user: String(r.created_by || ''),
+    })),
+  };
+}
+
+export async function sbEBSaveIncome(payload: {
+  id?: string;
+  budgetType: string;
+  item: string;
+  allocated: number;
+}): Promise<EBResult> {
+  const { sb, user } = await requireActiveUser();
+  if (!payload.budgetType || !payload.item) throw new Error('Sila pilih kategori dan item bajet.');
+  const allocated = Number(payload.allocated);
+  if (!Number.isFinite(allocated) || allocated < 0) throw new Error('Jumlah peruntukan tidak sah.');
+  const row = {
+    budget_type: payload.budgetType,
+    item: payload.item,
+    allocated,
+    created_by: user.name,
+  };
+  const q = payload.id
+    ? sb.from('eb_income').update(row).eq('id', Number(payload.id))
+    : sb.from('eb_income').insert(row);
+  const { error } = await q;
+  if (error) throw ebError(error);
+  await writeActivityLog(sb, user.username, 'EBUDGET_INCOME', user.level, `${payload.budgetType} / ${payload.item}: ${allocated}`);
+  return { success: true, message: 'Peruntukan berjaya disimpan' };
+}
+
+export async function sbEBDeleteIncome(id: string): Promise<EBResult> {
+  const { sb, user } = await requireActiveUser();
+  const { error } = await sb.from('eb_income').delete().eq('id', Number(id));
+  if (error) throw ebError(error);
+  await writeActivityLog(sb, user.username, 'EBUDGET_INCOME_DELETE', user.level, `ID ${id}`);
+  return { success: true, message: 'Peruntukan berjaya dipadam' };
+}
+
+export async function sbEBSaveExpense(payload: {
+  id?: string;
+  budgetType: string;
+  item: string;
+  amount: number;
+  quarter: EBudgetQuarter;
+}): Promise<EBResult> {
+  const { sb, user } = await requireActiveUser();
+  if (!payload.budgetType || !payload.item) throw new Error('Sila pilih kategori dan item bajet.');
+  const amount = Number(payload.amount);
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error('Jumlah perbelanjaan mesti lebih daripada 0.');
+  const base = { budget_type: payload.budgetType, item: payload.item, amount, quarter: payload.quarter };
+  const q = payload.id
+    ? sb.from('eb_expenses').update(base).eq('id', Number(payload.id))
+    : sb.from('eb_expenses').insert({ ...base, created_by: user.name });
+  const { error } = await q;
+  if (error) throw ebError(error);
+  await writeActivityLog(sb, user.username, 'EBUDGET_EXPENSE', user.level, `${payload.budgetType} / ${payload.item}: ${amount}`);
+  return { success: true, message: payload.id ? 'Perbelanjaan berjaya dikemas kini' : 'Perbelanjaan berjaya disimpan' };
+}
+
+export async function sbEBDeleteExpense(id: string): Promise<EBResult> {
+  const { sb, user } = await requireActiveUser();
+  const { error } = await sb.from('eb_expenses').delete().eq('id', Number(id));
+  if (error) throw ebError(error);
+  await writeActivityLog(sb, user.username, 'EBUDGET_EXPENSE_DELETE', user.level, `ID ${id}`);
+  return { success: true, message: 'Perbelanjaan berjaya dipadam' };
+}
+
+export async function sbEBSaveType(payload: {
+  action: 'add' | 'rename' | 'delete';
+  name: string;
+  newName?: string;
+}): Promise<EBResult> {
+  const { sb, user } = await requireActiveUser();
+  const name = payload.name.trim();
+  if (!name) throw new Error('Nama kategori diperlukan.');
+
+  if (payload.action === 'add') {
+    const { data: last } = await sb
+      .from('eb_budget_types')
+      .select('sort_order')
+      .order('sort_order', { ascending: false })
+      .limit(1);
+    const next = (Number(last?.[0]?.sort_order) || 0) + 1;
+    const { error } = await sb.from('eb_budget_types').insert({ name, sort_order: next });
+    if (error) throw ebError(error);
+    await writeActivityLog(sb, user.username, 'EBUDGET_TYPE_ADD', user.level, name);
+    return { success: true, message: 'Kategori berjaya ditambah' };
+  }
+  if (payload.action === 'rename') {
+    const newName = (payload.newName || '').trim();
+    if (!newName) throw new Error('Nama baharu diperlukan.');
+    const { error } = await sb.from('eb_budget_types').update({ name: newName }).eq('name', name);
+    if (error) throw ebError(error);
+    await writeActivityLog(sb, user.username, 'EBUDGET_TYPE_RENAME', user.level, `${name} -> ${newName}`);
+    return { success: true, message: 'Nama kategori berjaya dikemas kini' };
+  }
+  const { error } = await sb.from('eb_budget_types').delete().eq('name', name);
+  if (error) throw ebError(error, 'rekod peruntukan/perbelanjaan');
+  await writeActivityLog(sb, user.username, 'EBUDGET_TYPE_DELETE', user.level, name);
+  return { success: true, message: 'Kategori berjaya dipadam' };
+}
+
+export async function sbEBSaveCategory(payload: {
+  action: 'add' | 'edit' | 'delete';
+  id?: string;
+  budgetType?: string;
+  item?: string;
+}): Promise<EBResult> {
+  const { sb, user } = await requireActiveUser();
+
+  if (payload.action === 'delete') {
+    const { error } = await sb.from('eb_categories').delete().eq('id', Number(payload.id));
+    if (error) throw ebError(error, 'rekod peruntukan/perbelanjaan');
+    await writeActivityLog(sb, user.username, 'EBUDGET_ITEM_DELETE', user.level, `ID ${payload.id}`);
+    return { success: true, message: 'Item berjaya dipadam' };
+  }
+
+  const budgetType = (payload.budgetType || '').trim();
+  const item = (payload.item || '').trim();
+  if (!budgetType || !item) throw new Error('Sila pilih kategori dan isi nama item.');
+
+  const q =
+    payload.action === 'edit'
+      ? sb.from('eb_categories').update({ budget_type: budgetType, item_name: item }).eq('id', Number(payload.id))
+      : sb.from('eb_categories').insert({ budget_type: budgetType, item_name: item });
+  const { error } = await q;
+  if (error) throw ebError(error);
+  await writeActivityLog(sb, user.username, 'EBUDGET_ITEM_SAVE', user.level, `${budgetType} / ${item}`);
+  return { success: true, message: payload.action === 'edit' ? 'Item berjaya dikemas kini' : 'Item berjaya ditambah' };
 }

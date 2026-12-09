@@ -14,6 +14,8 @@ import type {
   ClearDataResult,
   DashboardData,
   DataBackupBundle,
+  EBudgetData,
+  EBudgetQuarter,
   FinanceReportRow,
   FinanceType,
   FinanceYear,
@@ -78,6 +80,13 @@ import {
   sbFetchMeetings,
   sbSaveMeeting,
   sbDeleteMeeting,
+  sbEBDeleteExpense,
+  sbEBDeleteIncome,
+  sbEBFetchData,
+  sbEBSaveCategory,
+  sbEBSaveExpense,
+  sbEBSaveIncome,
+  sbEBSaveType,
 } from './supabaseClient';
 
 /** ตัวแปรเก็บ Bearer Token ใน Memory (ไม่เก็บใน localStorage เพื่อความปลอดภัย) */
@@ -646,6 +655,73 @@ export function deleteMeeting(id: string): Promise<{ success: boolean; message: 
     return sbDeleteMeeting(id);
   }
   return requestJson(`/api/meetings/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+// ----------------------------------------------------------------------------
+// E-Budget — ระบบงบประมาณ (รองรับเฉพาะโหมด GitHub Pages + Supabase)
+// ----------------------------------------------------------------------------
+
+function requireEBudgetMode(): void {
+  if (!isDirectSupabaseMode()) {
+    throw new Error(
+      'E-Budget memerlukan mod GitHub Pages + Supabase (tetapkan VITE_STATIC_SUPABASE=true atau deploy ke GitHub Pages).',
+    );
+  }
+}
+
+export async function fetchEBudgetData(): Promise<EBudgetData> {
+  requireEBudgetMode();
+  return sbEBFetchData();
+}
+
+export async function saveEBudgetIncome(payload: {
+  id?: string;
+  budgetType: string;
+  item: string;
+  allocated: number;
+}): Promise<{ success: boolean; message: string }> {
+  requireEBudgetMode();
+  return sbEBSaveIncome(payload);
+}
+
+export async function deleteEBudgetIncome(id: string): Promise<{ success: boolean; message: string }> {
+  requireEBudgetMode();
+  return sbEBDeleteIncome(id);
+}
+
+export async function saveEBudgetExpense(payload: {
+  id?: string;
+  budgetType: string;
+  item: string;
+  amount: number;
+  quarter: EBudgetQuarter;
+}): Promise<{ success: boolean; message: string }> {
+  requireEBudgetMode();
+  return sbEBSaveExpense(payload);
+}
+
+export async function deleteEBudgetExpense(id: string): Promise<{ success: boolean; message: string }> {
+  requireEBudgetMode();
+  return sbEBDeleteExpense(id);
+}
+
+export async function saveEBudgetType(payload: {
+  action: 'add' | 'rename' | 'delete';
+  name: string;
+  newName?: string;
+}): Promise<{ success: boolean; message: string }> {
+  requireEBudgetMode();
+  return sbEBSaveType(payload);
+}
+
+export async function saveEBudgetCategory(payload: {
+  action: 'add' | 'edit' | 'delete';
+  id?: string;
+  budgetType?: string;
+  item?: string;
+}): Promise<{ success: boolean; message: string }> {
+  requireEBudgetMode();
+  return sbEBSaveCategory(payload);
 }
 
 export function fetchNotificationConfig(level = 'Central'): Promise<NotificationConfig> {

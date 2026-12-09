@@ -14,6 +14,7 @@ export interface MenuPermissions {
   grouping: boolean;
   finance: boolean;
   ems: boolean;
+  ebudget?: boolean;
   report: boolean;
 }
 

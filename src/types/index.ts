@@ -8,7 +8,7 @@
 
 export type AreaLevel = 'Central' | 'Province' | 'District' | 'SubDistrict' | 'Village';
 
-export type DashboardTab = 'main' | 'population' | 'idcard' | 'grouping' | 'finance' | 'ems' | 'report';
+export type DashboardTab = 'main' | 'population' | 'idcard' | 'grouping' | 'finance' | 'ems' | 'ebudget' | 'report';
 
 export interface MenuPermissions {
   population: boolean;
@@ -16,6 +16,7 @@ export interface MenuPermissions {
   grouping: boolean;
   finance: boolean;
   ems: boolean;
+  ebudget: boolean;
   report: boolean;
 }
 
@@ -368,3 +369,67 @@ export interface MeetingDashboardData {
   typeRoles: MeetingTypeRole[];
 }
 
+
+
+// ----------------------------------------------------------------------------
+// E-Budget — ระบบงบประมาณ (ย้ายจาก Google Apps Script)
+// ----------------------------------------------------------------------------
+
+export type EBudgetQuarter = 1 | 2 | 3 | 4;
+
+export interface EBudgetCategory {
+  id: string;
+  budgetType: string;
+  item: string;
+}
+
+export interface EBudgetIncomeRow {
+  id: string;
+  budgetType: string;
+  item: string;
+  allocated: number;
+  updatedAt: string;
+  user: string;
+}
+
+export interface EBudgetExpenseRow {
+  id: string;
+  budgetType: string;
+  item: string;
+  amount: number;
+  quarter: EBudgetQuarter;
+  updatedAt: string;
+  user: string;
+}
+
+/** ข้อมูลดิบทั้งหมดของ E-Budget (แดชบอร์ดและรายงานคำนวณฝั่ง Client จากชุดนี้) */
+export interface EBudgetData {
+  types: string[];
+  categories: EBudgetCategory[];
+  income: EBudgetIncomeRow[];
+  expenses: EBudgetExpenseRow[];
+}
+
+export interface EBudgetTypeSummary {
+  type: string;
+  received: number;
+  spent: number;
+}
+
+export interface EBudgetSummary {
+  totalReceived: number;
+  totalSpent: number;
+  byType: EBudgetTypeSummary[];
+}
+
+export interface EBudgetReportRow {
+  budgetType: string;
+  item: string;
+  allocated: number;
+  q1: number;
+  q2: number;
+  q3: number;
+  q4: number;
+  totalSpent: number;
+  remaining: number;
+}
