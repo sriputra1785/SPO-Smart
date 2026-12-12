@@ -25,11 +25,13 @@ import {
   Landmark,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Settings,
   Users,
 } from 'lucide-react';
 import { ConfirmModal } from './components/ConfirmModal';
 import { DashboardView } from './components/DashboardView';
+import { EAreaView } from './components/EAreaView';
 import { EBudgetView } from './components/EBudgetView';
 import { FinanceView } from './components/FinanceView';
 import { IDCardView } from './components/IDCardView';
@@ -135,10 +137,10 @@ export default function App() {
    */
   const effectivePermissions: MenuPermissions = useMemo(() => {
     if (!currentUser) {
-      return { population: false, idcard: false, grouping: false, finance: false, ems: false, ebudget: false, report: false };
+      return { population: false, idcard: false, grouping: false, finance: false, ems: false, ebudget: false, earea: false, report: false };
     }
     if (currentUser.role === 'Admin') {
-      return { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, report: true };
+      return { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, earea: true, report: true };
     }
     const roleDefault = rolePermissions[currentUser.role];
     const userPerm = currentUser.menuPermissions;
@@ -149,6 +151,7 @@ export default function App() {
       finance: userPerm?.finance ?? roleDefault?.finance ?? false,
       ems: userPerm?.ems ?? roleDefault?.ems ?? true,
       ebudget: userPerm?.ebudget ?? roleDefault?.ebudget ?? true,
+      earea: userPerm?.earea ?? roleDefault?.earea ?? true,
       report: userPerm?.report ?? roleDefault?.report ?? true,
     };
   }, [currentUser, rolePermissions]);
@@ -248,6 +251,14 @@ export default function App() {
         visible: effectivePermissions.ebudget,
         iconColor: 'text-cyan-600',
         activeBg: 'from-cyan-500 to-sky-500',
+      },
+      {
+        id: 'earea',
+        label: 'E-Area',
+        icon: MapPin,
+        visible: effectivePermissions.earea,
+        iconColor: 'text-green-600',
+        activeBg: 'from-green-600 to-emerald-500',
       },
       {
         id: 'report',
@@ -466,6 +477,10 @@ export default function App() {
 
         {activePage === 'ebudget' && effectivePermissions.ebudget && (
           <EBudgetView currentUser={currentUser} onNotify={notify} />
+        )}
+
+        {activePage === 'earea' && effectivePermissions.earea && (
+          <EAreaView currentUser={currentUser} onNotify={notify} />
         )}
 
         {activePage === 'report' && effectivePermissions.report && (

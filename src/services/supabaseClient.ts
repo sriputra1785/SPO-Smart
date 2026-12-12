@@ -17,6 +17,14 @@ import type {
   DashboardData,
   DataBackupBundle,
   DistrictItem,
+  EaCategory,
+  EaFieldType,
+  EaMenu,
+  EaMeta,
+  EaQuestion,
+  EaQuestionOption,
+  EaRecord,
+  EaRecordStatus,
   EBudgetData,
   EBudgetQuarter,
   FinanceIncomeRow,
@@ -42,9 +50,9 @@ import type {
 } from '../types';
 
 const DEFAULT_ROLE_PERMISSIONS: Record<string, MenuPermissions> = {
-  Admin: { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, report: true },
-  Officer: { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, report: true },
-  Viewer: { population: false, idcard: false, grouping: false, finance: false, ems: false, ebudget: false, report: true },
+  Admin: { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, earea: true, report: true },
+  Officer: { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, earea: true, report: true },
+  Viewer: { population: false, idcard: false, grouping: false, finance: false, ems: false, ebudget: false, earea: false, report: true },
 };
 
 const ALL_CHECKLIST_LEVELS: StaffChecklistLevel[] = ['Province', 'District', 'SubDistrict'];
@@ -144,6 +152,7 @@ function mapUserProfile(row: Record<string, unknown>): UserProfile {
       finance: rawPerms.finance ?? fallback.finance,
       ems: rawPerms.ems ?? (fallback as any).ems ?? true,
       ebudget: rawPerms.ebudget ?? fallback.ebudget ?? true,
+      earea: rawPerms.earea ?? fallback.earea ?? true,
       report: rawPerms.report ?? fallback.report,
     },
   };
@@ -1781,6 +1790,7 @@ export async function sbFetchMenuPermissions(): Promise<Record<string, MenuPermi
       grouping: Boolean(r.grouping),
       finance: Boolean(r.finance),
       ebudget: r.ebudget === undefined || r.ebudget === null ? true : Boolean(r.ebudget),
+      earea: r.earea === undefined || r.earea === null ? true : Boolean(r.earea),
       report: Boolean(r.report),
     };
   }
@@ -1798,6 +1808,7 @@ export async function sbSaveMenuPermissions(
     grouping: Boolean(p.grouping),
     finance: Boolean(p.finance),
     ebudget: p.ebudget !== false,
+    earea: p.earea !== false,
     report: Boolean(p.report),
   }));
   if (rows.length > 0) {
@@ -2736,4 +2747,540 @@ export async function sbEBSaveCategory(payload: {
   if (error) throw ebError(error);
   await writeActivityLog(sb, user.username, 'EBUDGET_ITEM_SAVE', user.level, `${budgetType} / ${item}`);
   return { success: true, message: payload.action === 'edit' ? 'Item berjaya dikemas kini' : 'Item berjaya ditambah' };
+}
+
+
+// ============================================================================
+// E-Area — ระบบบันทึกข้อมูลแบบฟอร์มยืดหยุ่น แยกตามพื้นที่
+// ============================================================================
+
+function slugifyMenu(name: string): string {
+  return String(name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60) || 'menu';
+}
+
+function mapMenu(r: Record<string, unknown>): EaMenu {
+  return {
+    menuId: String(r.menu_id),
+    menuName: String(r.menu_name || ''),
+    menuSlug: String(r.menu_slug || ''),
+    description: String(r.description || ''),
+    icon: String(r.icon || 'folder'),
+    sortOrder: Number(r.sort_order) || 0,
+    status: (r.status as EaMenu['status']) || 'active',
+  };
+}
+
+function mapCategory(r: Record<string, unknown>): EaCategory {
+  return {
+    categoryId: String(r.category_id),
+    menuId: String(r.menu_id),
+    categoryName: String(r.category_name || ''),
+    description: String(r.description || ''),
+    sortOrder: Number(r.sort_order) || 0,
+    status: (r.status as EaCategory['status']) || 'active',
+  };
+}
+
+function mapQuestion(r: Record<string, unknown>, options: EaQuestionOption[] = []): EaQuestion {
+  return {
+    questionId: String(r.question_id),
+    categoryId: String(r.category_id),
+    questionLabel: String(r.question_label || ''),
+    fieldType: (r.field_type as EaFieldType) || 'short_text',
+    description: String(r.description || ''),
+    unit: String(r.unit || ''),
+    isRequired: Boolean(r.is_required),
+    showDashboard: Boolean(r.show_dashboard),
+    aggregation: String(r.aggregation || 'none'),
+    configJson: (r.config_json as Record<string, unknown>) || {},
+    sortOrder: Number(r.sort_order) || 0,
+    status: (r.status as EaQuestion['status']) || 'active',
+    options,
+  };
+}
+
+export async function sbFetchEaMeta(): Promise<EaMeta> {
+  const { sb } = await requireActiveUser();
+
+  const [menusRes, catsRes, qsRes, optsRes, recsRes, provRes, distRes, subRes, vilRes] = await Promise.all([
+    sb.from('ea_menus').select('*').neq('status', 'deleted').order('sort_order'),
+    sb.from('ea_categories').select('*').neq('status', 'deleted').order('sort_order'),
+    sb.from('ea_questions').select('*').neq('status', 'deleted').order('sort_order'),
+    sb.from('ea_question_options').select('*').neq('status', 'deleted').order('sort_order'),
+    sb.from('ea_records').select('record_id, area_level, area_id, menu_id, status'),
+    sb.from('provinces').select('id, name'),
+    sb.from('districts').select('id, prov_id, name'),
+    sb.from('sub_districts').select('id, dist_id, name'),
+    sb.from('villages').select('id, sub_dist_id, name'),
+  ]);
+
+  if (menusRes.error) throw new Error(menusRes.error.message);
+  if (catsRes.error) throw new Error(catsRes.error.message);
+  if (qsRes.error) throw new Error(qsRes.error.message);
+
+  const optsByQ = new Map<string, EaQuestionOption[]>();
+  (optsRes.data || []).forEach((o: Record<string, unknown>) => {
+    const qid = String(o.question_id);
+    if (!optsByQ.has(qid)) optsByQ.set(qid, []);
+    optsByQ.get(qid)!.push({
+      optionId: String(o.option_id),
+      questionId: qid,
+      optionLabel: String(o.option_label || ''),
+      optionValue: String(o.option_value || ''),
+      sortOrder: Number(o.sort_order) || 0,
+    });
+  });
+
+  const cats = (catsRes.data || []).map((r: Record<string, unknown>) => mapCategory(r));
+  const questions = (qsRes.data || []).map((r: Record<string, unknown>) =>
+    mapQuestion(r, optsByQ.get(String(r.question_id)) || []),
+  );
+  const catCount: Record<string, number> = {};
+  const qCount: Record<string, number> = {};
+  cats.forEach((c) => {
+    catCount[c.menuId] = (catCount[c.menuId] || 0) + 1;
+  });
+  const catMenu: Record<string, string> = {};
+  cats.forEach((c) => {
+    catMenu[c.categoryId] = c.menuId;
+  });
+  questions.forEach((q) => {
+    const mid = catMenu[q.categoryId];
+    if (mid) qCount[mid] = (qCount[mid] || 0) + 1;
+  });
+
+  const menus = (menusRes.data || []).map((r: Record<string, unknown>) => {
+    const m = mapMenu(r);
+    m.catCount = catCount[m.menuId] || 0;
+    m.qCount = qCount[m.menuId] || 0;
+    return m;
+  });
+
+  const records = recsRes.data || [];
+  const areaKeys = new Set(records.map((r: Record<string, unknown>) => `${r.area_level}:${r.area_id}`));
+  const pending = records.filter((r: Record<string, unknown>) => r.status === 'submitted').length;
+  const approved = records.filter((r: Record<string, unknown>) => r.status === 'approved').length;
+
+  const areas: EaMeta['areas'] = [];
+  (provRes.data || []).forEach((p: Record<string, unknown>) =>
+    areas.push({ level: 'Province', id: String(p.id), name: String(p.name) }),
+  );
+  (distRes.data || []).forEach((d: Record<string, unknown>) =>
+    areas.push({ level: 'District', id: String(d.id), name: String(d.name), parentId: String(d.prov_id) }),
+  );
+  (subRes.data || []).forEach((s: Record<string, unknown>) =>
+    areas.push({ level: 'SubDistrict', id: String(s.id), name: String(s.name), parentId: String(s.dist_id) }),
+  );
+  (vilRes.data || []).forEach((v: Record<string, unknown>) =>
+    areas.push({ level: 'Village', id: String(v.id), name: String(v.name), parentId: String(v.sub_dist_id) }),
+  );
+
+  const totalAreas = areas.filter((a) => a.level === 'SubDistrict').length || areas.length || 1;
+  const areasWithData = areaKeys.size;
+  const completeness = Math.round((areasWithData / Math.max(totalAreas, 1)) * 100);
+
+  return {
+    menus,
+    categories: cats,
+    questions,
+    areas,
+    summary: {
+      menus: menus.length,
+      questions: questions.length,
+      areasWithData,
+      areasWithoutData: Math.max(0, totalAreas - areasWithData),
+      pending,
+      approved,
+      completeness,
+    },
+  };
+}
+
+export async function sbSaveEaMenu(payload: {
+  menuId?: string;
+  menuName: string;
+  description?: string;
+  icon?: string;
+  status?: 'active' | 'inactive';
+}): Promise<{ success: boolean; message: string }> {
+  const { sb, user } = await requireActiveUser();
+  const name = payload.menuName.trim();
+  if (!name) throw new Error('กรุณากรอกชื่อเมนู');
+
+  if (payload.menuId) {
+    const { error } = await sb
+      .from('ea_menus')
+      .update({
+        menu_name: name,
+        description: payload.description || '',
+        icon: payload.icon || 'folder',
+        status: payload.status || 'active',
+      })
+      .eq('menu_id', payload.menuId);
+    if (error) throw new Error(error.message);
+    await writeActivityLog(sb, user.username, 'EA_MENU_UPDATE', user.level, name);
+    return { success: true, message: 'อัปเดตเมนูเรียบร้อย' };
+  }
+
+  let slug = slugifyMenu(name);
+  const { data: existing } = await sb.from('ea_menus').select('menu_slug').eq('menu_slug', slug).maybeSingle();
+  if (existing) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
+
+  const { data: maxRow } = await sb.from('ea_menus').select('sort_order').order('sort_order', { ascending: false }).limit(1);
+  const sortOrder = ((maxRow?.[0] as { sort_order?: number } | undefined)?.sort_order || 0) + 1;
+
+  const { error } = await sb.from('ea_menus').insert({
+    menu_name: name,
+    menu_slug: slug,
+    description: payload.description || '',
+    icon: payload.icon || 'folder',
+    status: payload.status || 'active',
+    sort_order: sortOrder,
+  });
+  if (error) throw new Error(error.message);
+  await writeActivityLog(sb, user.username, 'EA_MENU_CREATE', user.level, name);
+  return { success: true, message: 'สร้างเมนูเรียบร้อย' };
+}
+
+export async function sbDeleteEaMenu(menuId: string): Promise<{ success: boolean; message: string }> {
+  const { sb, user } = await requireActiveUser();
+  const { error } = await sb.from('ea_menus').update({ status: 'deleted' }).eq('menu_id', menuId);
+  if (error) throw new Error(error.message);
+  await writeActivityLog(sb, user.username, 'EA_MENU_DELETE', user.level, menuId);
+  return { success: true, message: 'ลบเมนูเรียบร้อย' };
+}
+
+export async function sbSaveEaCategory(payload: {
+  categoryId?: string;
+  menuId: string;
+  categoryName: string;
+  description?: string;
+}): Promise<{ success: boolean; message: string }> {
+  const { sb, user } = await requireActiveUser();
+  const name = payload.categoryName.trim();
+  if (!name) throw new Error('กรุณากรอกชื่อหมวดหมู่');
+
+  if (payload.categoryId) {
+    const { error } = await sb
+      .from('ea_categories')
+      .update({ category_name: name, description: payload.description || '' })
+      .eq('category_id', payload.categoryId);
+    if (error) throw new Error(error.message);
+    return { success: true, message: 'อัปเดตหมวดหมู่เรียบร้อย' };
+  }
+
+  const { data: maxRow } = await sb
+    .from('ea_categories')
+    .select('sort_order')
+    .eq('menu_id', payload.menuId)
+    .order('sort_order', { ascending: false })
+    .limit(1);
+  const sortOrder = ((maxRow?.[0] as { sort_order?: number } | undefined)?.sort_order || 0) + 1;
+
+  const { error } = await sb.from('ea_categories').insert({
+    menu_id: payload.menuId,
+    category_name: name,
+    description: payload.description || '',
+    sort_order: sortOrder,
+    status: 'active',
+  });
+  if (error) throw new Error(error.message);
+  await writeActivityLog(sb, user.username, 'EA_CAT_CREATE', user.level, name);
+  return { success: true, message: 'สร้างหมวดหมู่เรียบร้อย' };
+}
+
+export async function sbDeleteEaCategory(categoryId: string): Promise<{ success: boolean; message: string }> {
+  const { sb } = await requireActiveUser();
+  const { error } = await sb.from('ea_categories').update({ status: 'deleted' }).eq('category_id', categoryId);
+  if (error) throw new Error(error.message);
+  await sb.from('ea_questions').update({ status: 'deleted' }).eq('category_id', categoryId);
+  return { success: true, message: 'ลบหมวดหมู่เรียบร้อย' };
+}
+
+export async function sbSaveEaQuestion(payload: {
+  questionId?: string;
+  categoryId: string;
+  questionLabel: string;
+  fieldType: EaFieldType;
+  description?: string;
+  unit?: string;
+  isRequired?: boolean;
+  showDashboard?: boolean;
+  options?: Array<{ optionLabel: string; optionValue: string; sortOrder: number }>;
+}): Promise<{ success: boolean; message: string }> {
+  const { sb, user } = await requireActiveUser();
+  const label = payload.questionLabel.trim();
+  if (!label) throw new Error('กรุณากรอกชื่อคำถาม');
+
+  let questionId = payload.questionId;
+  if (questionId) {
+    const { error } = await sb
+      .from('ea_questions')
+      .update({
+        question_label: label,
+        field_type: payload.fieldType,
+        description: payload.description || '',
+        unit: payload.unit || '',
+        is_required: Boolean(payload.isRequired),
+        show_dashboard: Boolean(payload.showDashboard),
+      })
+      .eq('question_id', questionId);
+    if (error) throw new Error(error.message);
+    await sb.from('ea_question_options').delete().eq('question_id', questionId);
+  } else {
+    const { data: maxRow } = await sb
+      .from('ea_questions')
+      .select('sort_order')
+      .eq('category_id', payload.categoryId)
+      .order('sort_order', { ascending: false })
+      .limit(1);
+    const sortOrder = ((maxRow?.[0] as { sort_order?: number } | undefined)?.sort_order || 0) + 1;
+    const { data, error } = await sb
+      .from('ea_questions')
+      .insert({
+        category_id: payload.categoryId,
+        question_label: label,
+        field_type: payload.fieldType,
+        description: payload.description || '',
+        unit: payload.unit || '',
+        is_required: Boolean(payload.isRequired),
+        show_dashboard: Boolean(payload.showDashboard),
+        sort_order: sortOrder,
+        status: 'active',
+      })
+      .select('question_id')
+      .single();
+    if (error) throw new Error(error.message);
+    questionId = String(data.question_id);
+  }
+
+  if (payload.options?.length && questionId) {
+    const rows = payload.options.map((o, i) => ({
+      question_id: questionId,
+      option_label: o.optionLabel,
+      option_value: o.optionValue || o.optionLabel,
+      sort_order: o.sortOrder || i + 1,
+      status: 'active',
+    }));
+    const { error } = await sb.from('ea_question_options').insert(rows);
+    if (error) throw new Error(error.message);
+  }
+
+  await writeActivityLog(sb, user.username, 'EA_Q_SAVE', user.level, label);
+  return { success: true, message: payload.questionId ? 'อัปเดตคำถามเรียบร้อย' : 'สร้างคำถามเรียบร้อย' };
+}
+
+export async function sbDeleteEaQuestion(questionId: string): Promise<{ success: boolean; message: string }> {
+  const { sb } = await requireActiveUser();
+  const { error } = await sb.from('ea_questions').update({ status: 'deleted' }).eq('question_id', questionId);
+  if (error) throw new Error(error.message);
+  return { success: true, message: 'ลบคำถามเรียบร้อย' };
+}
+
+export async function sbPublishEaForm(menuId: string): Promise<{ success: boolean; message: string }> {
+  const { sb, user } = await requireActiveUser();
+  const meta = await sbFetchEaMeta();
+  const cats = meta.categories.filter((c) => c.menuId === menuId && c.status === 'active');
+  const qs = meta.questions.filter((q) => cats.some((c) => c.categoryId === q.categoryId) && q.status === 'active');
+  const schema = { categories: cats, questions: qs, publishedAt: new Date().toISOString() };
+
+  const { data: vers } = await sb
+    .from('ea_form_versions')
+    .select('version_number')
+    .eq('menu_id', menuId)
+    .order('version_number', { ascending: false })
+    .limit(1);
+  const next = ((vers?.[0] as { version_number?: number } | undefined)?.version_number || 0) + 1;
+
+  await sb.from('ea_form_versions').update({ status: 'archived' }).eq('menu_id', menuId).eq('status', 'published');
+  const { error } = await sb.from('ea_form_versions').insert({
+    menu_id: menuId,
+    version_number: next,
+    schema_json: schema,
+    published_by: user.username,
+    status: 'published',
+  });
+  if (error) throw new Error(error.message);
+  return { success: true, message: `เผยแพร่แบบฟอร์มเวอร์ชัน ${next} เรียบร้อย` };
+}
+
+export async function sbFetchEaRecord(
+  menuId: string,
+  areaLevel: string,
+  areaId: string,
+): Promise<EaRecord | null> {
+  const { sb } = await requireActiveUser();
+  const { data: rec, error } = await sb
+    .from('ea_records')
+    .select('*')
+    .eq('menu_id', menuId)
+    .eq('area_level', areaLevel)
+    .eq('area_id', areaId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!rec) return null;
+
+  const { data: vals } = await sb.from('ea_record_values').select('*').eq('record_id', rec.record_id);
+  const values: Record<string, string | number | string[] | null> = {};
+  (vals || []).forEach((v: Record<string, unknown>) => {
+    const qid = String(v.question_id);
+    if (v.json_value != null) {
+      values[qid] = v.json_value as string | number | string[];
+    } else if (v.number_value != null) {
+      values[qid] = Number(v.number_value);
+    } else {
+      values[qid] = v.text_value != null ? String(v.text_value) : null;
+    }
+  });
+
+  return {
+    recordId: String(rec.record_id),
+    areaLevel: rec.area_level as EaRecord['areaLevel'],
+    areaId: String(rec.area_id),
+    menuId: String(rec.menu_id),
+    formVersionId: rec.form_version_id ? String(rec.form_version_id) : undefined,
+    status: (rec.status as EaRecordStatus) || 'draft',
+    createdBy: String(rec.created_by || ''),
+    updatedBy: String(rec.updated_by || ''),
+    submittedAt: rec.submitted_at ? String(rec.submitted_at) : undefined,
+    approvedBy: rec.approved_by ? String(rec.approved_by) : undefined,
+    approvedAt: rec.approved_at ? String(rec.approved_at) : undefined,
+    updatedAt: String(rec.updated_at || ''),
+    values,
+  };
+}
+
+export async function sbSaveEaRecord(payload: {
+  recordId?: string;
+  menuId: string;
+  areaLevel: string;
+  areaId: string;
+  values: Record<string, string | number | string[] | null>;
+  status?: EaRecordStatus;
+}): Promise<{ success: boolean; message: string }> {
+  const { sb, user } = await requireActiveUser();
+  if (!payload.menuId || !payload.areaId) throw new Error('ต้องระบุเมนูและพื้นที่');
+
+  let recordId = payload.recordId;
+  if (!recordId) {
+    const existing = await sbFetchEaRecord(payload.menuId, payload.areaLevel, payload.areaId);
+    recordId = existing?.recordId;
+  }
+
+  if (recordId) {
+    const { error } = await sb
+      .from('ea_records')
+      .update({
+        status: payload.status || 'draft',
+        updated_by: user.username,
+      })
+      .eq('record_id', recordId);
+    if (error) throw new Error(error.message);
+  } else {
+    const { data, error } = await sb
+      .from('ea_records')
+      .insert({
+        menu_id: payload.menuId,
+        area_level: payload.areaLevel,
+        area_id: payload.areaId,
+        status: payload.status || 'draft',
+        created_by: user.username,
+        updated_by: user.username,
+      })
+      .select('record_id')
+      .single();
+    if (error) throw new Error(error.message);
+    recordId = String(data.record_id);
+  }
+
+  // upsert values
+  const rows = Object.entries(payload.values || {}).map(([qid, val]) => {
+    let text_value: string | null = null;
+    let number_value: number | null = null;
+    let json_value: unknown = null;
+    if (Array.isArray(val) || (val !== null && typeof val === 'object')) {
+      json_value = val;
+    } else if (typeof val === 'number') {
+      number_value = val;
+    } else if (val !== null && val !== undefined) {
+      text_value = String(val);
+    }
+    return {
+      record_id: recordId,
+      question_id: qid,
+      text_value,
+      number_value,
+      json_value,
+    };
+  });
+
+  if (rows.length) {
+    const { error } = await sb.from('ea_record_values').upsert(rows, { onConflict: 'record_id,question_id' });
+    if (error) throw new Error(error.message);
+  }
+
+  await writeActivityLog(
+    sb,
+    user.username,
+    'EA_RECORD_SAVE',
+    payload.areaLevel,
+    `${payload.menuId} / ${payload.areaId}`,
+  );
+  return { success: true, message: 'บันทึกข้อมูลเรียบร้อย' };
+}
+
+export async function sbSubmitEaRecord(
+  menuId: string,
+  areaLevel: string,
+  areaId: string,
+): Promise<{ success: boolean; message: string }> {
+  const { sb, user } = await requireActiveUser();
+  const rec = await sbFetchEaRecord(menuId, areaLevel, areaId);
+  if (!rec) throw new Error('ไม่พบข้อมูลที่จะส่ง — กรุณาบันทึกร่างก่อน');
+  const { error } = await sb
+    .from('ea_records')
+    .update({
+      status: 'submitted',
+      submitted_at: new Date().toISOString(),
+      updated_by: user.username,
+    })
+    .eq('record_id', rec.recordId);
+  if (error) throw new Error(error.message);
+  return { success: true, message: 'ส่งข้อมูลเรียบร้อย รอการตรวจสอบ' };
+}
+
+export async function sbApproveEaRecord(recordId: string): Promise<{ success: boolean; message: string }> {
+  const { sb, user } = await requireActiveUser();
+  if (user.role !== 'Admin' && user.level !== 'Central') throw new Error('เฉพาะแอดมินส่วนกลางอนุมัติได้');
+  const { error } = await sb
+    .from('ea_records')
+    .update({
+      status: 'approved',
+      approved_by: user.username,
+      approved_at: new Date().toISOString(),
+      updated_by: user.username,
+    })
+    .eq('record_id', recordId);
+  if (error) throw new Error(error.message);
+  return { success: true, message: 'อนุมัติเรียบร้อย' };
+}
+
+export async function sbReopenEaRecord(recordId: string): Promise<{ success: boolean; message: string }> {
+  const { sb, user } = await requireActiveUser();
+  if (user.role !== 'Admin' && user.level !== 'Central') throw new Error('เฉพาะแอดมินส่วนกลางเปิดให้แก้ไขได้');
+  const { error } = await sb
+    .from('ea_records')
+    .update({
+      status: 'reopened',
+      reopened_by: user.username,
+      reopened_at: new Date().toISOString(),
+      updated_by: user.username,
+    })
+    .eq('record_id', recordId);
+  if (error) throw new Error(error.message);
+  return { success: true, message: 'เปิดให้แก้ไขเรียบร้อย' };
 }

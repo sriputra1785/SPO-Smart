@@ -14,6 +14,10 @@ import type {
   ClearDataResult,
   DashboardData,
   DataBackupBundle,
+  EaFieldType,
+  EaMeta,
+  EaRecord,
+  EaRecordStatus,
   EBudgetData,
   EBudgetQuarter,
   FinanceReportRow,
@@ -87,6 +91,19 @@ import {
   sbEBSaveExpense,
   sbEBSaveIncome,
   sbEBSaveType,
+  sbApproveEaRecord,
+  sbDeleteEaCategory,
+  sbDeleteEaMenu,
+  sbDeleteEaQuestion,
+  sbFetchEaMeta,
+  sbFetchEaRecord,
+  sbPublishEaForm,
+  sbReopenEaRecord,
+  sbSaveEaCategory,
+  sbSaveEaMenu,
+  sbSaveEaQuestion,
+  sbSaveEaRecord,
+  sbSubmitEaRecord,
 } from './supabaseClient';
 
 /** ตัวแปรเก็บ Bearer Token ใน Memory (ไม่เก็บใน localStorage เพื่อความปลอดภัย) */
@@ -782,4 +799,117 @@ export function clearScopedData(payload: ClearDataPayload): Promise<ClearDataRes
     method: 'POST',
     body: JSON.stringify(payload),
   });
+}
+
+// ----------------------------------------------------------------------------
+// E-Area — ระบบบันทึกข้อมูลแบบฟอร์มยืดหยุ่น แยกตามพื้นที่
+// ----------------------------------------------------------------------------
+
+function requireEaMode(): void {
+  if (!isDirectSupabaseMode()) {
+    throw new Error(
+      'E-Area ต้องใช้โหมด GitHub Pages + Supabase (ตั้ง VITE_STATIC_SUPABASE=true หรือ deploy ขึ้น GitHub Pages)',
+    );
+  }
+}
+
+export async function fetchEaMeta(): Promise<EaMeta> {
+  requireEaMode();
+  return sbFetchEaMeta();
+}
+
+export async function saveEaMenu(payload: {
+  menuId?: string;
+  menuName: string;
+  description?: string;
+  icon?: string;
+  status?: 'active' | 'inactive';
+}): Promise<{ success: boolean; message: string }> {
+  requireEaMode();
+  return sbSaveEaMenu(payload);
+}
+
+export async function deleteEaMenu(menuId: string): Promise<{ success: boolean; message: string }> {
+  requireEaMode();
+  return sbDeleteEaMenu(menuId);
+}
+
+export async function saveEaCategory(payload: {
+  categoryId?: string;
+  menuId: string;
+  categoryName: string;
+  description?: string;
+}): Promise<{ success: boolean; message: string }> {
+  requireEaMode();
+  return sbSaveEaCategory(payload);
+}
+
+export async function deleteEaCategory(categoryId: string): Promise<{ success: boolean; message: string }> {
+  requireEaMode();
+  return sbDeleteEaCategory(categoryId);
+}
+
+export async function saveEaQuestion(payload: {
+  questionId?: string;
+  categoryId: string;
+  questionLabel: string;
+  fieldType: EaFieldType;
+  description?: string;
+  unit?: string;
+  isRequired?: boolean;
+  showDashboard?: boolean;
+  options?: Array<{ optionLabel: string; optionValue: string; sortOrder: number }>;
+}): Promise<{ success: boolean; message: string }> {
+  requireEaMode();
+  return sbSaveEaQuestion(payload);
+}
+
+export async function deleteEaQuestion(questionId: string): Promise<{ success: boolean; message: string }> {
+  requireEaMode();
+  return sbDeleteEaQuestion(questionId);
+}
+
+export async function publishEaForm(menuId: string): Promise<{ success: boolean; message: string }> {
+  requireEaMode();
+  return sbPublishEaForm(menuId);
+}
+
+export async function fetchEaRecord(
+  menuId: string,
+  areaLevel: AreaLevel | string,
+  areaId: string,
+): Promise<EaRecord | null> {
+  requireEaMode();
+  return sbFetchEaRecord(menuId, areaLevel, areaId);
+}
+
+export async function saveEaRecord(payload: {
+  recordId?: string;
+  menuId: string;
+  areaLevel: AreaLevel | string;
+  areaId: string;
+  values: Record<string, string | number | string[] | null>;
+  status?: EaRecordStatus;
+}): Promise<{ success: boolean; message: string }> {
+  requireEaMode();
+  return sbSaveEaRecord(payload);
+}
+
+export async function submitEaRecord(
+  menuId: string,
+  areaLevel: AreaLevel | string,
+  areaId: string,
+): Promise<{ success: boolean; message: string }> {
+  requireEaMode();
+  return sbSubmitEaRecord(menuId, areaLevel, areaId);
+}
+
+export async function approveEaRecord(recordId: string): Promise<{ success: boolean; message: string }> {
+  requireEaMode();
+  return sbApproveEaRecord(recordId);
+}
+
+export async function reopenEaRecord(recordId: string): Promise<{ success: boolean; message: string }> {
+  requireEaMode();
+  return sbReopenEaRecord(recordId);
 }

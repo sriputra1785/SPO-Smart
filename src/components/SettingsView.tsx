@@ -110,6 +110,7 @@ const DEFAULT_MENU_PERMS: MenuPermissions = {
   finance: true,
   ems: true,
   ebudget: true,
+  earea: true,
   report: true,
 };
 
@@ -371,6 +372,7 @@ export function SettingsView({
         finance: false,
         ems: false,
         ebudget: false,
+        earea: false,
         report: true,
       };
     }
@@ -604,6 +606,7 @@ export function SettingsView({
         finance: false,
         ems: true,
         ebudget: false,
+        earea: true,
         report: true,
       },
     }));
@@ -1269,6 +1272,7 @@ export function SettingsView({
                       <th className="px-4 py-3 text-center font-semibold uppercase">Kewangan</th>
                       <th className="px-4 py-3 text-center font-semibold uppercase">E-MS</th>
                       <th className="px-4 py-3 text-center font-semibold uppercase">E-Budget</th>
+                      <th className="px-4 py-3 text-center font-semibold uppercase">E-Area</th>
                       <th className="px-4 py-3 text-center font-semibold uppercase">Laporan</th>
                     </tr>
                   </thead>
@@ -1286,7 +1290,7 @@ export function SettingsView({
                               </span>
                             )}
                           </td>
-                          {(['population', 'idcard', 'grouping', 'finance', 'ems', 'ebudget', 'report'] as const).map(
+                          {(['population', 'idcard', 'grouping', 'finance', 'ems', 'ebudget', 'earea', 'report'] as const).map(
                             (k) => (
                               <td key={k} className="px-4 py-3 text-center">
                                 <input
@@ -2099,6 +2103,7 @@ export function SettingsView({
                     { key: 'finance', label: 'Kewangan' },
                     { key: 'ems', label: 'E-MS' },
                     { key: 'ebudget', label: 'E-Budget' },
+                    { key: 'earea', label: 'E-Area' },
                     { key: 'report', label: 'Laporan' },
                   ] as const
                 ).map((item) => (

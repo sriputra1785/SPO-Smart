@@ -8,7 +8,7 @@
 
 export type AreaLevel = 'Central' | 'Province' | 'District' | 'SubDistrict' | 'Village';
 
-export type DashboardTab = 'main' | 'population' | 'idcard' | 'grouping' | 'finance' | 'ems' | 'ebudget' | 'report';
+export type DashboardTab = 'main' | 'population' | 'idcard' | 'grouping' | 'finance' | 'ems' | 'ebudget' | 'earea' | 'report';
 
 export interface MenuPermissions {
   population: boolean;
@@ -17,6 +17,7 @@ export interface MenuPermissions {
   finance: boolean;
   ems: boolean;
   ebudget: boolean;
+  earea: boolean;
   report: boolean;
 }
 
@@ -432,4 +433,117 @@ export interface EBudgetReportRow {
   q4: number;
   totalSpent: number;
   remaining: number;
+}
+
+
+// ----------------------------------------------------------------------------
+// E-Area — ระบบบันทึกข้อมูลแบบฟอร์มยืดหยุ่น แยกตามพื้นที่
+// ----------------------------------------------------------------------------
+
+export type EaFieldType =
+  | 'short_text'
+  | 'long_text'
+  | 'number'
+  | 'decimal'
+  | 'currency'
+  | 'date'
+  | 'month'
+  | 'year'
+  | 'time'
+  | 'select'
+  | 'radio'
+  | 'checkbox'
+  | 'yes_no'
+  | 'email'
+  | 'phone'
+  | 'url';
+
+export type EaRecordStatus = 'draft' | 'submitted' | 'approved' | 'reopened';
+
+export interface EaMenu {
+  menuId: string;
+  menuName: string;
+  menuSlug: string;
+  description: string;
+  icon: string;
+  sortOrder: number;
+  status: 'active' | 'inactive' | 'deleted';
+  catCount?: number;
+  qCount?: number;
+  publishedVersion?: number;
+}
+
+export interface EaCategory {
+  categoryId: string;
+  menuId: string;
+  categoryName: string;
+  description: string;
+  sortOrder: number;
+  status: 'active' | 'inactive' | 'deleted';
+}
+
+export interface EaQuestionOption {
+  optionId: string;
+  questionId: string;
+  optionLabel: string;
+  optionValue: string;
+  sortOrder: number;
+}
+
+export interface EaQuestion {
+  questionId: string;
+  categoryId: string;
+  questionLabel: string;
+  fieldType: EaFieldType;
+  description: string;
+  unit: string;
+  isRequired: boolean;
+  showDashboard: boolean;
+  aggregation: string;
+  configJson: Record<string, unknown>;
+  sortOrder: number;
+  status: 'active' | 'inactive' | 'deleted';
+  options?: EaQuestionOption[];
+}
+
+export interface EaRecord {
+  recordId: string;
+  areaLevel: AreaLevel;
+  areaId: string;
+  menuId: string;
+  formVersionId?: string;
+  status: EaRecordStatus;
+  createdBy: string;
+  updatedBy: string;
+  submittedAt?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  updatedAt: string;
+  /** ค่าคำตอบ key = questionId */
+  values?: Record<string, string | number | string[] | null>;
+}
+
+export interface EaAreaOption {
+  level: AreaLevel;
+  id: string;
+  name: string;
+  parentId?: string;
+}
+
+export interface EaDashboardSummary {
+  menus: number;
+  questions: number;
+  areasWithData: number;
+  areasWithoutData: number;
+  pending: number;
+  approved: number;
+  completeness: number;
+}
+
+export interface EaMeta {
+  menus: EaMenu[];
+  categories: EaCategory[];
+  questions: EaQuestion[];
+  areas: EaAreaOption[];
+  summary: EaDashboardSummary;
 }
