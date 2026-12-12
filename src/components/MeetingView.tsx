@@ -17,6 +17,7 @@ import {
   Plus,
   Settings2,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -364,10 +365,10 @@ export function MeetingView({ currentUser, onNotify }: MeetingViewProps) {
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition ${
                 active
-                  ? 'bg-indigo-600 border-indigo-600 text-white'
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                  ? 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-sm border border-transparent'
+                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -381,27 +382,42 @@ export function MeetingView({ currentUser, onNotify }: MeetingViewProps) {
       {tab === 'dashboard' && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-[11px] font-semibold text-slate-500 uppercase">Jumlah Mesyuarat</p>
-              <p className="text-2xl font-extrabold text-indigo-700 mt-1 font-mono tabular-nums">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white p-4 shadow-md">
+              <CalendarDays className="absolute -right-1 -bottom-1 w-16 h-16 opacity-[0.18] pointer-events-none" aria-hidden />
+              <p className="relative z-10 text-[11px] font-medium opacity-90">Jumlah Mesyuarat</p>
+              <p className="relative z-10 text-2xl font-extrabold mt-1 font-mono tabular-nums tracking-tight">
                 {summary.total}
               </p>
             </div>
-            {summary.byType.slice(0, 3).map((t) => (
-              <div key={t.typeId} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <p className="text-[11px] font-semibold text-slate-500 uppercase truncate" title={t.typeName}>
-                  {t.typeName}
-                </p>
-                <p className="text-2xl font-extrabold text-slate-800 mt-1 font-mono tabular-nums">
-                  {t.count}
-                </p>
-              </div>
-            ))}
+            {summary.byType.slice(0, 3).map((t, i) => {
+              const tones = [
+                'from-sky-500 to-blue-600',
+                'from-emerald-500 to-teal-600',
+                'from-amber-500 to-orange-600',
+              ];
+              const icons = [ClipboardList, Users, CheckSquare];
+              const Icon = icons[i % icons.length];
+              return (
+                <div
+                  key={t.typeId}
+                  className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${tones[i % tones.length]} text-white p-4 shadow-md`}
+                >
+                  <Icon className="absolute -right-1 -bottom-1 w-16 h-16 opacity-[0.18] pointer-events-none" aria-hidden />
+                  <p className="relative z-10 text-[11px] font-medium opacity-90 truncate" title={t.typeName}>
+                    {t.typeName}
+                  </p>
+                  <p className="relative z-10 text-2xl font-extrabold mt-1 font-mono tabular-nums tracking-tight">
+                    {t.count}
+                  </p>
+                </div>
+              );
+            })}
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100">
-              <h3 className="text-sm font-bold text-slate-800">Ring mengikut Jenis</h3>
+          <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-violet-50 shadow-sm overflow-hidden">
+            <div className="px-4 py-3 border-b border-indigo-100/80 flex items-center gap-2">
+              <span className="w-1.5 h-4 rounded-full bg-gradient-to-b from-indigo-400 to-violet-600" />
+              <h3 className="text-sm font-bold text-slate-800">Ringkasan mengikut Jenis</h3>
             </div>
             <div className="overflow-x-auto">
               <table className="min-w-full text-xs">
@@ -432,8 +448,9 @@ export function MeetingView({ currentUser, onNotify }: MeetingViewProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100">
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2">
+              <span className="w-1.5 h-4 rounded-full bg-gradient-to-b from-sky-400 to-indigo-600" />
               <h3 className="text-sm font-bold text-slate-900">Mesyuarat Terkini</h3>
             </div>
             <div className="overflow-x-auto">

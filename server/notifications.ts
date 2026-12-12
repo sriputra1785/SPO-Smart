@@ -59,9 +59,13 @@ export async function testTelegramMessage(
 ): Promise<{ success: boolean; message: string }> {
   const timestamp = new Date().toLocaleString('ms-MY');
   const text =
-    `<b>Ujian Pemberitahuan Telegram (SM-Smart)</b>\n\n` +
-    `Sambungan pemberitahuan keselamatan berjaya disahkan!\n` +
-    `<b>Masa:</b> ${timestamp}`;
+    `✅ <b>Ujian Pemberitahuan Telegram</b>\n` +
+    `━━━━━━━━━━━━━━━━━━━━\n` +
+    `📱 <b>Sistem:</b> SM-Smart\n` +
+    `🔐 <b>Status:</b> Sambungan berjaya disahkan\n` +
+    `🕒 <b>Masa:</b> ${timestamp}\n` +
+    `━━━━━━━━━━━━━━━━━━━━\n` +
+    `💡 Bot ini sedia menerima amaran log masuk &amp; aktiviti kritikal.`;
 
   const res = await sendTelegramAPI(token, chatId, text);
   if (res.ok) {
@@ -85,6 +89,19 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
+/** Pilih ikon mengikut jenis tindakan (paparan lebih jelas di Telegram) */
+function pickActionIcon(action: string): string {
+  const a = String(action || '').toLowerCase();
+  if (a.includes('login') || a.includes('log masuk') || a.includes('sign in')) return '🔓';
+  if (a.includes('logout') || a.includes('log keluar') || a.includes('sign out')) return '🔒';
+  if (a.includes('2fa') || a.includes('kod') || a.includes('otp')) return '🔑';
+  if (a.includes('delete') || a.includes('padam') || a.includes('hapus')) return '🗑';
+  if (a.includes('create') || a.includes('tambah') || a.includes('baru')) return '✨';
+  if (a.includes('update') || a.includes('edit') || a.includes('kemas')) return '✏️';
+  if (a.includes('fail') || a.includes('gagal') || a.includes('error')) return '⚠️';
+  return '🔔';
+}
+
 /**
  * ส่งการแจ้งเตือนเมื่อมีเหตุการณ์สำคัญในระบบ (เช่น เข้าสู่ระบบ หรือแก้ไขข้อมูล)
  * @param params ข้อมูลเหตุการณ์ที่เกิดขึ้น
@@ -97,13 +114,16 @@ export async function dispatchSecurityNotification(
   centralConfig?: NotificationConfig,
 ): Promise<void> {
   const timestamp = new Date().toLocaleString('ms-MY');
+  const actionIcon = pickActionIcon(params.action);
   const message =
-    `<b>Pemberitahuan Sistem SM-Smart</b>\n` +
-    `<b>Pengguna:</b> ${escapeHtml(params.username)}\n` +
-    `<b>Tindakan:</b> ${escapeHtml(params.action)}\n` +
-    `<b>Peringkat:</b> ${escapeHtml(params.targetLevel)}\n` +
-    `<b>Butiran:</b> ${escapeHtml(params.details)}\n` +
-    `<b>Masa:</b> ${timestamp}`;
+    `${actionIcon} <b>Pemberitahuan Sistem SM-Smart</b>\n` +
+    `━━━━━━━━━━━━━━━━━━━━\n` +
+    `👤 <b>Pengguna:</b> ${escapeHtml(params.username)}\n` +
+    `⚡ <b>Tindakan:</b> ${escapeHtml(params.action)}\n` +
+    `📍 <b>Peringkat:</b> ${escapeHtml(params.targetLevel)}\n` +
+    `📝 <b>Butiran:</b> ${escapeHtml(params.details)}\n` +
+    `🕒 <b>Masa:</b> ${timestamp}\n` +
+    `━━━━━━━━━━━━━━━━━━━━`;
 
   const tasks: Array<Promise<unknown>> = [];
 
@@ -121,7 +141,7 @@ export async function dispatchSecurityNotification(
       sendTelegramAPI(
         centralConfig.telegramToken,
         centralConfig.telegramChatId,
-        `${message}\n<i>(Salinan Pusat)</i>`,
+        `${message}\n🏛 <i>Salinan Pusat</i>`,
       ),
     );
   }

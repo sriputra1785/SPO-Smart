@@ -2007,7 +2007,15 @@ export async function sbTestTelegramNotification(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: cleanChatId,
-        text: 'SM-Smart: Ujian sambungan Telegram Bot berjaya.',
+        parse_mode: 'HTML',
+        text:
+          `✅ <b>Ujian Pemberitahuan Telegram</b>\n` +
+          `━━━━━━━━━━━━━━━━━━━━\n` +
+          `📱 <b>Sistem:</b> SM-Smart\n` +
+          `🔐 <b>Status:</b> Sambungan berjaya disahkan\n` +
+          `🕒 <b>Masa:</b> ${new Date().toLocaleString('ms-MY')}\n` +
+          `━━━━━━━━━━━━━━━━━━━━\n` +
+          `💡 Bot ini sedia menerima amaran log masuk &amp; aktiviti kritikal.`,
       }),
     });
     const json = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string };

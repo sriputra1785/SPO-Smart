@@ -369,15 +369,16 @@ export function EAreaView({ currentUser, onNotify }: Props) {
                         setEntryAreaId('');
                       }}
                     >
-                      {(['Province', 'District', 'SubDistrict', 'Village'] as AreaLevel[]).map((lv) => (
-                        <option key={lv} value={lv}>
-                          {lv === 'Province'
-                            ? 'Provinsi'
-                            : lv === 'District'
-                              ? 'Kabupaten'
-                              : lv === 'SubDistrict'
-                                ? 'Kecamatan'
-                                : 'Desa'}
+                      {(
+                        [
+                          { value: 'Province' as AreaLevel, label: 'Y' },
+                          { value: 'District' as AreaLevel, label: 'Z' },
+                          { value: 'SubDistrict' as AreaLevel, label: 'R' },
+                          { value: 'Village' as AreaLevel, label: 'KP' },
+                        ] as const
+                      ).map((lv) => (
+                        <option key={lv.value} value={lv.value}>
+                          {lv.label}
                         </option>
                       ))}
                     </select>
