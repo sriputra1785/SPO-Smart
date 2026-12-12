@@ -1,15 +1,15 @@
 /**
  * ============================================================================
- * src/components/EAreaView.tsx — เมนู E-Area (ระบบบันทึกข้อมูลแบบฟอร์มยืดหยุ่น)
+ * src/components/EAreaView.tsx — Menu E-Area (borang data kawasan fleksibel)
  * ============================================================================
- * พอร์ตแนวคิดจาก E-AREA MANAGEMENT (Google Apps Script) เข้า SPO-Smart
- * - แยกข้อมูลชัดเจนตามพื้นที่ (จังหวัด / อำเภอ / ตำบล / หมู่บ้าน)
- * - แอดมินส่วนกลาง (Admin / Central) ตั้งค่าเมนู หมวดหมู่ คำถาม ได้ทั้งหมด
- * - ผู้ใช้ระดับพื้นที่กรอก/ส่ง/ดูสถานะเฉพาะพื้นที่ของตน
+ * Port konsep dari E-AREA MANAGEMENT ke SPO-Smart
+ * - Data dipisah jelas mengikut kawasan
+ * - Admin pusat boleh tetapkan menu/kategori/soalan
+ * - UI bahasa Melayu/Indonesia selaras SPO-Smart
  * ============================================================================
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import {
   CheckCircle2,
@@ -25,7 +25,10 @@ import {
   Trash2,
   Undo2,
   X,
+  RefreshCw,
+  ArrowRight,
 } from 'lucide-react';
+import Chart from 'chart.js/auto';
 import { ConfirmModal } from './ConfirmModal';
 import {
   approveEaRecord,
@@ -64,29 +67,29 @@ interface Props {
 type SubTab = 'dashboard' | 'entry' | 'settings';
 
 const FIELD_TYPES: Array<{ value: EaFieldType; label: string }> = [
-  { value: 'short_text', label: 'ข้อความสั้น' },
-  { value: 'long_text', label: 'ข้อความยาว' },
-  { value: 'number', label: 'ตัวเลข' },
-  { value: 'decimal', label: 'ทศนิยม' },
-  { value: 'currency', label: 'จำนวนเงิน' },
-  { value: 'date', label: 'วันที่' },
-  { value: 'month', label: 'เดือน' },
-  { value: 'year', label: 'ปี' },
-  { value: 'time', label: 'เวลา' },
-  { value: 'select', label: 'เลือกจากรายการ' },
-  { value: 'radio', label: 'เลือกหนึ่งตัวเลือก' },
-  { value: 'checkbox', label: 'เลือกได้หลายตัวเลือก' },
-  { value: 'yes_no', label: 'ใช่ / ไม่ใช่' },
-  { value: 'email', label: 'อีเมล' },
-  { value: 'phone', label: 'เบอร์โทร' },
-  { value: 'url', label: 'เว็บไซต์' },
+  { value: 'short_text', label: 'Teks pendek' },
+  { value: 'long_text', label: 'Teks panjang' },
+  { value: 'number', label: 'Nombor' },
+  { value: 'decimal', label: 'Perpuluhan' },
+  { value: 'currency', label: 'Wang' },
+  { value: 'date', label: 'Tarikh' },
+  { value: 'month', label: 'Bulan' },
+  { value: 'year', label: 'Tahun' },
+  { value: 'time', label: 'Masa' },
+  { value: 'select', label: 'Pilih senarai' },
+  { value: 'radio', label: 'Pilih satu' },
+  { value: 'checkbox', label: 'Pilih banyak' },
+  { value: 'yes_no', label: 'Ya / Tidak' },
+  { value: 'email', label: 'E-mel' },
+  { value: 'phone', label: 'Telefon' },
+  { value: 'url', label: 'Laman web' },
 ];
 
 const STATUS_LABEL: Record<EaRecordStatus, string> = {
-  draft: 'ฉบับร่าง',
-  submitted: 'ส่งแล้ว',
-  approved: 'อนุมัติแล้ว',
-  reopened: 'เปิดให้แก้ไข',
+  draft: 'Draf',
+  submitted: 'Dihantar',
+  approved: 'Diluluskan',
+  reopened: 'Dibuka semula',
 };
 
 const STATUS_CLASS: Record<EaRecordStatus, string> = {
@@ -107,7 +110,7 @@ const TH = 'px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-wide 
 const TD = 'px-3 py-2.5 text-sm text-slate-700';
 
 function errMsg(err: unknown): string {
-  return err instanceof Error ? err.message : 'เกิดข้อผิดพลาดที่ไม่คาดคิด';
+  return err instanceof Error ? err.message : 'Ralat tidak dijangka';
 }
 
 function newLocalId(prefix: string): string {
@@ -121,7 +124,7 @@ export function EAreaView({ currentUser, onNotify }: Props) {
   const [loading, setLoading] = useState(true);
   const [confirm, setConfirm] = useState<{ title: string; message: string; run: () => Promise<void> } | null>(null);
 
-  // Entry state — เลือกพื้นที่ + เมนู แล้วกรอก
+  // Entry state — pilih kawasan + menu
   const [entryAreaLevel, setEntryAreaLevel] = useState<AreaLevel>(
     currentUser.level === 'Central' ? 'SubDistrict' : currentUser.level,
   );
@@ -169,10 +172,10 @@ export function EAreaView({ currentUser, onNotify }: Props) {
   const areaOptions = useMemo(() => {
     if (!meta) return [];
     if (isAdmin) return meta.areas;
-    // ผู้ใช้ระดับพื้นที่เห็นเฉพาะพื้นที่ของตนและลูก
+    // Pengguna kawasan lihat kawasan sendiri
     return meta.areas.filter((a) => {
       if (a.level === currentUser.level && a.id === currentUser.areaId) return true;
-      // ถ้าเป็น Province ให้เห็น District/SubDistrict ลูกได้ (ฝั่ง API กรองหลัก)
+      // Province boleh lihat District/SubDistrict anak (API filter)
       return true;
     });
   }, [meta, isAdmin, currentUser]);
@@ -222,7 +225,7 @@ export function EAreaView({ currentUser, onNotify }: Props) {
 
   async function handleSaveDraft() {
     if (!entryMenuId || !entryAreaId) {
-      onNotify('error', 'E-Area', 'กรุณาเลือกพื้นที่และเมนู');
+      onNotify('error', 'E-Area', 'Sila pilih kawasan dan menu');
       return;
     }
     setSaving(true);
@@ -247,12 +250,12 @@ export function EAreaView({ currentUser, onNotify }: Props) {
 
   async function handleSubmit() {
     if (!entryMenuId || !entryAreaId) return;
-    // ตรวจ required
+    // validate required
     for (const q of entryQuestions) {
       if (!q.isRequired) continue;
       const v = formValues[q.questionId];
       if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) {
-        onNotify('error', 'E-Area', `กรุณากรอก "${q.questionLabel}"`);
+        onNotify('error', 'E-Area', `Sila isi "${q.questionLabel}"`);
         return;
       }
     }
@@ -308,9 +311,9 @@ export function EAreaView({ currentUser, onNotify }: Props) {
   }
 
   const tabs: Array<{ id: SubTab; label: string; icon: typeof LayoutDashboard; visible: boolean }> = [
-    { id: 'dashboard', label: 'ภาพรวม', icon: LayoutDashboard, visible: true },
-    { id: 'entry', label: 'บันทึกข้อมูล', icon: ClipboardList, visible: true },
-    { id: 'settings', label: 'ตั้งค่าแบบฟอร์ม', icon: Settings2, visible: isAdmin },
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, visible: true },
+    { id: 'entry', label: 'Isi Data', icon: ClipboardList, visible: true },
+    { id: 'settings', label: 'Tetapan Borang', icon: Settings2, visible: isAdmin },
   ];
 
   return (
@@ -340,23 +343,23 @@ export function EAreaView({ currentUser, onNotify }: Props) {
       </div>
 
       {loading && !meta ? (
-        <p className="text-xs text-slate-400 text-center py-12">กำลังโหลดข้อมูล E-Area...</p>
+        <p className="text-xs text-slate-400 text-center py-12">Memuatkan data E-Area...</p>
       ) : !meta ? (
-        <p className="text-xs text-rose-600 text-center py-12">ไม่สามารถโหลดข้อมูล E-Area ได้</p>
+        <p className="text-xs text-rose-600 text-center py-12">Data E-Area tidak dapat dimuatkan.</p>
       ) : (
         <>
           {tab === 'dashboard' && <DashboardPanel meta={meta} />}
           {tab === 'entry' && (
             <div className="space-y-4">
-              {/* เลือกพื้นที่ + เมนู */}
+              {/* Pilih kawasan + menu */}
               <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex items-center gap-2 mb-3">
                   <MapPin className="w-4 h-4 text-emerald-600" />
-                  <h3 className="text-sm font-bold text-slate-800">เลือกพื้นที่และเมนู (แยกข้อมูลตามพื้นที่ชัดเจน)</h3>
+                  <h3 className="text-sm font-bold text-slate-800">Pilih kawasan dan menu (data dipisah mengikut kawasan)</h3>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className={LABEL}>ระดับพื้นที่</label>
+                    <label className={LABEL}>Peringkat kawasan</label>
                     <select
                       className={INPUT}
                       value={entryAreaLevel}
@@ -369,24 +372,24 @@ export function EAreaView({ currentUser, onNotify }: Props) {
                       {(['Province', 'District', 'SubDistrict', 'Village'] as AreaLevel[]).map((lv) => (
                         <option key={lv} value={lv}>
                           {lv === 'Province'
-                            ? 'จังหวัด'
+                            ? 'Provinsi'
                             : lv === 'District'
-                              ? 'อำเภอ'
+                              ? 'Kabupaten'
                               : lv === 'SubDistrict'
-                                ? 'ตำบล'
-                                : 'หมู่บ้าน'}
+                                ? 'Kecamatan'
+                                : 'Desa'}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className={LABEL}>พื้นที่</label>
+                    <label className={LABEL}>Kawasan</label>
                     <select
                       className={INPUT}
                       value={entryAreaId}
                       onChange={(e) => setEntryAreaId(e.target.value)}
                     >
-                      <option value="">— เลือกพื้นที่ —</option>
+                      <option value="">— Pilih kawasan —</option>
                       {areaOptions
                         .filter((a) => a.level === entryAreaLevel)
                         .map((a) => (
@@ -397,13 +400,13 @@ export function EAreaView({ currentUser, onNotify }: Props) {
                     </select>
                   </div>
                   <div>
-                    <label className={LABEL}>เมนูแบบฟอร์ม</label>
+                    <label className={LABEL}>Menu borang</label>
                     <select
                       className={INPUT}
                       value={entryMenuId}
                       onChange={(e) => setEntryMenuId(e.target.value)}
                     >
-                      <option value="">— เลือกเมนู —</option>
+                      <option value="">— Pilih menu —</option>
                       {activeMenus.map((m) => (
                         <option key={m.menuId} value={m.menuId}>
                           {m.menuName}
@@ -414,23 +417,23 @@ export function EAreaView({ currentUser, onNotify }: Props) {
                 </div>
                 {record && (
                   <div className="mt-3 flex items-center gap-2 text-xs">
-                    <span className="text-slate-500">สถานะ:</span>
+                    <span className="text-slate-500">Status:</span>
                     <span className={`px-2 py-0.5 rounded-full font-semibold ${STATUS_CLASS[record.status]}`}>
                       {STATUS_LABEL[record.status]}
                     </span>
                     {record.updatedAt && (
-                      <span className="text-slate-400">อัปเดตล่าสุด {new Date(record.updatedAt).toLocaleString('th-TH')}</span>
+                      <span className="text-slate-400">Dikemas kini {new Date(record.updatedAt).toLocaleString('th-TH')}</span>
                     )}
                   </div>
                 )}
               </div>
 
-              {/* ฟอร์มกรอก */}
+              {/* Borang isi */}
               {entryMenuId && entryAreaId ? (
                 <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-5">
                   {entryQuestions.length === 0 ? (
                     <p className="text-sm text-slate-400 text-center py-8">
-                      ยังไม่มีคำถามในเมนูนี้ — แอดมินส่วนกลางไปตั้งค่าที่แท็บ &quot;ตั้งค่าแบบฟอร์ม&quot;
+                      Belum ada soalan dalam menu ini — Admin pusat boleh tetapkan di tab &quot;Tetapan Borang&quot;
                     </p>
                   ) : (
                     groupByCategory(entryQuestions).map((group) => (
@@ -457,32 +460,32 @@ export function EAreaView({ currentUser, onNotify }: Props) {
                     {canEditRecord && (
                       <>
                         <button type="button" className={BTN_GHOST} disabled={saving} onClick={() => void handleSaveDraft()}>
-                          <Save className="w-3.5 h-3.5" /> บันทึกร่าง
+                          <Save className="w-3.5 h-3.5" /> Simpan draf
                         </button>
                         <button type="button" className={BTN_PRIMARY} disabled={saving} onClick={() => void handleSubmit()}>
-                          <Send className="w-3.5 h-3.5" /> ส่งข้อมูล
+                          <Send className="w-3.5 h-3.5" /> Hantar data
                         </button>
                       </>
                     )}
                     {isAdmin && record?.status === 'submitted' && (
                       <button type="button" className={BTN_PRIMARY} disabled={saving} onClick={() => void handleApprove()}>
-                        <CheckCircle2 className="w-3.5 h-3.5" /> อนุมัติ
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Luluskan
                       </button>
                     )}
                     {isAdmin && (record?.status === 'submitted' || record?.status === 'approved') && (
                       <button type="button" className={BTN_GHOST} disabled={saving} onClick={() => void handleReopen()}>
-                        <Undo2 className="w-3.5 h-3.5" /> เปิดให้แก้ไข
+                        <Undo2 className="w-3.5 h-3.5" /> Buka semula
                       </button>
                     )}
                     {!canEditRecord && (
                       <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-                        <Eye className="w-3.5 h-3.5" /> โหมดดูอย่างเดียว (สถานะ: {STATUS_LABEL[record?.status || 'draft']})
+                        <Eye className="w-3.5 h-3.5" /> Mod baca sahaja (Status: {STATUS_LABEL[record?.status || 'draft']})
                       </span>
                     )}
                   </div>
                 </div>
               ) : (
-                <p className="text-sm text-slate-400 text-center py-10">เลือกพื้นที่และเมนูเพื่อเริ่มบันทึกข้อมูล</p>
+                <p className="text-sm text-slate-400 text-center py-10">Pilih kawasan dan menu untuk mula isi data</p>
               )}
             </div>
           )}
@@ -501,7 +504,7 @@ export function EAreaView({ currentUser, onNotify }: Props) {
         open={confirm !== null}
         title={confirm?.title || ''}
         message={confirm?.message || ''}
-        confirmLabel="ยืนยัน"
+        confirmLabel="Sahkan"
         danger
         onConfirm={() => {
           const c = confirm;
@@ -515,54 +518,273 @@ export function EAreaView({ currentUser, onNotify }: Props) {
 }
 
 // ============================================================================
-// Dashboard
+// Dashboard + Charts (Chart.js)
 // ============================================================================
+
+const CHART_PALETTE = [
+  '#10b981', '#f59e0b', '#3b82f6', '#ef4444', '#8b5cf6', '#06b6d4',
+  '#f43f5e', '#84cc16', '#6366f1', '#14b8a6', '#eab308', '#64748b',
+];
+
+const STATUS_COLORS = ['#94a3b8', '#f59e0b', '#10b981', '#0ea5e9']; // draft, submitted, approved, reopened
 
 function DashboardPanel({ meta }: { meta: EaMeta }) {
   const s = meta.summary;
-  const stats: Array<{ label: string; value: string | number; tone?: string }> = [
-    { label: 'เมนูแบบฟอร์ม', value: s.menus },
-    { label: 'หัวข้อคำถาม', value: s.questions },
-    { label: 'พื้นที่ที่มีข้อมูล', value: s.areasWithData },
-    { label: 'พื้นที่ยังไม่บันทึก', value: s.areasWithoutData, tone: 'text-slate-500' },
-    { label: 'รอตรวจสอบ', value: s.pending, tone: 'text-amber-600' },
-    { label: 'อนุมัติแล้ว', value: s.approved, tone: 'text-emerald-600' },
+  const statusCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const menuCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const areaCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const statusChartRef = useRef<Chart | null>(null);
+  const menuChartRef = useRef<Chart | null>(null);
+  const areaChartRef = useRef<Chart | null>(null);
+
+  const byStatus = s.byStatus || { labels: [], values: [] };
+  const byMenu = s.byMenu || { labels: [], values: [] };
+  const byArea = s.byArea || { labels: [], values: [] };
+
+  const hasStatusData = byStatus.values.some((v) => v > 0);
+  const hasMenuData = byMenu.values.some((v) => v > 0);
+  const hasAreaData = byArea.values.some((v) => v > 0);
+
+  // Pie: Status data
+  useEffect(() => {
+    if (!statusCanvasRef.current) return;
+    statusChartRef.current?.destroy();
+    if (!hasStatusData) return;
+    statusChartRef.current = new Chart(statusCanvasRef.current, {
+      type: 'doughnut',
+      data: {
+        labels: byStatus.labels,
+        datasets: [
+          {
+            data: byStatus.values,
+            backgroundColor: STATUS_COLORS,
+            borderWidth: 2,
+            borderColor: '#fff',
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { usePointStyle: true, font: { size: 11, weight: 600 }, padding: 12 },
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const total = byStatus.values.reduce((a, b) => a + b, 0) || 1;
+                const v = Number(ctx.parsed) || 0;
+                return ` ${ctx.label}: ${v} (${Math.round((v / total) * 100)}%)`;
+              },
+            },
+          },
+        },
+        cutout: '58%',
+      },
+    });
+    return () => {
+      statusChartRef.current?.destroy();
+      statusChartRef.current = null;
+    };
+  }, [byStatus, hasStatusData]);
+
+  // Bar: mengikut menu
+  useEffect(() => {
+    if (!menuCanvasRef.current) return;
+    menuChartRef.current?.destroy();
+    if (!hasMenuData) return;
+    menuChartRef.current = new Chart(menuCanvasRef.current, {
+      type: 'bar',
+      data: {
+        labels: byMenu.labels,
+        datasets: [
+          {
+            label: 'Jumlah rekod',
+            data: byMenu.values,
+            backgroundColor: byMenu.labels.map((_, i) => CHART_PALETTE[i % CHART_PALETTE.length]),
+            borderRadius: 6,
+            barThickness: 22,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` ${ctx.parsed.y} rekod`,
+            },
+          },
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { stepSize: 1, font: { size: 10 } },
+            grid: { color: '#f1f5f9' },
+          },
+          x: {
+            grid: { display: false },
+            ticks: { font: { size: 10 }, maxRotation: 40, minRotation: 0 },
+          },
+        },
+      },
+    });
+    return () => {
+      menuChartRef.current?.destroy();
+      menuChartRef.current = null;
+    };
+  }, [byMenu, hasMenuData]);
+
+  // Bar horizontal: Kawasan Top 10
+  useEffect(() => {
+    if (!areaCanvasRef.current) return;
+    areaChartRef.current?.destroy();
+    if (!hasAreaData) return;
+    areaChartRef.current = new Chart(areaCanvasRef.current, {
+      type: 'bar',
+      data: {
+        labels: byArea.labels,
+        datasets: [
+          {
+            label: 'Bilangan menu diisi',
+            data: byArea.values,
+            backgroundColor: '#10b981',
+            borderRadius: 6,
+            barThickness: 16,
+          },
+        ],
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` ${ctx.parsed.x} menu`,
+            },
+          },
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            ticks: { stepSize: 1, font: { size: 10 } },
+            grid: { color: '#f1f5f9' },
+          },
+          y: {
+            grid: { display: false },
+            ticks: { font: { size: 10 } },
+          },
+        },
+      },
+    });
+    return () => {
+      areaChartRef.current?.destroy();
+      areaChartRef.current = null;
+    };
+  }, [byArea, hasAreaData]);
+
+  const stats: Array<{ label: string; value: string | number; tone: string; Icon: typeof MapPin }> = [
+    { label: 'Menu borang', value: s.menus, tone: 'from-emerald-500 to-teal-600', Icon: ClipboardList },
+    { label: 'Soalan', value: s.questions, tone: 'from-violet-500 to-purple-600', Icon: Settings2 },
+    { label: 'Kawasan berdata', value: s.areasWithData, tone: 'from-sky-500 to-blue-600', Icon: MapPin },
+    { label: 'Kawasan belum isi', value: s.areasWithoutData, tone: 'from-slate-400 to-slate-600', Icon: MapPin },
+    { label: 'Menunggu semakan', value: s.pending, tone: 'from-amber-500 to-orange-600', Icon: Send },
+    { label: 'Diluluskan', value: s.approved, tone: 'from-green-500 to-emerald-700', Icon: CheckCircle2 },
   ];
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {stats.map((st) => (
-          <div key={st.label} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-            <div className={`text-xl font-bold ${st.tone || 'text-slate-800'}`}>{st.value}</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">{st.label}</div>
-          </div>
-        ))}
+        {stats.map((st) => {
+          const Icon = st.Icon;
+          return (
+            <div
+              key={st.label}
+              className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${st.tone} text-white p-3.5 shadow-md`}
+            >
+              <Icon className="absolute -right-1 -bottom-1 w-14 h-14 opacity-[0.18] pointer-events-none" aria-hidden />
+              <div className="relative z-10 text-[11px] font-medium opacity-90 leading-tight">{st.label}</div>
+              <div className="relative z-10 mt-1 text-2xl font-extrabold tabular-nums tracking-tight">{st.value}</div>
+            </div>
+          );
+        })}
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-semibold text-slate-700">ความครบถ้วนของข้อมูล</span>
-          <span className="text-sm font-bold text-emerald-700">{s.completeness}%</span>
+
+      <div className="relative overflow-hidden rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50 via-white to-teal-50 p-4 shadow-sm">
+        <MapPin className="absolute -right-2 -bottom-3 w-20 h-20 text-emerald-600 opacity-[0.08] pointer-events-none" aria-hidden />
+        <div className="relative z-10 flex items-center justify-between mb-2">
+          <span className="text-sm font-semibold text-emerald-900">Kelengkapan data</span>
+          <span className="text-sm font-extrabold text-emerald-700 tabular-nums">{s.completeness}%</span>
         </div>
-        <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+        <div className="relative z-10 h-2.5 rounded-full bg-emerald-100/80 overflow-hidden">
           <div
             className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all"
             style={{ width: `${Math.min(100, Math.max(0, s.completeness))}%` }}
           />
         </div>
       </div>
+
+      {/* Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2"><span className="w-1.5 h-4 rounded-full bg-gradient-to-b from-emerald-400 to-teal-600" />Status data</h3>
+          <div className="relative h-56 w-full">
+            {hasStatusData ? (
+              <canvas ref={statusCanvasRef} />
+            ) : (
+              <p className="absolute inset-0 flex items-center justify-center text-xs text-slate-400">
+                Belum ada data rekod
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2">
+          <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2"><span className="w-1.5 h-4 rounded-full bg-gradient-to-b from-violet-400 to-purple-600" />Jumlah data mengikut menu</h3>
+          <div className="relative h-56 w-full">
+            {hasMenuData ? (
+              <canvas ref={menuCanvasRef} />
+            ) : (
+              <p className="absolute inset-0 flex items-center justify-center text-xs text-slate-400">
+                Belum ada data mengikut menu
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <h3 className="text-sm font-bold text-slate-800 mb-3">Kawasan paling banyak data (Top 10)</h3>
+        <div className="relative h-64 w-full">
+          {hasAreaData ? (
+            <canvas ref={areaCanvasRef} />
+          ) : (
+            <p className="absolute inset-0 flex items-center justify-center text-xs text-slate-400">
+              Belum ada data mengikut kawasan
+            </p>
+          )}
+        </div>
+      </div>
+
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
         <div className="px-4 py-3 border-b border-slate-100">
-          <h3 className="text-sm font-bold text-slate-800">รายการเมนู</h3>
+          <h3 className="text-sm font-bold text-slate-800">Senarai menu</h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead className="bg-slate-50">
               <tr>
-                <th className={TH}>ชื่อเมนู</th>
-                <th className={TH}>หมวด</th>
-                <th className={TH}>คำถาม</th>
-                <th className={TH}>เวอร์ชัน</th>
-                <th className={TH}>สถานะ</th>
+                <th className={TH}>Nama menu</th>
+                <th className={TH}>Kategori</th>
+                <th className={TH}>Soalan</th>
+                <th className={TH}>Versi</th>
+                <th className={TH}>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -584,7 +806,7 @@ function DashboardPanel({ meta }: { meta: EaMeta }) {
                           m.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
                         }`}
                       >
-                        {m.status === 'active' ? 'ใช้งาน' : 'ปิด'}
+                        {m.status === 'active' ? 'Aktif' : 'Tutup'}
                       </span>
                     </td>
                   </tr>
@@ -592,7 +814,7 @@ function DashboardPanel({ meta }: { meta: EaMeta }) {
               {meta.menus.filter((m) => m.status !== 'deleted').length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-3 py-8 text-center text-sm text-slate-400">
-                    ยังไม่มีเมนู — แอดมินส่วนกลางสร้างได้ที่แท็บตั้งค่าแบบฟอร์ม
+                    Belum ada menu — Admin pusat boleh cipta di tab Tetapan Borang
                   </td>
                 </tr>
               )}
@@ -686,7 +908,7 @@ function FieldInput({
           value={String(value ?? '')}
           onChange={(e) => onChange(e.target.value || null)}
         >
-          <option value="">— เลือก —</option>
+          <option value="">— Pilih —</option>
           {opts.map((o) => (
             <option key={o.optionId} value={o.optionValue}>
               {o.optionLabel}
@@ -743,8 +965,8 @@ function FieldInput({
       control = (
         <div className="flex gap-4 pt-1">
           {[
-            { v: 'yes', l: 'ใช่' },
-            { v: 'no', l: 'ไม่ใช่' },
+            { v: 'yes', l: 'Ya' },
+            { v: 'no', l: 'Tidak' },
           ].map((o) => (
             <label key={o.v} className="inline-flex items-center gap-1.5 text-sm text-slate-700">
               <input
@@ -819,7 +1041,7 @@ function FieldInput({
 function groupByCategory(qs: Array<EaQuestion & { categoryName: string }>) {
   const map = new Map<string, Array<EaQuestion & { categoryName: string }>>();
   qs.forEach((q) => {
-    const k = q.categoryName || 'ทั่วไป';
+    const k = q.categoryName || 'Umum';
     if (!map.has(k)) map.set(k, []);
     map.get(k)!.push(q);
   });
@@ -885,7 +1107,7 @@ function SettingsPanel({
   async function submitMenu(e: FormEvent) {
     e.preventDefault();
     if (!menuForm.menuName.trim()) {
-      onNotify('error', 'E-Area', 'กรุณากรอกชื่อเมนู');
+      onNotify('error', 'E-Area', 'Sila isiNama menu');
       return;
     }
     const ok = await run(() =>
@@ -902,7 +1124,7 @@ function SettingsPanel({
 
   function openNewCat() {
     if (!selectedMenuId) {
-      onNotify('error', 'E-Area', 'เลือกเมนูก่อน');
+      onNotify('error', 'E-Area', 'Pilih menu dahulu');
       return;
     }
     setCatForm({ categoryId: '', categoryName: '', description: '' });
@@ -912,7 +1134,7 @@ function SettingsPanel({
   async function submitCat(e: FormEvent) {
     e.preventDefault();
     if (!catForm.categoryName.trim()) {
-      onNotify('error', 'E-Area', 'กรุณากรอกชื่อหมวดหมู่');
+      onNotify('error', 'E-Area', 'Sila isi nama kategori');
       return;
     }
     const ok = await run(() =>
@@ -959,7 +1181,7 @@ function SettingsPanel({
   async function submitQ(e: FormEvent) {
     e.preventDefault();
     if (!qForm.questionLabel.trim()) {
-      onNotify('error', 'E-Area', 'กรุณากรอกชื่อคำถาม');
+      onNotify('error', 'E-Area', 'Sila isiNamaSoalan');
       return;
     }
     const needOpts = ['select', 'radio', 'checkbox'].includes(qForm.fieldType);
@@ -971,7 +1193,7 @@ function SettingsPanel({
           .map((label, i) => ({ optionLabel: label, optionValue: label, sortOrder: i + 1 }))
       : [];
     if (needOpts && !options.length) {
-      onNotify('error', 'E-Area', 'กรุณาระบุตัวเลือกอย่างน้อย 1 รายการ (บรรทัดละ 1)');
+      onNotify('error', 'E-Area', 'Sila masukkan sekurang-kurangnya 1 pilihan (satu baris satu)');
       return;
     }
     const ok = await run(() =>
@@ -993,25 +1215,25 @@ function SettingsPanel({
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-3 text-xs text-emerald-900">
-        <strong>แอดมินส่วนกลาง</strong> สามารถสร้าง/แก้ไข/ลบเมนู หมวดหมู่ และคำถามได้ทั้งหมด
-        ข้อมูลที่ผู้ใช้กรอกจะถูกแยกตามพื้นที่อย่างชัดเจน (หนึ่งพื้นที่ + หนึ่งเมนู = หนึ่งชุดข้อมูล)
+        <strong>Admin pusat</strong> boleh cipta/edit/padam menu, kategori dan soalan sepenuhnya.
+        Data dipisah jelas mengikut kawasan (satu kawasan + satu menu = satu set data).
       </div>
 
       {/* Menus */}
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-800">เมนูแบบฟอร์ม</h3>
+          <h3 className="text-sm font-bold text-slate-800">Menu borang</h3>
           <button type="button" className={BTN_PRIMARY} onClick={openNewMenu}>
-            <Plus className="w-3.5 h-3.5" /> เพิ่มเมนู
+            <Plus className="w-3.5 h-3.5" /> Tambah menu
           </button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-slate-50">
               <tr>
-                <th className={TH}>ชื่อ</th>
+                <th className={TH}>Nama</th>
                 <th className={TH}>Slug</th>
-                <th className={TH}>สถานะ</th>
+                <th className={TH}>Status</th>
                 <th className={TH}></th>
               </tr>
             </thead>
@@ -1026,7 +1248,7 @@ function SettingsPanel({
                     <span className="font-medium">{m.menuName}</span>
                   </td>
                   <td className={`${TD} text-slate-400`}>{m.menuSlug}</td>
-                  <td className={TD}>{m.status === 'active' ? 'ใช้งาน' : 'ปิด'}</td>
+                  <td className={TD}>{m.status === 'active' ? 'Aktif' : 'Tutup'}</td>
                   <td className={TD}>
                     <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                       <button type="button" className="p-1.5 rounded-lg hover:bg-slate-100" onClick={() => openEditMenu(m)}>
@@ -1036,7 +1258,7 @@ function SettingsPanel({
                         type="button"
                         className="p-1.5 rounded-lg hover:bg-rose-50"
                         onClick={() =>
-                          askDelete('ลบเมนู', `ลบเมนู "${m.menuName}" และข้อมูลที่เกี่ยวข้อง?`, () => deleteEaMenu(m.menuId))
+                          askDelete('Padam menu', `Padam menu "${m.menuName}" dan data berkaitan?`, () => deleteEaMenu(m.menuId))
                         }
                       >
                         <Trash2 className="w-3.5 h-3.5 text-rose-500" />
@@ -1062,9 +1284,9 @@ function SettingsPanel({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-800">หมวดหมู่</h3>
+              <h3 className="text-sm font-bold text-slate-800">Kategori</h3>
               <button type="button" className={BTN_PRIMARY} onClick={openNewCat}>
-                <Plus className="w-3.5 h-3.5" /> เพิ่มหมวด
+                <Plus className="w-3.5 h-3.5" /> Tambah kategori
               </button>
             </div>
             <ul className="divide-y divide-slate-100">
@@ -1080,13 +1302,13 @@ function SettingsPanel({
                       className="p-1.5 rounded-lg hover:bg-slate-100 text-xs font-semibold text-emerald-700"
                       onClick={() => openNewQ(c.categoryId)}
                     >
-                      + คำถาม
+                      + Soalan
                     </button>
                     <button
                       type="button"
                       className="p-1.5 rounded-lg hover:bg-rose-50"
                       onClick={() =>
-                        askDelete('ลบหมวดหมู่', `ลบหมวด "${c.categoryName}"?`, () => deleteEaCategory(c.categoryId))
+                        askDelete('Padam kategori', `Padam kategori "${c.categoryName}"?`, () => deleteEaCategory(c.categoryId))
                       }
                     >
                       <Trash2 className="w-3.5 h-3.5 text-rose-500" />
@@ -1094,13 +1316,13 @@ function SettingsPanel({
                   </div>
                 </li>
               ))}
-              {cats.length === 0 && <li className="px-4 py-6 text-center text-sm text-slate-400">ยังไม่มีหมวดหมู่</li>}
+              {cats.length === 0 && <li className="px-4 py-6 text-center text-sm text-slate-400">Belum ada kategori</li>}
             </ul>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-100">
-              <h3 className="text-sm font-bold text-slate-800">คำถาม / ช่องกรอก</h3>
+              <h3 className="text-sm font-bold text-slate-800">Soalan / medan isi</h3>
             </div>
             <ul className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
               {questions.map((q) => {
@@ -1124,7 +1346,7 @@ function SettingsPanel({
                         type="button"
                         className="p-1.5 rounded-lg hover:bg-rose-50"
                         onClick={() =>
-                          askDelete('ลบคำถาม', `ลบคำถาม "${q.questionLabel}"?`, () => deleteEaQuestion(q.questionId))
+                          askDelete('Padam soalan', `Padam soalan "${q.questionLabel}"?`, () => deleteEaQuestion(q.questionId))
                         }
                       >
                         <Trash2 className="w-3.5 h-3.5 text-rose-500" />
@@ -1134,7 +1356,7 @@ function SettingsPanel({
                 );
               })}
               {questions.length === 0 && (
-                <li className="px-4 py-6 text-center text-sm text-slate-400">ยังไม่มีคำถาม</li>
+                <li className="px-4 py-6 text-center text-sm text-slate-400">Belum ada soalan</li>
               )}
             </ul>
           </div>
@@ -1143,33 +1365,33 @@ function SettingsPanel({
 
       {/* Modal: Menu */}
       {showMenuForm && (
-        <Modal title={menuForm.menuId ? 'แก้ไขเมนู' : 'เพิ่มเมนู'} onClose={() => setShowMenuForm(false)}>
+        <Modal title={menuForm.menuId ? 'Edit menu' : 'Tambah menu'} onClose={() => setShowMenuForm(false)}>
           <form onSubmit={(e) => void submitMenu(e)} className="space-y-3">
             <div>
-              <label className={LABEL}>ชื่อเมนู *</label>
+              <label className={LABEL}>Nama menu *</label>
               <input className={INPUT} value={menuForm.menuName} onChange={(e) => setMenuForm({ ...menuForm, menuName: e.target.value })} />
             </div>
             <div>
-              <label className={LABEL}>คำอธิบาย</label>
+              <label className={LABEL}>Penerangan</label>
               <input className={INPUT} value={menuForm.description} onChange={(e) => setMenuForm({ ...menuForm, description: e.target.value })} />
             </div>
             <div>
-              <label className={LABEL}>สถานะ</label>
+              <label className={LABEL}>Status</label>
               <select
                 className={INPUT}
                 value={menuForm.status}
                 onChange={(e) => setMenuForm({ ...menuForm, status: e.target.value as 'active' })}
               >
-                <option value="active">ใช้งาน</option>
-                <option value="inactive">ปิด</option>
+                <option value="active">Aktif</option>
+                <option value="inactive">Tutup</option>
               </select>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" className={BTN_GHOST} onClick={() => setShowMenuForm(false)}>
-                <X className="w-3.5 h-3.5" /> ยกเลิก
+                <X className="w-3.5 h-3.5" /> Batal
               </button>
               <button type="submit" className={BTN_PRIMARY}>
-                <Save className="w-3.5 h-3.5" /> บันทึก
+                <Save className="w-3.5 h-3.5" /> Simpan
               </button>
             </div>
           </form>
@@ -1178,19 +1400,19 @@ function SettingsPanel({
 
       {/* Modal: Category */}
       {showCatForm && (
-        <Modal title="เพิ่มหมวดหมู่" onClose={() => setShowCatForm(false)}>
+        <Modal title="Tambah kategori" onClose={() => setShowCatForm(false)}>
           <form onSubmit={(e) => void submitCat(e)} className="space-y-3">
             <div>
-              <label className={LABEL}>ชื่อหมวดหมู่ *</label>
+              <label className={LABEL}>Nama kategori *</label>
               <input className={INPUT} value={catForm.categoryName} onChange={(e) => setCatForm({ ...catForm, categoryName: e.target.value })} />
             </div>
             <div>
-              <label className={LABEL}>คำอธิบาย</label>
+              <label className={LABEL}>Penerangan</label>
               <input className={INPUT} value={catForm.description} onChange={(e) => setCatForm({ ...catForm, description: e.target.value })} />
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" className={BTN_GHOST} onClick={() => setShowCatForm(false)}>ยกเลิก</button>
-              <button type="submit" className={BTN_PRIMARY}>บันทึก</button>
+              <button type="button" className={BTN_GHOST} onClick={() => setShowCatForm(false)}>Batal</button>
+              <button type="submit" className={BTN_PRIMARY}>Simpan</button>
             </div>
           </form>
         </Modal>
@@ -1198,15 +1420,15 @@ function SettingsPanel({
 
       {/* Modal: Question */}
       {showQForm && (
-        <Modal title={qForm.questionId ? 'แก้ไขคำถาม' : 'เพิ่มคำถาม'} onClose={() => setShowQForm(false)}>
+        <Modal title={qForm.questionId ? 'Edit soalan' : 'Tambah soalan'} onClose={() => setShowQForm(false)}>
           <form onSubmit={(e) => void submitQ(e)} className="space-y-3">
             <div>
-              <label className={LABEL}>ชื่อคำถาม *</label>
+              <label className={LABEL}>NamaSoalan *</label>
               <input className={INPUT} value={qForm.questionLabel} onChange={(e) => setQForm({ ...qForm, questionLabel: e.target.value })} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={LABEL}>ประเภทช่องกรอก</label>
+                <label className={LABEL}>Jenis medan</label>
                 <select
                   className={INPUT}
                   value={qForm.fieldType}
@@ -1220,23 +1442,23 @@ function SettingsPanel({
                 </select>
               </div>
               <div>
-                <label className={LABEL}>หน่วย</label>
-                <input className={INPUT} value={qForm.unit} onChange={(e) => setQForm({ ...qForm, unit: e.target.value })} placeholder="เช่น คน, บาท" />
+                <label className={LABEL}>Unit</label>
+                <input className={INPUT} value={qForm.unit} onChange={(e) => setQForm({ ...qForm, unit: e.target.value })} placeholder="cth. orang, Rp" />
               </div>
             </div>
             <div>
-              <label className={LABEL}>คำอธิบาย</label>
+              <label className={LABEL}>Penerangan</label>
               <input className={INPUT} value={qForm.description} onChange={(e) => setQForm({ ...qForm, description: e.target.value })} />
             </div>
             {['select', 'radio', 'checkbox'].includes(qForm.fieldType) && (
               <div>
-                <label className={LABEL}>ตัวเลือก (บรรทัดละ 1)</label>
+                <label className={LABEL}>Pilihan (satu baris satu)</label>
                 <textarea
                   className={INPUT}
                   rows={4}
                   value={qForm.optionsText}
                   onChange={(e) => setQForm({ ...qForm, optionsText: e.target.value })}
-                  placeholder={'ตัวเลือกที่ 1\nตัวเลือกที่ 2'}
+                  placeholder={'Pilihan 1\nPilihan 2'}
                 />
               </div>
             )}
@@ -1248,7 +1470,7 @@ function SettingsPanel({
                   onChange={(e) => setQForm({ ...qForm, isRequired: e.target.checked })}
                   className="rounded text-emerald-600"
                 />
-                บังคับกรอก
+                Wajib isi
               </label>
               <label className="inline-flex items-center gap-1.5">
                 <input
@@ -1257,12 +1479,12 @@ function SettingsPanel({
                   onChange={(e) => setQForm({ ...qForm, showDashboard: e.target.checked })}
                   className="rounded text-emerald-600"
                 />
-                แสดงบน Dashboard
+                Papar di Dashboard
               </label>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" className={BTN_GHOST} onClick={() => setShowQForm(false)}>ยกเลิก</button>
-              <button type="submit" className={BTN_PRIMARY}>บันทึก</button>
+              <button type="button" className={BTN_GHOST} onClick={() => setShowQForm(false)}>Batal</button>
+              <button type="submit" className={BTN_PRIMARY}>Simpan</button>
             </div>
           </form>
         </Modal>
@@ -1287,6 +1509,83 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
         <div className="p-4">{children}</div>
       </div>
     </div>
+  );
+}
+
+
+
+// ============================================================================
+// E-Area di halaman utama (Dashboard)
+// ============================================================================
+
+interface HomeSectionProps {
+  onOpen: () => void;
+  onNotify: Notify;
+}
+
+/** Bahagian E-Area di Dashboard utama: muat data sendiri + pautan ke menu E-Area */
+export function EAreaHomeSection({ onOpen, onNotify }: HomeSectionProps) {
+  const [meta, setMeta] = useState<EaMeta | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  async function load() {
+    setLoading(true);
+    setError('');
+    try {
+      setMeta(await fetchEaMeta());
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal memuatkan data E-Area';
+      setError(msg);
+      onNotify('error', 'E-Area', msg);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <section className="space-y-4" aria-label="Dashboard E-Area">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+          <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-green-600 to-emerald-500 text-white flex items-center justify-center shadow-sm">
+            <MapPin className="w-4 h-4" />
+          </span>
+          E-Area
+        </h2>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+            disabled={loading}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Muat semula
+          </button>
+          <button
+            type="button"
+            onClick={onOpen}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-green-600 to-emerald-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-sm hover:opacity-95"
+          >
+            Buka menu
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {loading && !meta && (
+        <p className="text-xs text-slate-400 text-center py-8">Memuatkan dashboard E-Area...</p>
+      )}
+      {error && !meta && (
+        <p className="text-xs text-rose-600 text-center py-6">{error}</p>
+      )}
+      {meta && <DashboardPanel meta={meta} />}
+    </section>
   );
 }
 

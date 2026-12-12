@@ -449,6 +449,7 @@ export default function App() {
           <DashboardView
             currentUser={currentUser}
             showEBudget={effectivePermissions.ebudget}
+            showEArea={effectivePermissions.earea}
             onNavigateTab={(tab) => setActivePage(tab)}
             onDataLoaded={handleDashboardDataLoaded}
             onNotify={notify}

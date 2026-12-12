@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import Chart from 'chart.js/auto';
 import { fetchDashboardData, fetchSettingsData } from '../services/api';
+import { EAreaHomeSection } from './EAreaView';
 import { EBudgetHomeSection } from './EBudgetDashboard';
 import type {
   AreaLevel,
@@ -40,6 +41,8 @@ interface DashboardViewProps {
   currentUser: UserProfile;
   /** แสดงแดชบอร์ด E-Budget บนหน้าหลัก (ผู้ใช้ต้องมีสิทธิ์เมนู E-Budget) */
   showEBudget?: boolean;
+  /** แสดงแดชบอร์ด E-Area บนหน้าหลัก (ผู้ใช้ต้องมีสิทธิ์เมนู E-Area) */
+  showEArea?: boolean;
   onNavigateTab: (tab: DashboardTab) => void;
   onDataLoaded?: (data: DashboardData) => void;
   onNotify: (type: 'success' | 'error' | 'info', title: string, description?: string) => void;
@@ -96,6 +99,7 @@ function incomeGroupKey(row: FinanceIncomeRow, by: IncomeGroupBy): string {
 export function DashboardView({
   currentUser,
   showEBudget = false,
+  showEArea = false,
   onNavigateTab,
   onDataLoaded,
   onNotify,
@@ -1024,6 +1028,11 @@ export function DashboardView({
       {/* แดชบอร์ด E-Budget (ย้ายมาจากระบบ GAS เดิม) */}
       {showEBudget && (
         <EBudgetHomeSection onOpen={() => onNavigateTab('ebudget')} onNotify={onNotify} />
+      )}
+
+      {/* แดชบอร์ด E-Area */}
+      {showEArea && (
+        <EAreaHomeSection onOpen={() => onNavigateTab('earea')} onNotify={onNotify} />
       )}
 
       {/* Modal แสดงประวัติกิจกรรมทั้งหมด 50 รายการ */}

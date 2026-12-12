@@ -2862,8 +2862,10 @@ export async function sbFetchEaMeta(): Promise<EaMeta> {
 
   const records = recsRes.data || [];
   const areaKeys = new Set(records.map((r: Record<string, unknown>) => `${r.area_level}:${r.area_id}`));
+  const draft = records.filter((r: Record<string, unknown>) => r.status === 'draft').length;
   const pending = records.filter((r: Record<string, unknown>) => r.status === 'submitted').length;
   const approved = records.filter((r: Record<string, unknown>) => r.status === 'approved').length;
+  const reopened = records.filter((r: Record<string, unknown>) => r.status === 'reopened').length;
 
   const areas: EaMeta['areas'] = [];
   (provRes.data || []).forEach((p: Record<string, unknown>) =>
@@ -2879,6 +2881,44 @@ export async function sbFetchEaMeta(): Promise<EaMeta> {
     areas.push({ level: 'Village', id: String(v.id), name: String(v.name), parentId: String(v.sub_dist_id) }),
   );
 
+  const areaNameMap = new Map(areas.map((a) => [`${a.level}:${a.id}`, a.name]));
+  const menuNameMap = new Map(menus.map((m) => [m.menuId, m.menuName]));
+
+  // by status
+  const byStatus = {
+    labels: ['Draf', 'Dihantar', 'Diluluskan', 'Dibuka semula'],
+    values: [draft, pending, approved, reopened],
+  };
+
+  // by menu
+  const menuCount: Record<string, number> = {};
+  records.forEach((r: Record<string, unknown>) => {
+    const mid = String(r.menu_id || '');
+    if (mid) menuCount[mid] = (menuCount[mid] || 0) + 1;
+  });
+  const menuEntries = Object.entries(menuCount)
+    .map(([id, n]) => ({ label: menuNameMap.get(id) || id, n }))
+    .sort((a, b) => b.n - a.n);
+  const byMenu = {
+    labels: menuEntries.map((e) => e.label),
+    values: menuEntries.map((e) => e.n),
+  };
+
+  // by area (top 10)
+  const areaCount: Record<string, number> = {};
+  records.forEach((r: Record<string, unknown>) => {
+    const key = `${r.area_level}:${r.area_id}`;
+    areaCount[key] = (areaCount[key] || 0) + 1;
+  });
+  const areaEntries = Object.entries(areaCount)
+    .map(([key, n]) => ({ label: areaNameMap.get(key) || key, n }))
+    .sort((a, b) => b.n - a.n)
+    .slice(0, 10);
+  const byArea = {
+    labels: areaEntries.map((e) => e.label),
+    values: areaEntries.map((e) => e.n),
+  };
+
   const totalAreas = areas.filter((a) => a.level === 'SubDistrict').length || areas.length || 1;
   const areasWithData = areaKeys.size;
   const completeness = Math.round((areasWithData / Math.max(totalAreas, 1)) * 100);
@@ -2893,9 +2933,14 @@ export async function sbFetchEaMeta(): Promise<EaMeta> {
       questions: questions.length,
       areasWithData,
       areasWithoutData: Math.max(0, totalAreas - areasWithData),
+      draft,
       pending,
       approved,
+      reopened,
       completeness,
+      byStatus,
+      byMenu,
+      byArea,
     },
   };
 }

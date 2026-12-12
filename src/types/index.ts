@@ -530,14 +530,27 @@ export interface EaAreaOption {
   parentId?: string;
 }
 
+export interface EaChartSeries {
+  labels: string[];
+  values: number[];
+}
+
 export interface EaDashboardSummary {
   menus: number;
   questions: number;
   areasWithData: number;
   areasWithoutData: number;
+  draft: number;
   pending: number;
   approved: number;
+  reopened: number;
   completeness: number;
+  /** จำนวนบันทึกแยกตามสถานะ (สำหรับ Pie) */
+  byStatus: EaChartSeries;
+  /** จำนวนบันทึกแยกตามเมนู (สำหรับ Bar) */
+  byMenu: EaChartSeries;
+  /** พื้นที่ที่มีข้อมูลมากสุด 10 อันดับ (สำหรับ Bar) */
+  byArea: EaChartSeries;
 }
 
 export interface EaMeta {
