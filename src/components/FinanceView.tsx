@@ -15,7 +15,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CircleDollarSign, Loader2, Save, RotateCcw } from 'lucide-react';
+import { Check, CircleDollarSign, Loader2, MapPin, RotateCcw, Save } from 'lucide-react';
 import {
   fetchFinanceRecords,
   fetchFinanceTypes,
@@ -51,7 +51,7 @@ const SELECT =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-500';
 const LABEL = 'block text-[11px] font-bold text-slate-500 mb-1';
 const CELL_INPUT =
-  'w-full min-w-[8rem] rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-right font-mono tabular-nums text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500';
+  'w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-right font-mono tabular-nums text-sm text-slate-900 placeholder:text-slate-300 shadow-xs transition focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 hover:border-slate-300';
 const BTN_PRIMARY =
   'inline-flex items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed';
 const BTN_GHOST =
@@ -227,6 +227,17 @@ export function FinanceView({ currentUser, onNotify }: Props) {
     return { t1, t2, all: t1 + t2 };
   }, [rows, values, twoCols]);
 
+  /** จำนวน R ที่มีข้อมูลแล้ว (สำหรับแถบความคืบหน้า) */
+  const filledCount = useMemo(
+    () =>
+      rows.filter((r) => {
+        const v = values[r.name];
+        return !!v && ((parseAmount(v.v1) || 0) > 0 || (parseAmount(v.v2) || 0) > 0);
+      }).length,
+    [rows, values],
+  );
+  const progress = rows.length > 0 ? Math.round((filledCount / rows.length) * 100) : 0;
+
   // ---------- บันทึก ----------
   async function handleSave() {
     if (!ready || !selectedType) return;
@@ -340,104 +351,196 @@ export function FinanceView({ currentUser, onNotify }: Props) {
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
-          <div className="text-sm font-semibold text-slate-800">
-            {selectedType?.name || '—'}
-            {districtName ? <span className="text-slate-500 font-normal"> · Z: {districtName}</span> : null}
-            <span className="text-slate-400 font-normal"> · {rows.length} R</span>
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        {/* หัวการ์ด */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-4 bg-gradient-to-r from-emerald-50 via-white to-teal-50/60 border-b border-slate-100">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-base font-bold text-slate-900">{selectedType?.name || '—'}</span>
+            {districtName && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                <MapPin className="w-3 h-3" /> Z: {districtName}
+              </span>
+            )}
+            <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+              {rows.length} R
+            </span>
           </div>
           {dirty.size > 0 && (
-            <span className="text-xs font-semibold text-amber-600">{dirty.size} baris belum disimpan</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+              {dirty.size} baris belum disimpan
+            </span>
           )}
         </div>
 
         {needsZ && !districtId ? (
-          <p className="px-4 py-10 text-center text-sm text-slate-500">
-            Pilih Z dahulu — senarai R akan dipaparkan secara automatik.
-          </p>
+          <div className="px-4 py-14 text-center">
+            <MapPin className="w-8 h-8 mx-auto text-slate-300 mb-2" />
+            <p className="text-sm font-medium text-slate-600">Pilih Z dahulu</p>
+            <p className="text-xs text-slate-400 mt-1">Senarai R akan dipaparkan secara automatik.</p>
+          </div>
         ) : !selectedType || !year ? (
-          <p className="px-4 py-10 text-center text-sm text-slate-500">
+          <p className="px-4 py-14 text-center text-sm text-slate-500">
             Sila tetapkan tahun dan jenis kewangan di menu Tetapan terlebih dahulu.
           </p>
         ) : rows.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-slate-500">Tiada R dalam kawasan ini.</p>
+          <p className="px-4 py-14 text-center text-sm text-slate-500">Tiada R dalam kawasan ini.</p>
         ) : (
-          <div className="overflow-x-auto relative">
-            {loadingRecords && (
-              <div className="absolute inset-0 z-10 bg-white/60 flex items-center justify-center">
-                <Loader2 className="w-5 h-5 animate-spin text-slate-500" />
+          <>
+            {/* แถบสรุป */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 px-5 py-4 border-b border-slate-100">
+              <div className="rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 p-3.5 text-white shadow-sm">
+                <div className="text-[11px] font-semibold text-white/80">Jumlah Pendapatan</div>
+                <div className="mt-0.5 text-lg font-extrabold font-mono tabular-nums">
+                  {formatMoney(twoCols ? totals.all : totals.t1)}
+                </div>
               </div>
-            )}
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
-              <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-4 py-2.5 text-left w-12">#</th>
-                  <th className="px-4 py-2.5 text-left">R</th>
-                  <th className="px-4 py-2.5 text-right">{twoCols ? 'Lajur 1' : 'Pendapatan'}</th>
-                  {twoCols && <th className="px-4 py-2.5 text-right">Lajur 2</th>}
-                  {twoCols && <th className="px-4 py-2.5 text-right">Jumlah</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map((r, idx) => {
-                  const v = values[r.name] || { v1: '', v2: '' };
-                  const rowTotal = (parseAmount(v.v1) || 0) + (twoCols ? parseAmount(v.v2) || 0 : 0);
-                  const isDirty = dirty.has(r.name);
-                  return (
-                    <tr key={r.id} className={isDirty ? 'bg-amber-50/60' : 'hover:bg-slate-50'}>
-                      <td className="px-4 py-2 text-slate-400 tabular-nums">{idx + 1}</td>
-                      <td className="px-4 py-2 font-medium text-slate-800">{r.name}</td>
-                      <td className="px-4 py-2">
-                        <input
-                          inputMode="decimal"
-                          className={CELL_INPUT}
-                          value={v.v1}
-                          placeholder="0"
-                          aria-label={`${r.name} lajur 1`}
-                          onChange={(e) => setCell(r.name, 'v1', e.target.value)}
-                        />
-                      </td>
-                      {twoCols && (
-                        <td className="px-4 py-2">
-                          <input
-                            inputMode="decimal"
-                            className={CELL_INPUT}
-                            value={v.v2}
-                            placeholder="0"
-                            aria-label={`${r.name} lajur 2`}
-                            onChange={(e) => setCell(r.name, 'v2', e.target.value)}
-                          />
+              <div className="rounded-xl border border-slate-200 p-3.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                  <span>R telah diisi</span>
+                  <span className="font-mono tabular-nums text-slate-700">
+                    {filledCount}/{rows.length}
+                  </span>
+                </div>
+                <div className="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+                <div className="mt-1 text-[11px] text-slate-400">{progress}% lengkap</div>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-3.5">
+                <div className="text-[11px] font-semibold text-slate-500">Tempoh</div>
+                <div className="mt-0.5 text-sm font-bold text-slate-800">
+                  {MONTHS.find((m) => m.value === month)?.label} {year}
+                </div>
+                <div className="text-[11px] text-slate-400 mt-1">{twoCols ? '2 lajur' : '1 lajur'}</div>
+              </div>
+            </div>
+
+            {/* ตาราง */}
+            <div className="relative max-h-[60vh] overflow-auto">
+              {loadingRecords && (
+                <div className="absolute inset-0 z-20 bg-white/60 backdrop-blur-[1px] flex items-center justify-center">
+                  <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
+                </div>
+              )}
+              <table className="min-w-full border-separate border-spacing-0 text-sm">
+                <thead>
+                  <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-4 py-3 text-center w-14">
+                      #
+                    </th>
+                    <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-4 py-3 text-left">R</th>
+                    <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-4 py-3 text-right min-w-[11rem]">
+                      {twoCols ? 'Lajur 1' : 'Pendapatan'}
+                    </th>
+                    {twoCols && (
+                      <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-4 py-3 text-right min-w-[11rem]">
+                        Lajur 2
+                      </th>
+                    )}
+                    {twoCols && (
+                      <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-4 py-3 text-right min-w-[10rem]">
+                        Jumlah
+                      </th>
+                    )}
+                    <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-3 py-3 text-center w-12" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, idx) => {
+                    const v = values[r.name] || { v1: '', v2: '' };
+                    const n1 = parseAmount(v.v1) || 0;
+                    const n2 = twoCols ? parseAmount(v.v2) || 0 : 0;
+                    const isDirty = dirty.has(r.name);
+                    const hasValue = n1 > 0 || n2 > 0;
+                    const rowBg = isDirty ? 'bg-amber-50/70' : idx % 2 === 1 ? 'bg-slate-50/50' : 'bg-white';
+                    const cell = `border-b border-slate-100 ${rowBg}`;
+                    return (
+                      <tr key={r.id} className="group">
+                        <td className={`${cell} px-4 py-2.5 text-center ${isDirty ? 'border-l-4 border-l-amber-400' : 'border-l-4 border-l-transparent'}`}>
+                          <span className="inline-flex w-7 h-7 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-500 tabular-nums group-hover:bg-emerald-100 group-hover:text-emerald-700 transition">
+                            {idx + 1}
+                          </span>
                         </td>
-                      )}
-                      {twoCols && (
-                        <td className="px-4 py-2 text-right font-mono tabular-nums text-slate-700">
-                          {formatMoney(rowTotal)}
+                        <td className={`${cell} px-4 py-2.5 font-semibold text-slate-800`}>{r.name}</td>
+                        <td className={`${cell} px-4 py-2`}>
+                          <div className="relative">
+                            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                              Rp
+                            </span>
+                            <input
+                              inputMode="decimal"
+                              className={CELL_INPUT}
+                              value={v.v1}
+                              placeholder="0"
+                              aria-label={`${r.name} lajur 1`}
+                              onChange={(e) => setCell(r.name, 'v1', e.target.value)}
+                            />
+                          </div>
                         </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot className="bg-slate-50 font-bold text-slate-900">
-                <tr>
-                  <td className="px-4 py-3" colSpan={2}>
-                    Jumlah
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums">{formatMoney(totals.t1)}</td>
-                  {twoCols && <td className="px-4 py-3 text-right font-mono tabular-nums">{formatMoney(totals.t2)}</td>}
-                  {twoCols && (
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-emerald-700">
-                      {formatMoney(totals.all)}
+                        {twoCols && (
+                          <td className={`${cell} px-4 py-2`}>
+                            <div className="relative">
+                              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                                Rp
+                              </span>
+                              <input
+                                inputMode="decimal"
+                                className={CELL_INPUT}
+                                value={v.v2}
+                                placeholder="0"
+                                aria-label={`${r.name} lajur 2`}
+                                onChange={(e) => setCell(r.name, 'v2', e.target.value)}
+                              />
+                            </div>
+                          </td>
+                        )}
+                        {twoCols && (
+                          <td className={`${cell} px-4 py-2.5 text-right font-mono tabular-nums font-semibold ${hasValue ? 'text-emerald-700' : 'text-slate-300'}`}>
+                            {formatMoney(n1 + n2)}
+                          </td>
+                        )}
+                        <td className={`${cell} px-3 py-2.5 text-center`}>
+                          {!isDirty && hasValue ? (
+                            <span title="Telah disimpan" className="inline-flex w-5 h-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                              <Check className="w-3 h-3" />
+                            </span>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="font-bold text-slate-900">
+                    <td className="sticky bottom-0 z-10 bg-emerald-50 border-t-2 border-emerald-200 px-4 py-3.5" colSpan={2}>
+                      Jumlah Keseluruhan
                     </td>
-                  )}
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+                    <td className="sticky bottom-0 z-10 bg-emerald-50 border-t-2 border-emerald-200 px-4 py-3.5 text-right font-mono tabular-nums">
+                      {formatMoney(totals.t1)}
+                    </td>
+                    {twoCols && (
+                      <td className="sticky bottom-0 z-10 bg-emerald-50 border-t-2 border-emerald-200 px-4 py-3.5 text-right font-mono tabular-nums">
+                        {formatMoney(totals.t2)}
+                      </td>
+                    )}
+                    {twoCols && (
+                      <td className="sticky bottom-0 z-10 bg-emerald-50 border-t-2 border-emerald-200 px-4 py-3.5 text-right font-mono tabular-nums text-emerald-700">
+                        {formatMoney(totals.all)}
+                      </td>
+                    )}
+                    <td className="sticky bottom-0 z-10 bg-emerald-50 border-t-2 border-emerald-200" />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </>
         )}
 
-        <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3 border-t border-slate-100">
+        <div className="flex flex-wrap items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-100 bg-slate-50/60">
           <button type="button" className={BTN_GHOST} disabled={dirty.size === 0 || saving} onClick={resetChanges}>
             <RotateCcw className="w-4 h-4" /> Set semula
           </button>
@@ -448,7 +551,7 @@ export function FinanceView({ currentUser, onNotify }: Props) {
             onClick={() => void handleSave()}
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Simpan
+            Simpan{dirty.size > 0 ? ` (${dirty.size})` : ''}
           </button>
         </div>
       </div>
