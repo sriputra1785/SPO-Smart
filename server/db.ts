@@ -1017,6 +1017,7 @@ export async function getDashboardData(
     id: g.id,
     name: g.name,
     count: memberCountMap.get(g.id) || 0,
+    scope: g.village ? 'KP' : g.subdistrict ? 'R' : g.district ? 'Z' : g.province ? 'Y' : 'Pusat',
   }));
 
   // --- สรุปการเงิน ---

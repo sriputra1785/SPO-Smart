@@ -694,6 +694,7 @@ export async function sbFetchDashboardData(params?: {
     id: g.id,
     name: g.name,
     count: memberCountMap.get(g.id) || 0,
+    scope: g.village ? 'KP' : g.subdistrict ? 'R' : g.district ? 'Z' : g.province ? 'Y' : 'Pusat',
   }));
 
   const financeTypes: FinanceType[] = (ftRes.data || []).map((t) => ({

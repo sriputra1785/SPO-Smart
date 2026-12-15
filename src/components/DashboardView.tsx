@@ -27,6 +27,7 @@ import Chart from 'chart.js/auto';
 import { fetchDashboardData, fetchSettingsData } from '../services/api';
 import { EAreaHomeSection } from './EAreaView';
 import { EBudgetHomeSection } from './EBudgetDashboard';
+import { StaffChecklistSummary } from './StaffChecklistSummary';
 import type {
   AreaLevel,
   DashboardData,
@@ -645,6 +646,87 @@ export function DashboardView({
         </section>
       )}
 
+      {/* สรุป Senarai Semak Kakitangan (แยกตามระดับ Y / Z / R) */}
+      <StaffChecklistSummary currentUser={currentUser} />
+
+      {/* สรุป Kelompok Penduduk (แยกเป็นส่วนของตัวเอง) */}
+      {data && (
+        <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+          <div className="px-6 py-5 border-b border-slate-100 bg-gradient-to-r from-cyan-50/70 via-white to-sky-50/60 flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <FolderKanban className="w-5 h-5 text-cyan-600" />
+                Ringkasan Kelompok Penduduk
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">Bilangan ahli bagi setiap kelompok</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('grouping')}
+              className="text-xs font-semibold text-indigo-600 hover:underline whitespace-nowrap shrink-0"
+            >
+              Kelola Kelompok
+            </button>
+          </div>
+          {data.popGroupsSummary.length === 0 ? (
+            <p className="text-sm text-slate-500 py-8 text-center">Tiada kelompok penduduk</p>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-4 p-6 pb-2">
+                <div className="rounded-xl bg-cyan-50 p-4">
+                  <div className="text-xs font-semibold text-cyan-800">Jumlah Kelompok</div>
+                  <div className="text-xl font-extrabold font-mono tabular-nums text-cyan-900 mt-1">
+                    {data.popGroupsSummary.length.toLocaleString()}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-indigo-50 p-4">
+                  <div className="text-xs font-semibold text-indigo-800">Jumlah Ahli</div>
+                  <div className="text-xl font-extrabold font-mono tabular-nums text-indigo-900 mt-1">
+                    {data.popGroupsSummary.reduce((s, g) => s + g.count, 0).toLocaleString()}
+                  </div>
+                </div>
+              </div>
+              <div className="overflow-x-auto p-6 pt-4">
+                <table className="min-w-full divide-y divide-slate-200 text-sm">
+                  <thead>
+                    <tr className="text-left text-xs font-semibold text-slate-500 uppercase">
+                      <th className="py-2.5 pr-4">Kelompok</th>
+                      <th className="py-2.5 px-4">Skop</th>
+                      <th className="py-2.5 px-4 w-1/3">Perkadaran</th>
+                      <th className="py-2.5 pl-4 text-right">Ahli</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {[...data.popGroupsSummary]
+                      .sort((a, b) => b.count - a.count)
+                      .map((g) => {
+                        const max = Math.max(...data.popGroupsSummary.map((x) => x.count), 1);
+                        return (
+                          <tr key={g.id} className="hover:bg-slate-50">
+                            <td className="py-2.5 pr-4 font-medium text-slate-900">{g.name}</td>
+                            <td className="py-2.5 px-4 text-slate-600">{g.scope || '-'}</td>
+                            <td className="py-2.5 px-4">
+                              <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-cyan-500"
+                                  style={{ width: `${(g.count / max) * 100}%` }}
+                                />
+                              </div>
+                            </td>
+                            <td className="py-2.5 pl-4 text-right font-mono tabular-nums font-semibold text-indigo-700">
+                              {g.count.toLocaleString()}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
       {/* ส่วนสรุปการเงิน (Finance Summary) */}
       {data && (
         <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
@@ -763,8 +845,8 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* แถววิดเจ็ตล่าง: กราฟประชากร + สรุปกลุ่มเป้าหมาย + กิจกรรมล่าสุด */}
-      <section className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-stretch">
+      {/* แถววิดเจ็ตล่าง: กราฟประชากร + กิจกรรมล่าสุด */}
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
         <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 flex flex-col shadow-xs">
           <div className="flex items-center gap-2 mb-4">
             <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
@@ -776,33 +858,6 @@ export function DashboardView({
           </div>
           <div className="relative h-64 flex-1">
             <canvas ref={popCanvasRef} />
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col shadow-xs">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <h3 className="text-sm font-bold text-slate-900">Kelompok Penduduk</h3>
-            <button
-              type="button"
-              onClick={() => onNavigateTab('grouping')}
-              className="text-xs font-semibold text-indigo-600 hover:underline whitespace-nowrap shrink-0"
-            >
-              Kelola Kelompok
-            </button>
-          </div>
-          <div className="flex-1 max-h-64 overflow-y-auto divide-y divide-slate-100">
-            {!data || data.popGroupsSummary.length === 0 ? (
-              <p className="text-sm text-slate-500 py-8 text-center">Tiada kelompok penduduk</p>
-            ) : (
-              data.popGroupsSummary.map((g) => (
-                <div key={g.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
-                  <span className="font-medium text-slate-800 truncate">{g.name}</span>
-                  <span className="text-xs font-mono tabular-nums font-semibold text-indigo-600 shrink-0">
-                    {g.count} ahli
-                  </span>
-                </div>
-              ))
-            )}
           </div>
         </div>
 

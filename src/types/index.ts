@@ -204,7 +204,7 @@ export interface DashboardData {
     chartLabels: string[];
     chartValues: number[];
   };
-  popGroupsSummary: Array<{ id: string; name: string; count: number }>;
+  popGroupsSummary: Array<{ id: string; name: string; count: number; scope?: string }>;
   financeSummary: {
     totalBudget: number;
     totalExpense: number;
