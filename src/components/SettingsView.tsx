@@ -92,6 +92,8 @@ interface SettingsViewProps {
   onUserUpdated: (user: UserProfile) => void;
   onPermissionsUpdated: (perms: Record<string, MenuPermissions>) => void;
   onBackToDashboard: () => void;
+  /** สิทธิ์เมนูที่มีผลจริงของผู้ใช้ปัจจุบัน */
+  menuAccess?: MenuPermissions;
   onNotify: (type: 'success' | 'error' | 'info', title: string, description?: string) => void;
 }
 
@@ -111,6 +113,7 @@ const DEFAULT_MENU_PERMS: MenuPermissions = {
   ems: true,
   ebudget: true,
   earea: true,
+  staffcheck: true,
   report: true,
 };
 
@@ -122,6 +125,7 @@ export function SettingsView({
   onUserUpdated,
   onPermissionsUpdated,
   onBackToDashboard,
+  menuAccess,
   onNotify,
 }: SettingsViewProps) {
   const isCentral = currentUser.level === 'Central';
@@ -374,6 +378,7 @@ export function SettingsView({
         ems: false,
         ebudget: false,
         earea: false,
+        staffcheck: true,
         report: true,
       };
     }
@@ -609,6 +614,7 @@ export function SettingsView({
         ems: true,
         ebudget: false,
         earea: true,
+        staffcheck: true,
         report: true,
       },
     }));
@@ -989,7 +995,7 @@ export function SettingsView({
       id: 'staff-check',
       label: 'Senarai Semak Kakitangan',
       icon: UserCheck,
-      visible: currentUser.level !== 'Village',
+      visible: currentUser.level !== 'Village' && (menuAccess?.staffcheck ?? true),
     },
     { id: 'notification', label: 'Pemberitahuan', icon: Bell, visible: isCentral },
     {
@@ -1287,6 +1293,9 @@ export function SettingsView({
                   <p className="text-xs text-slate-500 mt-0.5">
                     Tetapkan menu lalai bagi setiap peranan dalam sistem
                   </p>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Hak akses juga mengawal paparan Dashboard: Penduduk → ringkasan penduduk · Kelompok → ringkasan kelompok · Kewangan → ringkasan pendapatan · E-Budget / E-Area → panel masing-masing · Senarai Semak → ringkasan kakitangan
+                  </p>
                 </div>
                 {isCentral && (
                   <button
@@ -1312,6 +1321,7 @@ export function SettingsView({
                       <th className="px-4 py-3 text-center font-semibold uppercase">E-MS</th>
                       <th className="px-4 py-3 text-center font-semibold uppercase">E-Budget</th>
                       <th className="px-4 py-3 text-center font-semibold uppercase">E-Area</th>
+                      <th className="px-4 py-3 text-center font-semibold uppercase">Senarai Semak</th>
                       <th className="px-4 py-3 text-center font-semibold uppercase">Laporan</th>
                     </tr>
                   </thead>
@@ -1329,7 +1339,7 @@ export function SettingsView({
                               </span>
                             )}
                           </td>
-                          {(['population', 'idcard', 'grouping', 'finance', 'ems', 'ebudget', 'earea', 'report'] as const).map(
+                          {(['population', 'idcard', 'grouping', 'finance', 'ems', 'ebudget', 'earea', 'staffcheck', 'report'] as const).map(
                             (k) => (
                               <td key={k} className="px-4 py-3 text-center">
                                 <input
@@ -2155,6 +2165,7 @@ export function SettingsView({
                     { key: 'ems', label: 'E-MS' },
                     { key: 'ebudget', label: 'E-Budget' },
                     { key: 'earea', label: 'E-Area' },
+                    { key: 'staffcheck', label: 'Senarai Semak Kakitangan' },
                     { key: 'report', label: 'Laporan' },
                   ] as const
                 ).map((item) => (

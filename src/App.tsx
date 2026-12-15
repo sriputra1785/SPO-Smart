@@ -137,10 +137,10 @@ export default function App() {
    */
   const effectivePermissions: MenuPermissions = useMemo(() => {
     if (!currentUser) {
-      return { population: false, idcard: false, grouping: false, finance: false, ems: false, ebudget: false, earea: false, report: false };
+      return { population: false, idcard: false, grouping: false, finance: false, ems: false, ebudget: false, earea: false, staffcheck: false, report: false };
     }
     if (currentUser.role === 'Admin') {
-      return { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, earea: true, report: true };
+      return { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, earea: true, staffcheck: true, report: true };
     }
     const roleDefault = rolePermissions[currentUser.role];
     const userPerm = currentUser.menuPermissions;
@@ -152,6 +152,7 @@ export default function App() {
       ems: userPerm?.ems ?? roleDefault?.ems ?? true,
       ebudget: userPerm?.ebudget ?? roleDefault?.ebudget ?? true,
       earea: userPerm?.earea ?? roleDefault?.earea ?? true,
+      staffcheck: userPerm?.staffcheck ?? roleDefault?.staffcheck ?? true,
       report: userPerm?.report ?? roleDefault?.report ?? true,
     };
   }, [currentUser, rolePermissions]);
@@ -450,6 +451,7 @@ export default function App() {
             currentUser={currentUser}
             showEBudget={effectivePermissions.ebudget}
             showEArea={effectivePermissions.earea}
+            permissions={effectivePermissions}
             onNavigateTab={(tab) => setActivePage(tab)}
             onDataLoaded={handleDashboardDataLoaded}
             onNotify={notify}
@@ -494,6 +496,7 @@ export default function App() {
             onUserUpdated={(updated) => setCurrentUser(updated)}
             onPermissionsUpdated={(perms) => setRolePermissions(perms)}
             onBackToDashboard={() => setActivePage('main')}
+            menuAccess={effectivePermissions}
             onNotify={notify}
           />
         )}

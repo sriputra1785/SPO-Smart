@@ -18,6 +18,8 @@ export interface MenuPermissions {
   ems: boolean;
   ebudget: boolean;
   earea: boolean;
+  /** เมนูตั้งค่า: Senarai Semak Kakitangan */
+  staffcheck: boolean;
   report: boolean;
 }
 

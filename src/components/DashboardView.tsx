@@ -35,6 +35,7 @@ import type {
   DistrictItem,
   FinanceIncomeRow,
   ProvinceItem,
+  MenuPermissions,
   UserProfile,
 } from '../types';
 
@@ -44,6 +45,8 @@ interface DashboardViewProps {
   showEBudget?: boolean;
   /** แสดงแดชบอร์ด E-Area บนหน้าหลัก (ผู้ใช้ต้องมีสิทธิ์เมนู E-Area) */
   showEArea?: boolean;
+  /** สิทธิ์เมนูที่เปิดให้ผู้ใช้ — ใช้ซ่อน/แสดงส่วนสรุปบนแดชบอร์ด (ไม่ส่ง = แสดงทั้งหมด) */
+  permissions?: MenuPermissions;
   onNavigateTab: (tab: DashboardTab) => void;
   onDataLoaded?: (data: DashboardData) => void;
   onNotify: (type: 'success' | 'error' | 'info', title: string, description?: string) => void;
@@ -101,10 +104,16 @@ export function DashboardView({
   currentUser,
   showEBudget = false,
   showEArea = false,
+  permissions,
   onNavigateTab,
   onDataLoaded,
   onNotify,
 }: DashboardViewProps) {
+  const canPop = permissions?.population ?? true;
+  const canGroup = permissions?.grouping ?? true;
+  const canFinance = permissions?.finance ?? true;
+  const canStaff = permissions?.staffcheck ?? true;
+
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -452,7 +461,7 @@ export function DashboardView({
   const kpiCards = [
     {
       key: 'totalPop',
-      show: true,
+      show: canPop,
       label: 'Total Penduduk',
       value: data?.popSummary.total ?? 0,
       unit: 'Orang',
@@ -497,7 +506,7 @@ export function DashboardView({
     },
     {
       key: 'popGroup',
-      show: visibleCards.includes('popGroup'),
+      show: visibleCards.includes('popGroup') && canGroup,
       label: 'Kelompok Penduduk',
       value: data?.totalPopGroups ?? 0,
       unit: 'Kelompok',
@@ -596,7 +605,7 @@ export function DashboardView({
       </section>
 
       {/* ส่วนสรุปประชากร (Population Summary) */}
-      {data && (data.popSummary.byDistrict.length > 0 || data.popSummary.bySubDistrict.length > 0) && (
+      {canPop && data && (data.popSummary.byDistrict.length > 0 || data.popSummary.bySubDistrict.length > 0) && (
         <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
           <div className="px-6 py-5 border-b border-slate-100 bg-gradient-to-r from-blue-50/70 via-white to-indigo-50/60">
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -647,10 +656,10 @@ export function DashboardView({
       )}
 
       {/* สรุป Senarai Semak Kakitangan (แยกตามระดับ Y / Z / R) */}
-      <StaffChecklistSummary currentUser={currentUser} />
+      {canStaff && <StaffChecklistSummary currentUser={currentUser} />}
 
       {/* สรุป Kelompok Penduduk (แยกเป็นส่วนของตัวเอง) */}
-      {data && (
+      {canGroup && data && (
         <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
           <div className="px-6 py-5 border-b border-slate-100 bg-gradient-to-r from-cyan-50/70 via-white to-sky-50/60 flex items-start justify-between gap-3">
             <div>
@@ -728,7 +737,7 @@ export function DashboardView({
       )}
 
       {/* ส่วนสรุปการเงิน (Finance Summary) */}
-      {data && (
+      {canFinance && data && (
         <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
           <div className="p-6 border-b border-slate-100 bg-gradient-to-r from-emerald-50/70 via-white to-cyan-50/60 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -803,6 +812,7 @@ export function DashboardView({
       )}
 
       {/* ตารางเปรียบเทียบรายเดือน (Monthly Comparison — แก้บั๊กจากไฟล์ต้นฉบับให้แสดงผลจริง) */}
+      {canFinance && (
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
         <div className="p-6 border-b border-slate-100 bg-gradient-to-r from-indigo-50/70 via-white to-violet-50/50">
           <h3 className="text-base font-bold text-slate-900">Perbandingan Pendapatan Bulanan</h3>
@@ -844,9 +854,11 @@ export function DashboardView({
           </table>
         </div>
       </section>
+      )}
 
       {/* แถววิดเจ็ตล่าง: กราฟประชากร + กิจกรรมล่าสุด */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+        {canPop && (
         <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 flex flex-col shadow-xs">
           <div className="flex items-center gap-2 mb-4">
             <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
@@ -860,8 +872,9 @@ export function DashboardView({
             <canvas ref={popCanvasRef} />
           </div>
         </div>
+        )}
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col shadow-xs">
+        <div className={`bg-white border border-slate-200 rounded-2xl p-6 flex flex-col shadow-xs ${canPop ? '' : 'lg:col-span-3'}`}>
           <div className="flex items-center justify-between gap-2 mb-4">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
               <History className="w-4 h-4 text-amber-600" />
@@ -897,6 +910,7 @@ export function DashboardView({
       </section>
 
       {/* กราฟรายรับแยกตามประเภทการเงิน: Central -> Y, Y -> Z, Z -> R */}
+      {canFinance && (
       <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
@@ -996,6 +1010,7 @@ export function DashboardView({
           </div>
         )}
       </section>
+      )}
 
       {/* Modal รายรับรายเดือนของพื้นที่ที่กดดู (Central / Y / Z) */}
       {canDrill && drillArea && drillData && (

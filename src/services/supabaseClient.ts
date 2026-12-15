@@ -50,9 +50,9 @@ import type {
 } from '../types';
 
 const DEFAULT_ROLE_PERMISSIONS: Record<string, MenuPermissions> = {
-  Admin: { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, earea: true, report: true },
-  Officer: { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, earea: true, report: true },
-  Viewer: { population: false, idcard: false, grouping: false, finance: false, ems: false, ebudget: false, earea: false, report: true },
+  Admin: { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, earea: true, staffcheck: true, report: true },
+  Officer: { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, earea: true, staffcheck: true, report: true },
+  Viewer: { population: false, idcard: false, grouping: false, finance: false, ems: false, ebudget: false, earea: false, staffcheck: true, report: true },
 };
 
 const ALL_CHECKLIST_LEVELS: StaffChecklistLevel[] = ['Province', 'District', 'SubDistrict'];
@@ -153,6 +153,7 @@ function mapUserProfile(row: Record<string, unknown>): UserProfile {
       ems: rawPerms.ems ?? (fallback as any).ems ?? true,
       ebudget: rawPerms.ebudget ?? fallback.ebudget ?? true,
       earea: rawPerms.earea ?? fallback.earea ?? true,
+      staffcheck: rawPerms.staffcheck ?? fallback.staffcheck ?? true,
       report: rawPerms.report ?? fallback.report,
     },
   };
@@ -1790,8 +1791,10 @@ export async function sbFetchMenuPermissions(): Promise<Record<string, MenuPermi
       idcard: Boolean(r.idcard),
       grouping: Boolean(r.grouping),
       finance: Boolean(r.finance),
+      ems: r.ems === undefined || r.ems === null ? (DEFAULT_ROLE_PERMISSIONS[String(r.role_name)]?.ems ?? true) : Boolean(r.ems),
       ebudget: r.ebudget === undefined || r.ebudget === null ? true : Boolean(r.ebudget),
       earea: r.earea === undefined || r.earea === null ? true : Boolean(r.earea),
+      staffcheck: r.staffcheck === undefined || r.staffcheck === null ? true : Boolean(r.staffcheck),
       report: Boolean(r.report),
     };
   }
@@ -1808,16 +1811,31 @@ export async function sbSaveMenuPermissions(
     idcard: Boolean(p.idcard),
     grouping: Boolean(p.grouping),
     finance: Boolean(p.finance),
+    ems: p.ems !== false,
     ebudget: p.ebudget !== false,
     earea: p.earea !== false,
+    staffcheck: p.staffcheck !== false,
     report: Boolean(p.report),
   }));
+  let missingColumns = false;
   if (rows.length > 0) {
     const { error } = await sb.from('role_permissions').upsert(rows, { onConflict: 'role_name' });
-    if (error) throw new Error(error.message);
+    if (error) {
+      // ฐานข้อมูลยังไม่มีคอลัมน์ ems / staffcheck → บันทึกส่วนที่เหลือก่อน แล้วแจ้งให้รัน SQL
+      if (!/column|schema cache/i.test(error.message)) throw new Error(error.message);
+      missingColumns = true;
+      const legacyRows = rows.map(({ ems: _e, staffcheck: _s, ...rest }) => rest);
+      const retry = await sb.from('role_permissions').upsert(legacyRows, { onConflict: 'role_name' });
+      if (retry.error) throw new Error(retry.error.message);
+    }
   }
   await writeActivityLog(sb, user.username, 'PERMISSIONS_UPDATE', user.level, 'Kemas kini hak akses menu');
-  return { success: true, message: 'Tetapan hak akses menu berjaya disimpan' };
+  return {
+    success: true,
+    message: missingColumns
+      ? 'Disimpan sebahagian: sila jalankan supabase/permissions.sql untuk menyimpan hak akses E-MS dan Senarai Semak'
+      : 'Tetapan hak akses menu berjaya disimpan',
+  };
 }
 
 export async function sbSaveTugasItem(payload: {
