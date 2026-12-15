@@ -500,7 +500,7 @@ export function SettingsView({
     parentId = '',
     no = '',
   ) {
-    const displayCode = type === 'SubDistrict' ? getSubDistrictCode(id, parentId) : id;
+    const displayCode = type === 'SubDistrict' || type === 'Village' ? getSubDistrictCode(id, parentId) : id;
     setAreaMode('edit');
     setAreaType(type);
     setAreaId(displayCode);
@@ -532,7 +532,8 @@ export function SettingsView({
         return;
       }
       let finalId = codeInput;
-      if (areaType === 'SubDistrict') {
+      if (areaType === 'SubDistrict' || areaType === 'Village') {
+        // KP: เติมรหัส R นำหน้า เพื่อให้ใช้เลข KP เดิม (เช่น KP01) ซ้ำข้าม R / Z ได้
         finalId =
           areaMode === 'edit' && codeInput === areaOldCode
             ? areaOldId
@@ -2226,12 +2227,12 @@ export function SettingsView({
                 placeholder="Contohnya Y01, Z01, R01, KP01"
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono outline-none focus:ring-2 focus:ring-blue-500"
               />
-              {areaType === 'SubDistrict' && areaId.trim() && (
+              {(areaType === 'SubDistrict' || areaType === 'Village') && areaId.trim() && (
                 <p className="mt-1 text-[11px] text-slate-400 font-mono">
                   ID sistem:{' '}
                   {areaMode === 'edit' && areaId.trim() === areaOldCode
                     ? areaOldId
-                    : `${areaParentId || settings?.districts[0]?.id || ''}-${areaId.trim()}`}
+                    : `${areaParentId || (areaType === 'Village' ? settings?.subDistricts[0]?.id : settings?.districts[0]?.id) || ''}-${areaId.trim()}`}
                 </p>
               )}
             </div>
