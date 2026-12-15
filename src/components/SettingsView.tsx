@@ -69,7 +69,7 @@ import type {
   TugasItem,
   UserProfile,
 } from '../types';
-import { buildGoogleSheetsTsv, exportBackupWorkbook } from '../utils/exportUtils';
+import { buildBackupEmailHtml, buildGoogleSheetsTsv, exportBackupWorkbook } from '../utils/exportUtils';
 import { ConfirmModal } from './ConfirmModal';
 import { StaffChecklistPanel } from './StaffChecklistPanel';
 
@@ -229,6 +229,7 @@ export function SettingsView({
   const [backupDistId, setBackupDistId] = useState('ALL');
   const [backingUp, setBackingUp] = useState(false);
   const [copyingSheet, setCopyingSheet] = useState(false);
+  const [preparingEmail, setPreparingEmail] = useState(false);
   const [lastBackupBundle, setLastBackupBundle] = useState<DataBackupBundle | null>(null);
 
   const [clearProvId, setClearProvId] = useState(
@@ -870,6 +871,43 @@ export function SettingsView({
       );
     } finally {
       setCopyingSheet(false);
+    }
+  }
+
+  /** สร้างตารางสี (HTML) คัดลอกลงคลิปบอร์ด แล้วเปิดหน้าเขียนอีเมล Gmail — กด Ctrl+V เพื่อวางตารางในเนื้ออีเมล */
+  async function handleEmailSheet() {
+    const to = backupEmail.trim();
+    setPreparingEmail(true);
+    try {
+      const bundle = await fetchBackupDataset(backupProvId, backupDistId, to);
+      setLastBackupBundle(bundle);
+      const html = buildBackupEmailHtml(bundle);
+      const plain = buildGoogleSheetsTsv(bundle);
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([plain], { type: 'text/plain' }),
+          }),
+        ]);
+      } else {
+        await navigator.clipboard.writeText(plain);
+      }
+      const subject = encodeURIComponent(`SPO-Smart Sandaran Data (${bundle.scopeLabel})`);
+      window.open(
+        `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${subject}`,
+        '_blank',
+        'noopener',
+      );
+      onNotify(
+        'success',
+        'Jadual Sedia untuk E-mel',
+        'Data telah disalin. Dalam tetingkap e-mel yang dibuka, tekan Ctrl+V untuk menampal jadual.',
+      );
+    } catch (err) {
+      onNotify('error', 'Gagal Menyediakan E-mel', err instanceof Error ? err.message : 'Sila cuba lagi');
+    } finally {
+      setPreparingEmail(false);
     }
   }
 
@@ -1808,6 +1846,18 @@ export function SettingsView({
                       <ExternalLink className="w-3.5 h-3.5" />
                       Buka Google Sheets
                     </a>
+
+                    {backupEmail.trim() && (
+                      <button
+                        type="button"
+                        disabled={preparingEmail}
+                        onClick={() => void handleEmailSheet()}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-semibold shadow-xs disabled:opacity-50"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        {preparingEmail ? 'Menyediakan...' : 'Hantar Jadual ke E-mel'}
+                      </button>
+                    )}
 
                     {backupEmail.trim() && (
                       <a

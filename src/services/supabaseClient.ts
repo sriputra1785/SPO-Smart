@@ -2059,6 +2059,41 @@ function resolveEffectiveScopeIds(
   };
 }
 
+/** ดึงข้อมูลทุกแถวแบบแบ่งหน้า (PostgREST จำกัด 1,000 แถวต่อคำขอ) — คืนรูปแบบ { data, error } เหมือน supabase-js */
+async function selectAllRows(
+  sb: SupabaseClient,
+  table: string,
+  columns: string,
+  orderCols: string[],
+): Promise<{ data: Record<string, unknown>[]; error: { message: string } | null }> {
+  const PAGE = 1000;
+  const out: Record<string, unknown>[] = [];
+  for (let from = 0; ; from += PAGE) {
+    let q = sb.from(table).select(columns);
+    for (const c of orderCols) q = q.order(c, { ascending: true });
+    const { data, error } = await q.range(from, from + PAGE - 1);
+    if (error) return { data: out, error };
+    const rows = (data || []) as unknown as Record<string, unknown>[];
+    out.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return { data: out, error: null };
+}
+
+/** ลบแบบแบ่งก้อน (ป้องกัน URL ยาวเกินเมื่อมีรายการจำนวนมาก) */
+async function deleteInChunks(
+  sb: SupabaseClient,
+  table: string,
+  column: string,
+  ids: string[],
+  chunk = 100,
+): Promise<void> {
+  for (let i = 0; i < ids.length; i += chunk) {
+    const { error } = await sb.from(table).delete().in(column, ids.slice(i, i + chunk));
+    if (error) throw new Error(`${table}: ${error.message}`);
+  }
+}
+
 export async function sbFetchBackupDataset(
   provinceId = 'ALL',
   districtId = 'ALL',
@@ -2075,10 +2110,10 @@ export async function sbFetchBackupDataset(
     sb.from('districts').select('*').order('id'),
     sb.from('sub_districts').select('*').order('id'),
     sb.from('villages').select('*').order('id'),
-    sb.from('population').select('*').order('created_at', { ascending: false }),
-    sb.from('pop_groups').select('*').order('created_at', { ascending: false }),
-    sb.from('pop_group_members').select('*'),
-    sb.from('finance_records').select('*').order('year', { ascending: false }),
+    selectAllRows(sb, 'population', '*', ['created_at', 'uuid']),
+    selectAllRows(sb, 'pop_groups', '*', ['created_at', 'id']),
+    selectAllRows(sb, 'pop_group_members', '*', ['group_id', 'member_uuid']),
+    selectAllRows(sb, 'finance_records', '*', ['record_id']),
     sb.from('activity_logs').select('*').order('logged_at', { ascending: false }).limit(500),
     user.level === 'Central'
       ? sb.from('notification_configs').select('email_recipient').eq('level', 'Central').maybeSingle()
@@ -2221,9 +2256,9 @@ export async function sbClearScopedData(payload: ClearDataPayload): Promise<Clea
   const [dRes, sRes, popRes, grpRes, finRes] = await Promise.all([
     sb.from('districts').select('id, prov_id, name'),
     sb.from('sub_districts').select('id, dist_id, name'),
-    sb.from('population').select('uuid, subdistrict, sub_dist_id'),
-    sb.from('pop_groups').select('id, province, district, subdistrict'),
-    sb.from('finance_records').select('record_id, subdistrict'),
+    selectAllRows(sb, 'population', 'uuid, subdistrict, sub_dist_id', ['uuid']),
+    selectAllRows(sb, 'pop_groups', 'id, province, district, subdistrict', ['id']),
+    selectAllRows(sb, 'finance_records', 'record_id, subdistrict', ['record_id']),
   ]);
 
   const errs = [dRes, sRes, popRes, grpRes, finRes].map((r) => r.error).filter(Boolean);
@@ -2256,9 +2291,8 @@ export async function sbClearScopedData(payload: ClearDataPayload): Promise<Clea
       .filter((p) => isAll || matchedSubNames.has(String(p.subdistrict || '')) || matchedSubIds.has(String(p.sub_dist_id || '')))
       .map((p) => String(p.uuid));
     if (popUuids.length > 0) {
-      await sb.from('pop_group_members').delete().in('member_uuid', popUuids);
-      const { error } = await sb.from('population').delete().in('uuid', popUuids);
-      if (error) throw new Error(error.message);
+      await deleteInChunks(sb, 'pop_group_members', 'member_uuid', popUuids);
+      await deleteInChunks(sb, 'population', 'uuid', popUuids);
       deletedPopulation = popUuids.length;
     }
   }
@@ -2278,9 +2312,8 @@ export async function sbClearScopedData(payload: ClearDataPayload): Promise<Clea
       })
       .map((g) => String(g.id));
     if (groupIds.length > 0) {
-      await sb.from('pop_group_members').delete().in('group_id', groupIds);
-      const { error } = await sb.from('pop_groups').delete().in('id', groupIds);
-      if (error) throw new Error(error.message);
+      await deleteInChunks(sb, 'pop_group_members', 'group_id', groupIds);
+      await deleteInChunks(sb, 'pop_groups', 'id', groupIds);
       deletedGroups = groupIds.length;
     }
   }
@@ -2290,21 +2323,15 @@ export async function sbClearScopedData(payload: ClearDataPayload): Promise<Clea
       .filter((f) => isAll || matchedSubNames.has(String(f.subdistrict || '')))
       .map((f) => String(f.record_id));
     if (finIds.length > 0) {
-      const { error } = await sb.from('finance_records').delete().in('record_id', finIds);
-      if (error) throw new Error(error.message);
+      await deleteInChunks(sb, 'finance_records', 'record_id', finIds);
       deletedFinance = finIds.length;
     }
   }
 
   if (payload.clearLogs) {
-    const { data: allLogRows, error: logFetchErr } = await sb.from('activity_logs').select('id');
-    if (logFetchErr) throw new Error(logFetchErr.message);
-    const logIds = (allLogRows || []).map((l) => l.id);
-    if (logIds.length > 0) {
-      const { error } = await sb.from('activity_logs').delete().in('id', logIds);
-      if (error) throw new Error(error.message);
-      deletedLogs = logIds.length;
-    }
+    const { error: logErr, count } = await sb.from('activity_logs').delete({ count: 'exact' }).gte('id', 0);
+    if (logErr) throw new Error(`activity_logs: ${logErr.message}`);
+    deletedLogs = count || 0;
   }
 
   const scopeTxt =

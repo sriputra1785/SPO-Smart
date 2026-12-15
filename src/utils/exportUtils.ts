@@ -414,3 +414,73 @@ export function buildGoogleSheetsTsv(bundle: {
   return lines.join('\n');
 }
 
+
+
+/**
+ * สร้างตาราง HTML (มีสี) สำหรับวางลงในอีเมลโดยตรง — Gmail / Outlook แสดงเป็นตารางชีต
+ * จำกัดแถวต่อชีตเพื่อไม่ให้อีเมลใหญ่เกินไป (ข้อมูลครบอยู่ในไฟล์ .xlsx)
+ */
+export function buildBackupEmailHtml(
+  bundle: {
+    generatedAt: string;
+    scopeLabel: string;
+    population: PopulationRecord[];
+    groups: PopGroup[];
+    financeRecords: Array<{
+      year: string;
+      month: string;
+      type: string;
+      subdistrict: string;
+      val1: number;
+      val2: number;
+    }>;
+  },
+  maxRows = 300,
+): string {
+  const esc = (v: unknown) =>
+    String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const th = (c: string, bg: string) =>
+    `<th style="background:${bg};color:#fff;padding:6px 10px;border:1px solid #cbd5e1;text-align:left;font-size:12px">${esc(c)}</th>`;
+  const td = (c: unknown) =>
+    `<td style="padding:5px 10px;border:1px solid #e2e8f0;font-size:12px">${esc(c)}</td>`;
+  const table = (title: string, bg: string, head: string[], rows: unknown[][], total: number) => {
+    const shown = rows.slice(0, maxRows);
+    const note =
+      total > shown.length
+        ? `<p style="font-size:11px;color:#b45309">Dipaparkan ${shown.length} daripada ${total} rekod — data penuh ada dalam fail .xlsx.</p>`
+        : '';
+    return (
+      `<h3 style="font-family:Arial,sans-serif;color:${bg};margin:18px 0 6px">${esc(title)} (${total})</h3>` +
+      `<table style="border-collapse:collapse;font-family:Arial,sans-serif"><thead><tr>${head.map((h) => th(h, bg)).join('')}</tr></thead>` +
+      `<tbody>${shown.map((r, i) => `<tr style="background:${i % 2 ? '#f8fafc' : '#fff'}">${r.map(td).join('')}</tr>`).join('')}</tbody></table>${note}`
+    );
+  };
+
+  return (
+    `<div style="font-family:Arial,sans-serif">` +
+    `<h2 style="color:#047857;margin:0">SPO-Smart — Sandaran Data</h2>` +
+    `<p style="font-size:13px;color:#475569;margin:4px 0">Skop: <b>${esc(bundle.scopeLabel)}</b> · Dijana: ${esc(bundle.generatedAt)}</p>` +
+    table(
+      'Penduduk',
+      '#2563eb',
+      ['Bil', 'NIK', 'Nama Penuh', 'Tarikh Lahir', 'Mukim (R)', 'Jantina', 'Status', 'Pekerjaan'],
+      bundle.population.map((p, i) => [i + 1, p.idCard, p.fullName, p.dob, p.subdistrict, p.gender, p.status, p.job]),
+      bundle.population.length,
+    ) +
+    table(
+      'Kelompok Penduduk',
+      '#0891b2',
+      ['ID', 'Nama Kelompok', 'Perincian', 'Mukim (R)'],
+      bundle.groups.map((g) => [g.id, g.name, g.description, g.subdistrict]),
+      bundle.groups.length,
+    ) +
+    table(
+      'Kewangan',
+      '#7c3aed',
+      ['Tahun', 'Bulan', 'Jenis', 'Mukim (R)', 'Belanjawan', 'Perbelanjaan'],
+      bundle.financeRecords.map((f) => [f.year, f.month, f.type, f.subdistrict, f.val1, f.val2]),
+      bundle.financeRecords.length,
+    ) +
+    `</div>`
+  );
+}
