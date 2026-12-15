@@ -1,4 +1,4 @@
-# SM-Smart — Sistem Pengurusan Wilayah & Penduduk
+# SPO-Smart — Sistem Pengurusan Wilayah & Penduduk
 
 ระบบบริหารจัดการข้อมูลเขตพื้นที่ ประชากร/นักเรียน บัตรประจำตัว กลุ่มงาน การเงิน และรายงาน ที่พร้อมอัปโหลดขึ้น **GitHub** และ Deploy บน **GitHub Pages** ได้โดยตรงร่วมกับฐานข้อมูล **Supabase**
 
@@ -32,7 +32,7 @@
 3. **อัปโหลดโค้ดขึ้น GitHub (`main`)**
    ```bash
    git add .
-   git commit -m "Deploy SM-Smart on GitHub Pages"
+   git commit -m "Deploy SPO-Smart on GitHub Pages"
    git push -u origin main
    ```
    GitHub Actions จะสั่ง Build (`npm run build`) และเผยแพร่ขึ้น GitHub Pages ให้อัตโนมัติ

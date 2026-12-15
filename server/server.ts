@@ -772,7 +772,7 @@ async function startServer() {
     const storageMode = isSupabaseEnabled()
       ? 'Supabase PostgreSQL'
       : 'Local JSON (data/sm-smart-db.json)';
-    console.log(`SM-Smart server running on http://0.0.0.0:${PORT} [${storageMode}]`);
+    console.log(`SPO-Smart server running on http://0.0.0.0:${PORT} [${storageMode}]`);
   });
 }
 

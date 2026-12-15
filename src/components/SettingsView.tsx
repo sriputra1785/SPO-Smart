@@ -878,12 +878,12 @@ export function SettingsView({
     const scopeText =
       lastBackupBundle?.scopeLabel ||
       (clearDistId !== 'ALL' ? clearDistId : backupDistId !== 'ALL' ? backupDistId : backupProvId);
-    const subject = encodeURIComponent(`SM-Smart Sandaran Data (${scopeText})`);
+    const subject = encodeURIComponent(`SPO-Smart Sandaran Data (${scopeText})`);
     const body = encodeURIComponent(
       [
         'Salam sejahtera,',
         '',
-        `Berikut adalah ringkasan sandaran data SM-Smart untuk skop: ${scopeText}`,
+        `Berikut adalah ringkasan sandaran data SPO-Smart untuk skop: ${scopeText}`,
         `Akaun E-mel / Google Sheets sasaran: ${backupEmail.trim() || '-'}`,
         lastBackupBundle
           ? `Jumlah rekod: Penduduk=${lastBackupBundle.population.length}, Kelompok=${lastBackupBundle.groups.length}, Kewangan=${lastBackupBundle.financeRecords.length}`

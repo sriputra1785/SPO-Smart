@@ -59,13 +59,13 @@ export async function testTelegramMessage(
 ): Promise<{ success: boolean; message: string }> {
   const timestamp = new Date().toLocaleString('ms-MY');
   const text =
-    `✅ <b>Ujian Pemberitahuan Telegram</b>\n` +
-    `━━━━━━━━━━━━━━━━━━━━\n` +
-    `📱 <b>Sistem:</b> SM-Smart\n` +
-    `🔐 <b>Status:</b> Sambungan berjaya disahkan\n` +
-    `🕒 <b>Masa:</b> ${timestamp}\n` +
-    `━━━━━━━━━━━━━━━━━━━━\n` +
-    `💡 Bot ini sedia menerima amaran log masuk &amp; aktiviti kritikal.`;
+    `🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢\n` +
+    `✅ <b>UJIAN PEMBERITAHUAN TELEGRAM</b>\n` +
+    `🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢\n\n` +
+    `📱 <b>Sistem:</b> SPO-Smart\n` +
+    `🔐 <b>Status:</b> 🟢 Sambungan berjaya disahkan\n` +
+    `🕒 <b>Masa:</b> ${timestamp}\n\n` +
+    `💡 <i>Bot ini sedia menerima amaran log masuk &amp; aktiviti kritikal.</i>`;
 
   const res = await sendTelegramAPI(token, chatId, text);
   if (res.ok) {
@@ -89,17 +89,29 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
-/** Pilih ikon mengikut jenis tindakan (paparan lebih jelas di Telegram) */
-function pickActionIcon(action: string): string {
+/** Pilih ikon, warna dan label mengikut jenis tindakan (paparan lebih jelas & berwarna di Telegram) */
+function pickActionStyle(action: string): { icon: string; color: string; label: string } {
   const a = String(action || '').toLowerCase();
-  if (a.includes('login') || a.includes('log masuk') || a.includes('sign in')) return '🔓';
-  if (a.includes('logout') || a.includes('log keluar') || a.includes('sign out')) return '🔒';
-  if (a.includes('2fa') || a.includes('kod') || a.includes('otp')) return '🔑';
-  if (a.includes('delete') || a.includes('padam') || a.includes('hapus')) return '🗑';
-  if (a.includes('create') || a.includes('tambah') || a.includes('baru')) return '✨';
-  if (a.includes('update') || a.includes('edit') || a.includes('kemas')) return '✏️';
-  if (a.includes('fail') || a.includes('gagal') || a.includes('error')) return '⚠️';
-  return '🔔';
+  if (a.includes('fail') || a.includes('gagal') || a.includes('error')) return { icon: '⚠️', color: '🔴', label: 'AMARAN' };
+  if (a.includes('delete') || a.includes('padam') || a.includes('hapus') || a.includes('clear')) return { icon: '🗑', color: '🔴', label: 'PADAM DATA' };
+  if (a.includes('2fa') || a.includes('kod') || a.includes('otp')) return { icon: '🔑', color: '🟣', label: 'PENGESAHAN 2FA' };
+  if (a.includes('logout') || a.includes('log keluar') || a.includes('sign out')) return { icon: '🔒', color: '🟡', label: 'LOG KELUAR' };
+  if (a.includes('login') || a.includes('log masuk') || a.includes('sign in')) return { icon: '🔓', color: '🟢', label: 'LOG MASUK' };
+  if (a.includes('create') || a.includes('tambah') || a.includes('baru') || a.includes('add')) return { icon: '✨', color: '🟢', label: 'DATA BARU' };
+  if (a.includes('update') || a.includes('edit') || a.includes('kemas')) return { icon: '✏️', color: '🔵', label: 'KEMAS KINI' };
+  return { icon: '🔔', color: '🟠', label: 'AKTIVITI SISTEM' };
+}
+
+/** Ikon mengikut peringkat kawasan */
+function pickLevelIcon(level: string): string {
+  switch (String(level || '')) {
+    case 'Central': return '🏛';
+    case 'Province': return '🏙';
+    case 'District': return '🏘';
+    case 'SubDistrict': return '🏡';
+    case 'Village': return '🛖';
+    default: return '📍';
+  }
 }
 
 /**
@@ -114,16 +126,17 @@ export async function dispatchSecurityNotification(
   centralConfig?: NotificationConfig,
 ): Promise<void> {
   const timestamp = new Date().toLocaleString('ms-MY');
-  const actionIcon = pickActionIcon(params.action);
+  const st = pickActionStyle(params.action);
+  const bar = st.color.repeat(10);
   const message =
-    `${actionIcon} <b>Pemberitahuan Sistem SM-Smart</b>\n` +
-    `━━━━━━━━━━━━━━━━━━━━\n` +
-    `👤 <b>Pengguna:</b> ${escapeHtml(params.username)}\n` +
-    `⚡ <b>Tindakan:</b> ${escapeHtml(params.action)}\n` +
-    `📍 <b>Peringkat:</b> ${escapeHtml(params.targetLevel)}\n` +
+    `${bar}\n` +
+    `${st.icon} <b>${st.label}</b> · <b>SPO-Smart</b>\n` +
+    `${bar}\n\n` +
+    `👤 <b>Pengguna:</b> <code>${escapeHtml(params.username)}</code>\n` +
+    `⚡ <b>Tindakan:</b> ${st.color} ${escapeHtml(params.action)}\n` +
+    `${pickLevelIcon(params.targetLevel)} <b>Peringkat:</b> ${escapeHtml(params.targetLevel)}\n` +
     `📝 <b>Butiran:</b> ${escapeHtml(params.details)}\n` +
-    `🕒 <b>Masa:</b> ${timestamp}\n` +
-    `━━━━━━━━━━━━━━━━━━━━`;
+    `🕒 <b>Masa:</b> ${timestamp}`;
 
   const tasks: Array<Promise<unknown>> = [];
 
@@ -141,7 +154,7 @@ export async function dispatchSecurityNotification(
       sendTelegramAPI(
         centralConfig.telegramToken,
         centralConfig.telegramChatId,
-        `${message}\n🏛 <i>Salinan Pusat</i>`,
+        `${message}\n\n🏛 <i>Salinan Pusat</i>`,
       ),
     );
   }

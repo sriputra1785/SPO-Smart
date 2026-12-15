@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * src/App.tsx — คอมโพเนนต์หลักของแอปพลิเคชัน SM-Smart
+ * src/App.tsx — คอมโพเนนต์หลักของแอปพลิเคชัน SPO-Smart
  * ============================================================================
  * แทนที่ Index.html ของ Google Apps Script โดยทำหน้าที่:
  * 1. ตรวจสอบสถานะการตั้งค่าผู้ดูแลระบบเริ่มต้น (`fetchAuthStatus`)
@@ -276,7 +276,7 @@ export default function App() {
   if (checkingSetup) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="text-sm font-medium text-slate-500">Memuatkan sistem SM-Smart...</div>
+        <div className="text-sm font-medium text-slate-500">Memuatkan sistem SPO-Smart...</div>
       </div>
     );
   }

@@ -2010,13 +2010,13 @@ export async function sbTestTelegramNotification(
         chat_id: cleanChatId,
         parse_mode: 'HTML',
         text:
-          `✅ <b>Ujian Pemberitahuan Telegram</b>\n` +
-          `━━━━━━━━━━━━━━━━━━━━\n` +
-          `📱 <b>Sistem:</b> SM-Smart\n` +
-          `🔐 <b>Status:</b> Sambungan berjaya disahkan\n` +
-          `🕒 <b>Masa:</b> ${new Date().toLocaleString('ms-MY')}\n` +
-          `━━━━━━━━━━━━━━━━━━━━\n` +
-          `💡 Bot ini sedia menerima amaran log masuk &amp; aktiviti kritikal.`,
+          `🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢\n` +
+          `✅ <b>UJIAN PEMBERITAHUAN TELEGRAM</b>\n` +
+          `🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢\n\n` +
+          `📱 <b>Sistem:</b> SPO-Smart\n` +
+          `🔐 <b>Status:</b> 🟢 Sambungan berjaya disahkan\n` +
+          `🕒 <b>Masa:</b> ${new Date().toLocaleString('ms-MY')}\n\n` +
+          `💡 <i>Bot ini sedia menerima amaran log masuk &amp; aktiviti kritikal.</i>`,
       }),
     });
     const json = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string };

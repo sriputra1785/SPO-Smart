@@ -533,7 +533,7 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
         {/* ส่วนหัวเมื่อสั่งพิมพ์ PDF */}
         <div className="hidden print-only border-b border-slate-300 pb-3 mb-4">
           <h1 className="text-xl font-bold text-slate-900">
-            SM-Smart — Laporan Ringkasan &amp; Statistik
+            SPO-Smart — Laporan Ringkasan &amp; Statistik
           </h1>
           <p className="text-xs text-slate-600 font-mono tabular-nums mt-1">
             Peringkat: {LEVEL_LABELS[filterLevel]} {filterAreaId ? `(${filterAreaId})` : ''} · Dijana:{' '}

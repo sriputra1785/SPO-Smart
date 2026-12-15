@@ -1,7 +1,7 @@
 -- ============================================================================
--- SM-Smart — Supabase (PostgreSQL) Complete Database Schema & Seed Script
+-- SPO-Smart — Supabase (PostgreSQL) Complete Database Schema & Seed Script
 -- ============================================================================
--- สคริปต์ SQL สำหรับสร้างฐานข้อมูลระบบ SM-Smart บน Supabase (PostgreSQL 15+)
+-- สคริปต์ SQL สำหรับสร้างฐานข้อมูลระบบ SPO-Smart บน Supabase (PostgreSQL 15+)
 -- ออกแบบให้ตรงกับโครงสร้างข้อมูลและ Business Logic ทั้งหมดของระบบในปัจจุบัน
 -- วิธีใช้งาน: คัดลอกทั้งหมดไปวางใน Supabase Dashboard > SQL Editor แล้วกด Run
 -- หมายเหตุ: สคริปต์นี้เป็นแบบ Idempotent (สามารถรันซ้ำได้โดยไม่ทำลายข้อมูลเดิม)
@@ -1072,7 +1072,7 @@ CREATE POLICY "Allow central access notification_configs"
   USING (public.is_sm_central()) WITH CHECK (public.is_sm_central());
 
 -- ============================================================================
--- 10. ข้อมูลตั้งต้น (INITIAL SEED DATA) ตรงตามระบบ SM-Smart
+-- 10. ข้อมูลตั้งต้น (INITIAL SEED DATA) ตรงตามระบบ SPO-Smart
 -- ============================================================================
 -- หมายเหตุ: หากต้องการสร้างบัญชี Admin คนแรกในตาราง public.users ผ่าน SQL Editor
 -- ให้รันคำสั่งนี้โดยเปลี่ยนรหัสผ่านเป็นรหัสของคุณเอง:

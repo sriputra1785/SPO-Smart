@@ -3,7 +3,7 @@
  * src/components/LoginView.tsx — หน้าเข้าสู่ระบบ (Colorful Responsive Split UI)
  * ============================================================================
  * ออกแบบให้รองรับทั้งสมาร์ทโฟนและเดสก์ท็อป:
- * 1. แสดงเฉพาะโลโก้และชื่อ "SM-Smart" ตามที่ผู้ใช้ต้องการ (ไม่มีข้อความอธิบายส่วนเกิน)
+ * 1. แสดงเฉพาะโลโก้และชื่อ "SPO-Smart" ตามที่ผู้ใช้ต้องการ (ไม่มีข้อความอธิบายส่วนเกิน)
  * 2. ใช้โทนสีสันสดใสแบบ Emerald / Teal / Indigo Gradient ทั้งบนพื้นหลังมือถือและแผงเดสก์ท็อป
  * 3. เข้าสู่ระบบด้วย Username และ Password เท่านั้น
  */
@@ -39,7 +39,7 @@ interface LoginViewProps {
 const HERO_IMAGE_URL = heroImageUrl;
 
 /**
- * หน้าจอ Login ของระบบ SM-Smart ที่แสดงเฉพาะโลโก้ SM-Smart และช่อง Username / Password
+ * หน้าจอ Login ของระบบ SPO-Smart ที่แสดงเฉพาะโลโก้ SPO-Smart และช่อง Username / Password
  */
 export function LoginView({ setupRequired, onAuthenticated, onNotify }: LoginViewProps) {
   const [username, setUsername] = useState(setupRequired ? 'admin' : '');
@@ -158,7 +158,7 @@ export function LoginView({ setupRequired, onAuthenticated, onNotify }: LoginVie
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 items-stretch bg-gradient-to-br from-emerald-600 via-teal-600 to-indigo-700 lg:bg-none">
-      {/* ฝั่งซ้าย (Desktop): ภาพสถาปัตยกรรมย้อมโทนสีสดใส พร้อมโลโก้ SM-Smart */}
+      {/* ฝั่งซ้าย (Desktop): ภาพสถาปัตยกรรมย้อมโทนสีสดใส พร้อมโลโก้ SPO-Smart */}
       <section className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 overflow-hidden items-center justify-center p-12 bg-gradient-to-br from-emerald-700 via-teal-700 to-indigo-800">
         {!imageFailed && (
           <img
@@ -186,7 +186,7 @@ export function LoginView({ setupRequired, onAuthenticated, onNotify }: LoginVie
           className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-cyan-300/20 blur-3xl"
         />
 
-        {/* โลโก้และชื่อ SM-Smart เดี่ยวๆ */}
+        {/* โลโก้และชื่อ SPO-Smart เดี่ยวๆ */}
         <div className="relative z-10 flex flex-col items-center text-center gap-5">
           <div className="w-24 h-24 rounded-3xl bg-white/15 backdrop-blur-md border border-white/30 shadow-2xl flex items-center justify-center">
             <GraduationCap className="w-12 h-12 text-white drop-shadow-sm" />
@@ -200,7 +200,7 @@ export function LoginView({ setupRequired, onAuthenticated, onNotify }: LoginVie
       {/* ฝั่งขวา (และมุมมองสมาร์ทโฟน): การ์ดเข้าสู่ระบบสีสันสดใส */}
       <main className="lg:col-span-6 xl:col-span-5 flex items-center justify-center p-4 sm:p-8 lg:p-12 lg:bg-gradient-to-br lg:from-emerald-50 lg:via-white lg:to-indigo-50">
         <div className="w-full max-w-md bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl lg:shadow-xl border border-white/60 lg:border-slate-200/80 p-6 sm:p-10 space-y-7">
-          {/* หัวข้อ: โลโก้ + SM-Smart เท่านั้น */}
+          {/* หัวข้อ: โลโก้ + SPO-Smart เท่านั้น */}
           <div className="flex flex-col items-center text-center gap-3">
             <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-500 to-indigo-600 text-white shadow-lg shadow-teal-500/30 flex items-center justify-center">
               <GraduationCap className="w-8 h-8" />

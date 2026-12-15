@@ -270,7 +270,7 @@ export function exportBackupWorkbook(bundle: {
   const wb = XLSX.utils.book_new();
 
   const infoRows: Array<Array<string | number>> = [
-    ['SM-Smart — Sandaran Data Sistem (Backup Sheet)'],
+    ['SPO-Smart — Sandaran Data Sistem (Backup Sheet)'],
     ['Tarikh Sandaran', bundle.generatedAt],
     ['Skop Wilayah', bundle.scopeLabel],
     ['E-mel Penerima / Akaun Google Sheets', bundle.targetEmail || '-'],
@@ -370,7 +370,7 @@ export function exportBackupWorkbook(bundle: {
 
   const dateTag = new Date().toISOString().slice(0, 10);
   const safeScope = bundle.scopeLabel.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'Semua';
-  const filename = `SM-Smart_Backup_${safeScope}_${dateTag}.xlsx`;
+  const filename = `SPO-Smart_Backup_${safeScope}_${dateTag}.xlsx`;
   XLSX.writeFile(wb, filename);
   return filename;
 }
@@ -396,7 +396,7 @@ export function buildGoogleSheetsTsv(bundle: {
 }): string {
   const esc = (v: unknown) => String(v ?? '').replace(/[\t\r\n]+/g, ' ').trim();
   const lines: string[] = [
-    ['SM-Smart Backup', bundle.scopeLabel, bundle.generatedAt, bundle.targetEmail || '-'].join('\t'),
+    ['SPO-Smart Backup', bundle.scopeLabel, bundle.generatedAt, bundle.targetEmail || '-'].join('\t'),
     '',
     ['[PENDUDUK]', 'NIK', 'Nama Penuh', 'Tarikh Lahir', 'Mukim (R)', 'Jantina', 'Tahap Pengajian', 'Status', 'Kerja', 'Tugas'].join('\t'),
     ...bundle.population.map((p, i) =>

@@ -128,7 +128,7 @@ export function IDCardView({ onNotify }: IDCardViewProps) {
                   <div className="flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-blue-600" />
                     <span className="text-xs font-bold uppercase tracking-wide text-blue-900">
-                      SM-Smart Digital ID Card
+                      SPO-Smart Digital ID Card
                     </span>
                   </div>
                   <span className="text-[11px] font-mono text-indigo-700 font-semibold">
