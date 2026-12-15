@@ -763,6 +763,38 @@ export async function getAvailableSubdistricts(userLevel: AreaLevel, areaId: str
   return hierarchy.subDistricts.map((s) => s.name);
 }
 
+/**
+ * แปลง "Z (อำเภอ) ที่แอดมินเลือกบันทึก" ให้เป็นขอบเขตพื้นที่จริงที่ใช้กรอง/บันทึกข้อมูล
+ * - Central และ Y (Province) เลือก Z ได้ — Y เลือกได้เฉพาะ Z ที่อยู่ในจังหวัดของตนเอง
+ * - Z (District) เลือกได้เฉพาะ Z ของตนเอง
+ * - ไม่ส่ง districtId มา = ใช้ขอบเขตเดิมของผู้ใช้ (พฤติกรรมเดิม)
+ */
+export async function resolveWorkScope(
+  userLevel: AreaLevel,
+  areaId: string,
+  districtId?: string,
+): Promise<{ level: AreaLevel; areaId: string }> {
+  const dist = (districtId || '').trim();
+  const own = (areaId || '').trim();
+  if (!dist) return { level: userLevel, areaId: own };
+
+  if (userLevel === 'District') {
+    if (dist !== own) throw new Error('Tiada kebenaran untuk memilih daerah (Z) ini');
+    return { level: 'District', areaId: dist };
+  }
+  if (userLevel !== 'Central' && userLevel !== 'Province') {
+    throw new Error('Peringkat anda tidak boleh memilih daerah (Z)');
+  }
+
+  const areas = await loadAllAreas();
+  const found = areas.districts.find((d) => d.id === dist);
+  if (!found) throw new Error('Daerah (Z) tidak dijumpai');
+  if (userLevel === 'Province' && found.provId !== own) {
+    throw new Error('Daerah (Z) ini bukan di bawah Y anda');
+  }
+  return { level: 'District', areaId: dist };
+}
+
 export async function getSettingsData(userLevel: AreaLevel, areaId: string) {
   const cleanAreaId = (areaId || '').trim();
   const sb = getSupabaseAdmin();
@@ -1191,7 +1223,20 @@ export async function savePopProfile(
   data: Partial<PopulationRecord>,
   recorder: string,
   level: AreaLevel,
+  userAreaId?: string,
+  districtId?: string,
 ): Promise<string> {
+  // ตรวจว่า R ทุกรายการที่บันทึก อยู่ใน Z ที่เลือก (หรือในขอบเขตของผู้ใช้เอง)
+  if (userAreaId !== undefined) {
+    const scope = await resolveWorkScope(level, userAreaId, districtId);
+    if (scope.level !== 'Central') {
+      const allowed = await getAvailableSubdistricts(scope.level, scope.areaId);
+      const bad = items.find((it) => !allowed.includes(it.subdistrict));
+      if (bad) {
+        throw new Error(`R "${bad.subdistrict}" tidak berada dalam kawasan yang dipilih`);
+      }
+    }
+  }
   const sb = getSupabaseAdmin();
   const nowIso = new Date().toISOString();
 
@@ -1663,9 +1708,12 @@ export async function getFinanceRecords(
   year: string,
   month: string,
   type: string,
-  userLevel: AreaLevel,
-  areaId: string,
+  userLevelRaw: AreaLevel,
+  areaIdRaw: string,
+  districtId?: string,
 ): Promise<Record<string, { val1: number; val2: number }>> {
+  // ถ้าแอดมิน Y/Central เลือก Z ให้ดึงเฉพาะ R ที่อยู่ใน Z นั้น
+  const { level: userLevel, areaId } = await resolveWorkScope(userLevelRaw, areaIdRaw, districtId);
   const allowedSubdistricts = await getAvailableSubdistricts(userLevel, areaId);
   const cleanMonth = normalizeMonth(month);
   const result: Record<string, { val1: number; val2: number }> = {};

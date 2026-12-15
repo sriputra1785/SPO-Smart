@@ -129,6 +129,9 @@ export function EAreaView({ currentUser, onNotify }: Props) {
     currentUser.level === 'Central' ? 'SubDistrict' : currentUser.level,
   );
   const [entryAreaId, setEntryAreaId] = useState(currentUser.areaId || '');
+  // เลือกตามลำดับชั้น: Z (อำเภอ) → R (ตำบล) → KP (หมู่บ้าน) — รายการลูกจะปรากฏอัตโนมัติตามที่เลือก
+  const [entryDistrictId, setEntryDistrictId] = useState(currentUser.level === 'District' ? currentUser.areaId || '' : '');
+  const [entrySubId, setEntrySubId] = useState('');
   const [entryMenuId, setEntryMenuId] = useState('');
   const [record, setRecord] = useState<EaRecord | null>(null);
   const [formValues, setFormValues] = useState<Record<string, string | number | string[] | null>>({});
@@ -179,6 +182,33 @@ export function EAreaView({ currentUser, onNotify }: Props) {
       return true;
     });
   }, [meta, isAdmin, currentUser]);
+
+  const needDistrict = entryAreaLevel === 'SubDistrict' || entryAreaLevel === 'Village';
+  const needSub = entryAreaLevel === 'Village';
+
+  const districtChoices = useMemo(() => areaOptions.filter((a) => a.level === 'District'), [areaOptions]);
+  const subChoices = useMemo(
+    () => areaOptions.filter((a) => a.level === 'SubDistrict' && a.parentId === entryDistrictId),
+    [areaOptions, entryDistrictId],
+  );
+  /** รายการพื้นที่ที่เลือกบันทึกได้ — กรองตาม Z (และ R) ที่เลือกไว้ */
+  const areaChoices = useMemo(
+    () =>
+      areaOptions.filter((a) => {
+        if (a.level !== entryAreaLevel) return false;
+        if (entryAreaLevel === 'SubDistrict') return !!entryDistrictId && a.parentId === entryDistrictId;
+        if (entryAreaLevel === 'Village') return !!entrySubId && a.parentId === entrySubId;
+        return true;
+      }),
+    [areaOptions, entryAreaLevel, entryDistrictId, entrySubId],
+  );
+
+  // มี Z เดียว (เช่น ผู้ใช้ระดับ Z) → เลือกให้อัตโนมัติ
+  useEffect(() => {
+    if (needDistrict && !entryDistrictId && districtChoices.length === 1) {
+      setEntryDistrictId(districtChoices[0].id);
+    }
+  }, [needDistrict, entryDistrictId, districtChoices]);
 
   async function loadRecord(menuId: string, areaLevel: AreaLevel, areaId: string) {
     if (!menuId || !areaId) {
@@ -357,7 +387,7 @@ export function EAreaView({ currentUser, onNotify }: Props) {
                   <MapPin className="w-4 h-4 text-emerald-600" />
                   <h3 className="text-sm font-bold text-slate-800">Pilih kawasan dan menu (data dipisah mengikut kawasan)</h3>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div>
                     <label className={LABEL}>Peringkat kawasan</label>
                     <select
@@ -367,6 +397,7 @@ export function EAreaView({ currentUser, onNotify }: Props) {
                       onChange={(e) => {
                         setEntryAreaLevel(e.target.value as AreaLevel);
                         setEntryAreaId('');
+                        setEntrySubId('');
                       }}
                     >
                       {(
@@ -383,21 +414,68 @@ export function EAreaView({ currentUser, onNotify }: Props) {
                       ))}
                     </select>
                   </div>
-                  <div>
-                    <label className={LABEL}>Kawasan</label>
-                    <select
-                      className={INPUT}
-                      value={entryAreaId}
-                      onChange={(e) => setEntryAreaId(e.target.value)}
-                    >
-                      <option value="">— Pilih kawasan —</option>
-                      {areaOptions
-                        .filter((a) => a.level === entryAreaLevel)
-                        .map((a) => (
+                  {needDistrict && (
+                    <div>
+                      <label className={LABEL}>Z</label>
+                      <select
+                        className={INPUT}
+                        value={entryDistrictId}
+                        onChange={(e) => {
+                          setEntryDistrictId(e.target.value);
+                          setEntrySubId('');
+                          setEntryAreaId('');
+                        }}
+                      >
+                        <option value="">— Pilih Z —</option>
+                        {districtChoices.map((a) => (
                           <option key={a.id} value={a.id}>
                             {a.name}
                           </option>
                         ))}
+                      </select>
+                    </div>
+                  )}
+                  {needSub && (
+                    <div>
+                      <label className={LABEL}>R</label>
+                      <select
+                        className={INPUT}
+                        value={entrySubId}
+                        disabled={!entryDistrictId}
+                        onChange={(e) => {
+                          setEntrySubId(e.target.value);
+                          setEntryAreaId('');
+                        }}
+                      >
+                        <option value="">{entryDistrictId ? '— Pilih R —' : 'Pilih Z dahulu'}</option>
+                        {subChoices.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  <div>
+                    <label className={LABEL}>{entryAreaLevel === 'Village' ? 'KP' : entryAreaLevel === 'SubDistrict' ? 'R' : 'Kawasan'}</label>
+                    <select
+                      className={INPUT}
+                      value={entryAreaId}
+                      disabled={(needDistrict && !entryDistrictId) || (needSub && !entrySubId)}
+                      onChange={(e) => setEntryAreaId(e.target.value)}
+                    >
+                      <option value="">
+                        {needDistrict && !entryDistrictId
+                          ? 'Pilih Z dahulu'
+                          : needSub && !entrySubId
+                            ? 'Pilih R dahulu'
+                            : '— Pilih kawasan —'}
+                      </option>
+                      {areaChoices.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <div>

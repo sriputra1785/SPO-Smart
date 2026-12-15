@@ -423,7 +423,8 @@ app.get(
     const year = String(req.query.year || '');
     const month = String(req.query.month || '');
     const type = String(req.query.type || '');
-    res.json(await getFinanceRecords(year, month, type, user.level, user.areaId));
+    const districtId = String(req.query.districtId || '');
+    res.json(await getFinanceRecords(year, month, type, user.level, user.areaId, districtId));
   }),
 );
 
@@ -432,14 +433,15 @@ app.post(
   requireAuth,
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const user = req.authUser!;
-    const { items } = req.body as {
+    const { items, districtId } = req.body as {
       items: Array<{ year: string; month: string; type: string; subdistrict: string; val1: number; val2: number }>;
+      districtId?: string;
     };
     if (!Array.isArray(items) || items.length === 0) {
       res.status(400).json({ success: false, message: 'Tiada data untuk disimpan' });
       return;
     }
-    const message = await saveFinanceRecordsBatch(items, user.username, user.level);
+    const message = await saveFinanceRecordsBatch(items, user.username, user.level, user.areaId, districtId);
     res.json({ success: true, message });
   }),
 );

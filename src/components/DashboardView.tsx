@@ -8,10 +8,12 @@
  * 3. ปฏิบัติตามหลัก Zero-Pill และ Tabular Numerals เพื่อความชัดเจนในการอ่านตัวเลข
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   Building2,
+  ChevronDown,
+  ChevronRight,
   CircleDollarSign,
   Filter,
   FolderKanban,
@@ -126,6 +128,8 @@ export function DashboardView({
   const [financeYear, setFinanceYear] = useState('');
   // พื้นที่ที่กดดูรายรับรายเดือน (เฉพาะ Central / Y / Z)
   const [drillArea, setDrillArea] = useState<{ key: string; name: string } | null>(null);
+  /** แถวพื้นที่ที่กางดูรายละเอียดระดับถัดไปใน Ringkasan Pendapatan (key = ประเภท|พื้นที่) */
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
 
   // Modal แสดงประวัติกิจกรรมทั้งหมด 50 รายการ
   const [activityModalOpen, setActivityModalOpen] = useState(false);
@@ -421,6 +425,83 @@ export function DashboardView({
       a.month !== b.month ? a.month.localeCompare(b.month) : a.locName.localeCompare(b.locName),
     );
   }, [data, effectiveYear, incomeGroupBy]);
+
+  /**
+   * Ringkasan Pendapatan แยกตามประเภทการเงิน (ตามปี/เดือนที่เลือก)
+   * - Central      : แต่ละประเภทแยกรายY (กางดู Z ใต้ Y ได้)
+   * - Y (Province) : แต่ละประเภทแยกราย Z ของตนเอง (กางดู R ใต้ Z ได้)
+   * - Z (District) : แต่ละประเภทแยกราย R
+   */
+  const childGroupBy: IncomeGroupBy | null =
+    incomeGroupBy === 'prov' ? 'dist' : incomeGroupBy === 'dist' ? 'sub' : null;
+
+  const incomeByType = useMemo(() => {
+    type Child = { key: string; name: string; total: number };
+    type Area = { key: string; name: string; total: number; children: Map<string, Child> };
+    type TypeBlock = { typeName: string; total: number; areas: Map<string, Area> };
+
+    const nameOf = (key: string, by: IncomeGroupBy): string => {
+      if (!key) return 'Lain-lain';
+      if (by === 'prov') return data?.financeSummary.areaDict.provNames[key] || key;
+      if (by === 'dist') return data?.financeSummary.areaDict.distNames[key] || key;
+      return key;
+    };
+
+    const rows = (data?.financeSummary.incomeRows || []).filter(
+      (r) => r.year === effectiveYear && (!financeMonth || r.month === financeMonth) && r.amount,
+    );
+
+    const blocks = new Map<string, TypeBlock>();
+    for (const t of incomeTypeOrder) blocks.set(t, { typeName: t, total: 0, areas: new Map() });
+
+    for (const r of rows) {
+      let block = blocks.get(r.type);
+      if (!block) {
+        block = { typeName: r.type, total: 0, areas: new Map() };
+        blocks.set(r.type, block);
+      }
+      const key = incomeGroupKey(r, incomeGroupBy) || '__none';
+      let area = block.areas.get(key);
+      if (!area) {
+        area = { key, name: nameOf(key === '__none' ? '' : key, incomeGroupBy), total: 0, children: new Map() };
+        block.areas.set(key, area);
+      }
+      area.total += r.amount;
+      block.total += r.amount;
+      if (childGroupBy) {
+        const ck = incomeGroupKey(r, childGroupBy) || '__none';
+        let child = area.children.get(ck);
+        if (!child) {
+          child = { key: ck, name: nameOf(ck === '__none' ? '' : ck, childGroupBy), total: 0 };
+          area.children.set(ck, child);
+        }
+        child.total += r.amount;
+      }
+    }
+
+    const list = Array.from(blocks.values()).map((b) => ({
+      typeName: b.typeName,
+      total: b.total,
+      areas: Array.from(b.areas.values())
+        .sort((a, c) => c.total - a.total || a.name.localeCompare(c.name))
+        .map((a) => ({
+          ...a,
+          children: Array.from(a.children.values()).sort((x, y) => y.total - x.total || x.name.localeCompare(y.name)),
+        })),
+    }));
+    const grandTotal = list.reduce((sum, b) => sum + b.total, 0);
+    return { list, grandTotal, hasRows: rows.length > 0 };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, effectiveYear, financeMonth, incomeGroupBy, childGroupBy, incomeTypeOrder]);
+
+  function toggleIncomeRow(id: string) {
+    setExpandedRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   const filteredDistrictOptions = useMemo(() => {
     if (currentUser.level === 'Province') {
@@ -759,52 +840,143 @@ export function DashboardView({
                   aria-hidden="true"
                   className="pointer-events-none absolute -right-3 -bottom-3 w-20 h-20 text-white opacity-15 -rotate-12"
                 />
-                <div className="relative z-10 text-xs font-semibold text-white/85">Total Pendapatan</div>
+                <div className="relative z-10 text-xs font-semibold text-white/85">
+                  Total Pendapatan{effectiveYear ? ` (Tahun ${effectiveYear})` : ''}
+                </div>
                 <div className="relative z-10 text-xl font-extrabold font-mono tabular-nums mt-1">
-                  {formatCurrency(data.financeSummary.totalBudget)}
+                  {formatCurrency(incomeByType.hasRows ? incomeByType.grandTotal : data.financeSummary.totalBudget)}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h4 className="text-sm font-semibold text-slate-800">Ringkasan Mengikut Jenis Kewangan</h4>
-              <select
-                value={financeMonth}
-                onChange={(e) => setFinanceMonth(e.target.value)}
-                className="w-full sm:w-48 px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-blue-600 outline-none"
-              >
-                {MONTH_OPTIONS.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+          <div className="p-6 space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-800">Ringkasan Mengikut Jenis Kewangan</h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {incomeGroupBy === 'prov'
+                    ? 'Setiap jenis dipecahkan mengikut Y di bawah seliaan (klik baris untuk melihat Z)'
+                    : incomeGroupBy === 'dist'
+                      ? 'Setiap jenis dipecahkan mengikut Z dalam Y anda (klik baris untuk melihat R)'
+                      : 'Setiap jenis dipecahkan mengikut R'}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <select
+                  value={effectiveYear}
+                  onChange={(e) => setFinanceYear(e.target.value)}
+                  aria-label="Tahun kewangan"
+                  className="px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-blue-600 outline-none"
+                >
+                  {incomeYears.length === 0 && <option value="">Tiada tahun</option>}
+                  {incomeYears.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={financeMonth}
+                  onChange={(e) => setFinanceMonth(e.target.value)}
+                  aria-label="Bulan"
+                  className="w-full sm:w-48 px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-blue-600 outline-none"
+                >
+                  {MONTH_OPTIONS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            {data.financeSummary.byType.length === 0 ? (
+            {incomeByType.list.length === 0 ? (
               <p className="text-sm text-slate-500 py-6 text-center">Tiada data ringkasan jenis kewangan</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200 text-sm">
-                  <thead>
-                    <tr className="text-left text-xs font-semibold text-slate-500 uppercase">
-                      <th className="py-2.5 pr-4">Jenis Kewangan</th>
-                      <th className="py-2.5 pl-4 text-right">Pendapatan</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {data.financeSummary.byType.map((item) => (
-                      <tr key={item.typeName} className="hover:bg-slate-50">
-                        <td className="py-3 pr-4 font-medium text-slate-900">{item.typeName}</td>
-                        <td className="py-3 pl-4 text-right font-mono tabular-nums font-semibold text-emerald-700">
-                          {formatCurrency(item.budget)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                {incomeByType.list.map((block) => {
+                  const colorIdx = incomeChart.typeNames.indexOf(block.typeName);
+                  const color = colorIdx >= 0 ? FIN_PALETTE[colorIdx % FIN_PALETTE.length] : 'rgba(148, 163, 184, 0.9)';
+                  return (
+                    <div key={block.typeName} className="rounded-xl border border-slate-200 overflow-hidden bg-white">
+                      <div
+                        className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-100"
+                        style={{ borderLeft: `6px solid ${color}` }}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                          <span className="font-bold text-slate-900 truncate">{block.typeName}</span>
+                        </div>
+                        <span className="font-mono tabular-nums font-extrabold text-emerald-700 whitespace-nowrap">
+                          {formatCurrency(block.total)}
+                        </span>
+                      </div>
+
+                      {block.areas.length === 0 ? (
+                        <p className="px-4 py-5 text-xs text-slate-400 text-center">
+                          Tiada pendapatan bagi jenis ini dalam tempoh dipilih
+                        </p>
+                      ) : (
+                        <table className="min-w-full text-sm">
+                          <thead>
+                            <tr className="text-left text-[11px] font-semibold text-slate-500 uppercase bg-slate-50">
+                              <th className="px-4 py-2">{incomeAreaLabel}</th>
+                              <th className="px-4 py-2 text-right">Pendapatan</th>
+                              <th className="px-4 py-2 text-right w-16">%</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {block.areas.map((area) => {
+                              const rowId = `${block.typeName}|${area.key}`;
+                              const canExpand = childGroupBy !== null && area.children.length > 0;
+                              const open = expandedRows.has(rowId);
+                              const pct = block.total > 0 ? (area.total / block.total) * 100 : 0;
+                              return (
+                                <Fragment key={rowId}>
+                                  <tr
+                                    className={`hover:bg-slate-50 ${canExpand ? 'cursor-pointer' : ''}`}
+                                    onClick={canExpand ? () => toggleIncomeRow(rowId) : undefined}
+                                  >
+                                    <td className="px-4 py-2.5 font-medium text-slate-800">
+                                      <span className="inline-flex items-center gap-1.5">
+                                        {canExpand &&
+                                          (open ? (
+                                            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                                          ) : (
+                                            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                                          ))}
+                                        {area.name}
+                                      </span>
+                                    </td>
+                                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold text-slate-900">
+                                      {formatCurrency(area.total)}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-500">
+                                      {pct.toFixed(1)}
+                                    </td>
+                                  </tr>
+                                  {open &&
+                                    area.children.map((child) => (
+                                      <tr key={`${rowId}|${child.key}`} className="bg-slate-50/60">
+                                        <td className="pl-10 pr-4 py-2 text-xs text-slate-600">{child.name}</td>
+                                        <td className="px-4 py-2 text-right font-mono tabular-nums text-xs text-slate-700">
+                                          {formatCurrency(child.total)}
+                                        </td>
+                                        <td className="px-4 py-2 text-right font-mono tabular-nums text-xs text-slate-400">
+                                          {area.total > 0 ? ((child.total / area.total) * 100).toFixed(1) : '0.0'}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                </Fragment>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

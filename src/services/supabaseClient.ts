@@ -254,6 +254,36 @@ async function getAllowedSubdistricts(
   return [];
 }
 
+/**
+ * แปลง Z (อำเภอ) ที่แอดมิน Y/Central เลือก ให้เป็นขอบเขตพื้นที่จริง
+ * - ไม่ส่ง districtId = ใช้ขอบเขตเดิมของผู้ใช้
+ * - Y เลือกได้เฉพาะ Z ที่อยู่ในจังหวัดตนเอง, Z เลือกได้เฉพาะ Z ตนเอง
+ */
+async function resolveWorkScope(
+  sb: SupabaseClient,
+  user: { level: AreaLevel; areaId: string },
+  districtId?: string,
+): Promise<{ level: AreaLevel; areaId: string }> {
+  const dist = (districtId || '').trim();
+  const own = (user.areaId || '').trim();
+  if (!dist) return { level: user.level, areaId: own };
+
+  if (user.level === 'District') {
+    if (dist !== own) throw new Error('Tiada kebenaran untuk memilih daerah (Z) ini');
+    return { level: 'District', areaId: dist };
+  }
+  if (user.level !== 'Central' && user.level !== 'Province') {
+    throw new Error('Peringkat anda tidak boleh memilih daerah (Z)');
+  }
+  const { data, error } = await sb.from('districts').select('id, prov_id').eq('id', dist).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('Daerah (Z) tidak dijumpai');
+  if (user.level === 'Province' && String(data.prov_id) !== own) {
+    throw new Error('Daerah (Z) ini bukan di bawah Y anda');
+  }
+  return { level: 'District', areaId: dist };
+}
+
 // ============================================================================
 // 1. AUTHENTICATION
 // ============================================================================
@@ -1219,8 +1249,10 @@ export async function sbFetchFinanceRecords(
   year: string,
   month: string,
   type: string,
+  districtId?: string,
 ): Promise<Record<string, { val1: number; val2: number }>> {
   const { sb, user } = await requireActiveUser();
+  const scope = await resolveWorkScope(sb, user, districtId);
   const cleanMonth = normalizeMonth(month);
   let query = sb
     .from('finance_records')
@@ -1229,8 +1261,8 @@ export async function sbFetchFinanceRecords(
     .eq('month', cleanMonth)
     .eq('type', type);
 
-  if (user.level !== 'Central') {
-    const allowed = await getAllowedSubdistricts(sb, user.level, user.areaId);
+  if (scope.level !== 'Central') {
+    const allowed = await getAllowedSubdistricts(sb, scope.level, scope.areaId);
     if (allowed.length === 0) return {};
     query = query.in('subdistrict', allowed);
   }
@@ -1246,9 +1278,18 @@ export async function sbFetchFinanceRecords(
 
 export async function sbSaveFinanceRecords(
   items: Array<{ year: string; month: string; type: string; subdistrict: string; val1: number; val2: number }>,
+  districtId?: string,
 ): Promise<{ success: boolean; message: string }> {
   const { sb, user } = await requireActiveUser();
   if (!Array.isArray(items) || items.length === 0) throw new Error('Tiada data untuk disimpan');
+
+  // R ทุกรายการต้องอยู่ใน Z ที่เลือก (หรือในขอบเขตของผู้ใช้เอง)
+  const scope = await resolveWorkScope(sb, user, districtId);
+  if (scope.level !== 'Central') {
+    const allowed = await getAllowedSubdistricts(sb, scope.level, scope.areaId);
+    const bad = items.find((it) => !allowed.includes(it.subdistrict));
+    if (bad) throw new Error(`R "${bad.subdistrict}" tidak berada dalam kawasan yang dipilih`);
+  }
 
   for (const item of items) {
     const cleanYear = String(item.year);

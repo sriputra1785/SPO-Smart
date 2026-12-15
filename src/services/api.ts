@@ -411,23 +411,28 @@ export function fetchFinanceRecords(
   year: string,
   month: string,
   type: string,
+  /** Z ที่แอดมิน Y/Central เลือกบันทึก (ว่าง = ขอบเขตเดิมของผู้ใช้) */
+  districtId?: string,
 ): Promise<Record<string, { val1: number; val2: number }>> {
   if (isDirectSupabaseMode()) {
-    return sbFetchFinanceRecords(year, month, type);
+    return sbFetchFinanceRecords(year, month, type, districtId);
   }
   const qs = new URLSearchParams({ year, month, type });
+  if (districtId) qs.set('districtId', districtId);
   return requestJson(`/api/finance/records?${qs.toString()}`);
 }
 
 export function saveFinanceRecords(
   items: Array<{ year: string; month: string; type: string; subdistrict: string; val1: number; val2: number }>,
+  /** Z ที่แอดมิน Y/Central เลือกบันทึก (ว่าง = ขอบเขตเดิมของผู้ใช้) */
+  districtId?: string,
 ): Promise<{ success: boolean; message: string }> {
   if (isDirectSupabaseMode()) {
-    return sbSaveFinanceRecords(items);
+    return sbSaveFinanceRecords(items, districtId);
   }
   return requestJson('/api/finance/records', {
     method: 'POST',
-    body: JSON.stringify({ items }),
+    body: JSON.stringify({ items, districtId }),
   });
 }
 
