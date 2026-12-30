@@ -3,7 +3,8 @@
  *
  * Y = Province · Z = District · R = SubDistrict
  *  - Central / Y : บันทึกของ Y, Z, R ในขอบเขต · Z : ของ Z ตนเองและ R ใน Z · R : ของตนเอง
- *  - รายชื่อมาจาก G ของพื้นที่ที่เลือก (ไม่ซ้ำตามเลขบัตรประชาชน) แยกตามตำแหน่ง Urus Tugas (Kader)
+ *  - Kakitangan : ทุกตำแหน่งใน Senarai Semak Kakitangan ของระดับนั้น (พร้อมสถานะติ๊ก)
+ *  - Kelompok   : สมาชิกของแต่ละ G ของพื้นที่ (คนเดียวกันใช้ยอดเดียว ตามเลขบัตรประชาชน)
  *  - ยอดระดับ R ถูกรวมเข้ายอดของ R อัตโนมัติ
  */
 
@@ -13,12 +14,12 @@ import {
   fetchFinanceRoster,
   fetchFinanceTypes,
   fetchFinanceYears,
-  fetchSettingsData,
+  fetchStaffChecklist,
   saveFinanceMembers,
 } from '../services/api';
 import { useAreaHierarchy } from './AreaScopePicker';
 import type { FinanceLevel, FinanceMember, FinancePeriod, FinanceRoster } from '../utils/financeMembers';
-import type { FinanceType, FinanceYear, TugasItem, UserProfile } from '../types';
+import type { FinanceType, FinanceYear, UserProfile } from '../types';
 
 type Notify = (type: 'success' | 'error' | 'info', title: string, description?: string) => void;
 
@@ -94,7 +95,6 @@ export function FinanceView({ currentUser, onNotify }: Props) {
   // ---------- master data ----------
   const [years, setYears] = useState<FinanceYear[]>([]);
   const [types, setTypes] = useState<FinanceType[]>([]);
-  const [tugas, setTugas] = useState<TugasItem[]>([]);
   const [booting, setBooting] = useState(true);
 
   const [year, setYear] = useState('');
@@ -121,6 +121,8 @@ export function FinanceView({ currentUser, onNotify }: Props) {
   const [roster, setRoster] = useState<FinanceRoster>(EMPTY_ROSTER);
   const [values, setValues] = useState<Record<string, RowValue>>({});
   const [dirty, setDirty] = useState<Set<string>>(new Set());
+  /** ตำแหน่ง Senarai Semak ของระดับที่เลือก และว่าพื้นที่นี้ติ๊กว่ามีแล้วหรือไม่ */
+  const [staff, setStaff] = useState<Array<{ key: string; ticked: boolean }>>([]);
   const [loadingRecords, setLoadingRecords] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -133,9 +135,8 @@ export function FinanceView({ currentUser, onNotify }: Props) {
     let alive = true;
     (async () => {
       try {
-        const [ys, ts, settings] = await Promise.all([fetchFinanceYears(), fetchFinanceTypes(), fetchSettingsData()]);
+        const [ys, ts] = await Promise.all([fetchFinanceYears(), fetchFinanceTypes()]);
         if (!alive) return;
-        setTugas(settings.tugasList || []);
         setYears(ys);
         setTypes(ts);
         const active = ys.find((y) => y.isActive) || ys[0];
@@ -161,13 +162,35 @@ export function FinanceView({ currentUser, onNotify }: Props) {
   const loadRoster = useCallback(
     async (isAlive: () => boolean) => {
       setRoster(EMPTY_ROSTER);
+      setStaff([]);
       setValues({});
       setDirty(new Set());
       if (!ready) return;
       setLoadingRecords(true);
       try {
-        const data = await fetchFinanceRoster(period);
+        const [base, checklist] = await Promise.all([fetchFinanceRoster(period), fetchStaffChecklist()]);
         if (!isAlive()) return;
+        const positions = checklist.types.filter((t) => t.levels.includes(period.level));
+        const saved = new Map(base.members.map((m) => [m.personKey, m]));
+        const staffRows: FinanceMember[] = positions.map((t) => ({
+          personKey: `SC:${t.id}`,
+          name: t.name,
+          idCard: '',
+          position: t.name,
+          groupIds: [],
+          val1: saved.get(`SC:${t.id}`)?.val1 ?? 0,
+          val2: saved.get(`SC:${t.id}`)?.val2 ?? 0,
+        }));
+        const staffKeys = new Set(staffRows.map((m) => m.personKey));
+        const data = { ...base, members: [...staffRows, ...base.members.filter((m) => !staffKeys.has(m.personKey))] };
+        setStaff(
+          positions.map((t) => ({
+            key: `SC:${t.id}`,
+            ticked: checklist.statuses.some(
+              (c) => c.typeId === t.id && c.areaLevel === period.level && c.areaId === period.areaId && c.isComplete,
+            ),
+          })),
+        );
         setRoster(data);
         setValues(
           Object.fromEntries(data.members.map((m) => [m.personKey, { v1: numToText(m.val1), v2: numToText(m.val2) }])),
@@ -210,13 +233,20 @@ export function FinanceView({ currentUser, onNotify }: Props) {
   };
   const sumOf = (list: FinanceMember[]) => list.reduce((n, m) => n + rowSum(m), 0);
 
-  const shown = roster.members.filter((m) => !groupId || m.groupIds.includes(groupId));
-
-  /** หมวดตามตำแหน่งใน Urus Tugas + หมวด "อื่น ๆ" สำหรับชื่อตำแหน่งที่ไม่อยู่ในรายการแล้ว */
+  const byKey = new Map(roster.members.map((m) => [m.personKey, m]));
+  const staffList = staff.flatMap((t) => byKey.get(t.key) ?? []);
+  const tickedKeys = new Set(staff.filter((t) => t.ticked).map((t) => t.key));
+  const groupSections = roster.groups
+    .filter((g) => !groupId || g.id === groupId)
+    .map((g) => ({ id: g.id, name: `Kelompok: ${g.name}`, list: roster.members.filter((m) => m.groupIds.includes(g.id)) }));
+  /** เคยบันทึกไว้ แต่ไม่อยู่ใน Kelompok หรือ Senarai Semak แล้ว — ยอดยังนับอยู่ */
+  const others = roster.members.filter((m) => m.groupIds.length === 0 && !staff.some((t) => t.key === m.personKey));
   const sections = [
-    ...tugas.map((t) => ({ name: t.name, list: shown.filter((m) => m.position === t.name) })),
-    { name: 'Lain-lain', list: shown.filter((m) => !tugas.some((t) => t.name === m.position)) },
-  ].filter((s) => s.name !== 'Lain-lain' || s.list.length > 0);
+    { id: 'staff', name: 'Senarai Semak Kakitangan', list: staffList },
+    ...groupSections,
+    ...(others.length > 0 ? [{ id: 'others', name: 'Tiada lagi dalam senarai', list: others }] : []),
+  ];
+  const peopleCount = new Set(groupSections.flatMap((s) => s.list.map((m) => m.personKey))).size;
 
   // ---------- บันทึก (บันทึกทุกคนที่แก้ไข แม้ถูกซ่อนด้วยตัวกรอง G) ----------
   async function handleSave() {
@@ -265,7 +295,7 @@ export function FinanceView({ currentUser, onNotify }: Props) {
           <CircleDollarSign className="w-5 h-5 text-lime-600" />
           Simpan Data Pendapatan
         </h2>
-        <p className="text-xs text-slate-500 mt-1">Pilih peringkat dan kawasan — senarai ahli G dipaparkan mengikut jawatan.</p>
+        <p className="text-xs text-slate-500 mt-1">Pilih peringkat dan kawasan — Senarai Semak Kakitangan dan ahli Kelompok Penduduk akan dipaparkan.</p>
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
@@ -310,9 +340,9 @@ export function FinanceView({ currentUser, onNotify }: Props) {
             </div>
           )}
           <div>
-            <label className={LABEL}>G</label>
+            <label className={LABEL}>Kelompok Penduduk</label>
             <select className={SELECT} value={groupId} disabled={!areaId} onChange={(e) => setGroupId(e.target.value)}>
-              <option value="">Semua G</option>
+              <option value="">Semua Kelompok</option>
               {roster.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
           </div>
@@ -360,7 +390,7 @@ export function FinanceView({ currentUser, onNotify }: Props) {
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-100">
           <div className="text-sm font-bold text-slate-900">
-            {LEVEL_LABEL[level]}: {areaName || '—'} · {shown.length} orang
+            {LEVEL_LABEL[level]}: {areaName || '—'} · {staffList.length} jawatan · {peopleCount} ahli
           </div>
           <div className="text-sm text-slate-600">
             Jumlah {LEVEL_LABEL[level]}: <span className="font-mono font-bold text-emerald-700">{formatMoney(sumOf(roster.members))}</span>
@@ -377,33 +407,37 @@ export function FinanceView({ currentUser, onNotify }: Props) {
           <p className="px-4 py-14 text-center text-sm text-slate-500">Sila pilih kawasan, tahun dan jenis kewangan.</p>
         ) : loadingRecords ? (
           <div className="py-14 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-emerald-600" /></div>
-        ) : shown.length === 0 ? (
+        ) : roster.members.length === 0 ? (
           <p className="px-4 py-14 text-center text-sm text-slate-500">
-            Tiada ahli. Tambahkan ahli ke G bagi {LEVEL_LABEL[level]} ini di menu Kelompok.
+            Tiada jawatan dalam Senarai Semak dan tiada ahli Kelompok bagi {LEVEL_LABEL[level]} ini.
           </p>
         ) : (
           <div className="max-h-[60vh] overflow-auto">
             <table className="min-w-full border-separate border-spacing-0 text-sm">
               <thead>
                 <tr className="text-[11px] font-bold uppercase text-slate-500">
-                  <th className={`${TH} text-left`}>Nama / No. Kad Pengenalan</th>
+                  <th className={`${TH} text-left`}>Jawatan / Nama</th>
                   <th className={`${TH} text-right min-w-[10rem]`}>{twoCols ? 'Lajur 1' : 'Pendapatan'}</th>
                   {twoCols && <th className={`${TH} text-right min-w-[10rem]`}>Lajur 2</th>}
                 </tr>
               </thead>
               <tbody>
                 {sections.map((sec) => (
-                  <Fragment key={sec.name}>
+                  <Fragment key={sec.id}>
                     <tr>
                       <td colSpan={twoCols ? 3 : 2} className="bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800 border-b border-emerald-100">
-                        {sec.name} · {sec.list.length} orang · {formatMoney(sumOf(sec.list))}
+                        {sec.name} · {sec.list.length} · {formatMoney(sumOf(sec.list))}
                       </td>
                     </tr>
                     {sec.list.map((m) => (
                       <tr key={m.personKey} className={dirty.has(m.personKey) ? 'bg-amber-50' : ''}>
                         <td className="border-b border-slate-100 px-4 py-2">
                           <div className="font-semibold text-slate-800">{m.name}</div>
-                          <div className="text-xs font-mono text-slate-400">{m.idCard || '—'}</div>
+                          <div className="text-xs text-slate-400">
+                            {sec.id === 'staff'
+                              ? tickedKeys.has(m.personKey) ? '✓ Ada' : '✗ Belum ditanda'
+                              : `${m.idCard || '—'}${m.groupIds.length > 1 ? ' · juga dalam Kelompok lain (satu jumlah)' : ''}`}
+                          </div>
                         </td>
                         {(twoCols ? (['v1', 'v2'] as const) : (['v1'] as const)).map((f, n) => (
                           <td key={f} className="border-b border-slate-100 px-4 py-2">
