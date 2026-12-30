@@ -8,6 +8,7 @@
  *    จะสลับไปเชื่อมต่อ Supabase โดยตรงผ่าน src/services/supabaseClient.ts อัตโนมัติ
  */
 
+import type { FinanceMember, FinancePeriod, FinanceRoster } from '../utils/financeMembers';
 import type {
   AreaLevel,
   ClearDataPayload,
@@ -47,6 +48,8 @@ import {
   sbFetchBackupDataset,
   sbFetchDashboardData,
   sbFetchFinanceRecords,
+  sbFetchFinanceRoster,
+  sbSaveFinanceMembers,
   sbFetchFinanceReport,
   sbFetchFinanceTypes,
   sbFetchFinanceYears,
@@ -434,6 +437,19 @@ export function saveFinanceRecords(
     method: 'POST',
     body: JSON.stringify({ items, districtId }),
   });
+}
+
+export function fetchFinanceRoster(q: FinancePeriod): Promise<FinanceRoster> {
+  if (isDirectSupabaseMode()) return sbFetchFinanceRoster(q);
+  return requestJson(`/api/finance/members?${new URLSearchParams({ ...q }).toString()}`);
+}
+
+export function saveFinanceMembers(
+  q: FinancePeriod,
+  items: FinanceMember[],
+): Promise<{ success: boolean; message: string }> {
+  if (isDirectSupabaseMode()) return sbSaveFinanceMembers(q, items);
+  return requestJson('/api/finance/members', { method: 'POST', body: JSON.stringify({ period: q, items }) });
 }
 
 // ============================================================================

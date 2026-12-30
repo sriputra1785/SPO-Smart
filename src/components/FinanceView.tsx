@@ -1,29 +1,24 @@
 /**
- * ============================================================================
- * src/components/FinanceView.tsx — เมนู Kewangan (Simpan Data Pendapatan)
- * ============================================================================
- * บันทึกรายรับรายเดือนแยกตามประเภทการเงินและ R (ตำบล)
+ * src/components/FinanceView.tsx — เมนู Kewangan (บันทึกรายรับรายคน)
  *
- * Y = Province (จังหวัด) · Z = District (อำเภอ) · R = SubDistrict (ตำบล)
- *
- *  - แอดมินส่วนกลาง : เลือก Y → เลือก Z → แถว R ใน Z นั้นปรากฏขึ้นอัตโนมัติ
- *  - แอดมิน Y       : เลือก Z ในจังหวัดตนเอง → แถว R ใน Z นั้นปรากฏขึ้นอัตโนมัติ
- *  - ผู้ใช้ระดับ Z   : ล็อกที่ Z ของตนเอง แถว R ปรากฏอัตโนมัติ
- *  - ผู้ใช้ระดับ R   : บันทึกเฉพาะ R ของตนเอง
- *
- * ฝั่งเซิร์ฟเวอร์ตรวจซ้ำว่า R ทุกแถวที่บันทึกอยู่ใน Z ที่เลือกจริง
+ * Y = Province · Z = District · R = SubDistrict
+ *  - Central / Y : บันทึกของ Y, Z, R ในขอบเขต · Z : ของ Z ตนเองและ R ใน Z · R : ของตนเอง
+ *  - รายชื่อมาจาก G ของพื้นที่ที่เลือก (ไม่ซ้ำตามเลขบัตรประชาชน) แยกตามตำแหน่ง Urus Tugas (Kader)
+ *  - ยอดระดับ R ถูกรวมเข้ายอดของ R อัตโนมัติ
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, CircleDollarSign, Loader2, MapPin, RotateCcw, Save } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { CircleDollarSign, Loader2, RotateCcw, Save } from 'lucide-react';
 import {
-  fetchFinanceRecords,
+  fetchFinanceRoster,
   fetchFinanceTypes,
   fetchFinanceYears,
-  saveFinanceRecords,
+  fetchSettingsData,
+  saveFinanceMembers,
 } from '../services/api';
-import { AreaScopePicker, useAreaHierarchy } from './AreaScopePicker';
-import type { FinanceType, FinanceYear, SubDistrictItem, UserProfile } from '../types';
+import { useAreaHierarchy } from './AreaScopePicker';
+import type { FinanceLevel, FinanceMember, FinancePeriod, FinanceRoster } from '../utils/financeMembers';
+import type { FinanceType, FinanceYear, TugasItem, UserProfile } from '../types';
 
 type Notify = (type: 'success' | 'error' | 'info', title: string, description?: string) => void;
 
@@ -82,51 +77,65 @@ function numToText(n: number): string {
   return n ? String(n) : '';
 }
 
+const LEVEL_LABEL: Record<FinanceLevel, string> = { Province: 'Y', District: 'Z', SubDistrict: 'R' };
+const EMPTY_ROSTER: FinanceRoster = { groups: [], members: [], legacyTotal: 0 };
+const TH = 'sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-4 py-3';
+
 export function FinanceView({ currentUser, onNotify }: Props) {
-  const level = currentUser.level;
-  /** Central / Y ต้องเลือก Z ก่อนบันทึก, Z ล็อกอัตโนมัติ, R/KP ใช้ขอบเขตตนเอง */
-  const needsZ = level === 'Central' || level === 'Province';
-  const usesZ = needsZ || level === 'District';
+  const userLevel = currentUser.level;
+  const own = currentUser.areaId;
+  const levels: FinanceLevel[] =
+    userLevel === 'Central' || userLevel === 'Province'
+      ? ['Province', 'District', 'SubDistrict']
+      : userLevel === 'District'
+        ? ['District', 'SubDistrict']
+        : ['SubDistrict'];
 
   // ---------- master data ----------
   const [years, setYears] = useState<FinanceYear[]>([]);
   const [types, setTypes] = useState<FinanceType[]>([]);
+  const [tugas, setTugas] = useState<TugasItem[]>([]);
   const [booting, setBooting] = useState(true);
 
   const [year, setYear] = useState('');
   const [month, setMonth] = useState(String(new Date().getMonth() + 1).padStart(2, '0'));
   const [typeId, setTypeId] = useState('');
 
-  // ---------- เลือก Z และ R ที่อยู่ใน Z ----------
+  // ---------- เลือกระดับและพื้นที่ ----------
   const { data: hierarchy } = useAreaHierarchy();
-  const [districtId, setDistrictId] = useState('');
-  const [zSubs, setZSubs] = useState<SubDistrictItem[]>([]);
+  const [level, setLevel] = useState<FinanceLevel>(levels[0]);
+  const [provSel, setProvSel] = useState(userLevel === 'Province' ? own : '');
+  const [distSel, setDistSel] = useState(userLevel === 'District' ? own : '');
+  const [subSel, setSubSel] = useState(userLevel === 'SubDistrict' ? own : '');
+  const [groupId, setGroupId] = useState('');
+  const areaId = level === 'Province' ? provSel : level === 'District' ? distSel : subSel;
 
-  /** แถว R ที่แสดง: ผู้ใช้ Central/Y/Z → R ใน Z ที่เลือก, ผู้ใช้ R/KP → R ของตนเอง */
-  const rows = useMemo<SubDistrictItem[]>(() => {
-    const list = usesZ ? zSubs : hierarchy?.subDistricts ?? [];
-    return [...list].sort((a, b) => a.name.localeCompare(b.name));
-  }, [usesZ, zSubs, hierarchy]);
+  const districtOptions = (hierarchy?.districts ?? []).filter((d) => !provSel || d.provId === provSel);
+  const subOptions = (hierarchy?.subDistricts ?? []).filter((s) => userLevel === 'SubDistrict' || s.distId === distSel);
+  const areaName =
+    (level === 'Province' ? hierarchy?.provinces : level === 'District' ? hierarchy?.districts : hierarchy?.subDistricts)?.find(
+      (a) => a.id === areaId,
+    )?.name || '';
 
-  // ---------- ค่าที่กรอก ----------
+  // ---------- รายชื่อและค่าที่กรอก ----------
+  const [roster, setRoster] = useState<FinanceRoster>(EMPTY_ROSTER);
   const [values, setValues] = useState<Record<string, RowValue>>({});
-  const [original, setOriginal] = useState<Record<string, RowValue>>({});
   const [dirty, setDirty] = useState<Set<string>>(new Set());
-  /** ค่า type ที่ใช้บันทึกจริง (id เป็นหลัก แต่ถ้าข้อมูลเดิมบันทึกด้วยชื่อ จะใช้ชื่อต่อเพื่อไม่ให้ซ้ำ) */
-  const [typeKey, setTypeKey] = useState('');
   const [loadingRecords, setLoadingRecords] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const selectedType = useMemo(() => types.find((t) => t.id === typeId) || null, [types, typeId]);
   const twoCols = (selectedType?.colsCount ?? 1) === 2;
+  const ready = !!year && !!month && !!selectedType && !!areaId;
 
   // ---------- โหลดปีและประเภท ----------
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const [ys, ts] = await Promise.all([fetchFinanceYears(), fetchFinanceTypes()]);
+        const [ys, ts, settings] = await Promise.all([fetchFinanceYears(), fetchFinanceTypes(), fetchSettingsData()]);
         if (!alive) return;
+        setTugas(settings.tugasList || []);
         setYears(ys);
         setTypes(ts);
         const active = ys.find((y) => y.isActive) || ys[0];
@@ -143,139 +152,102 @@ export function FinanceView({ currentUser, onNotify }: Props) {
     };
   }, [onNotify]);
 
-  // ---------- โหลดข้อมูลที่เคยบันทึก เมื่อปี/เดือน/ประเภท/Z เปลี่ยน ----------
-  const zParam = usesZ ? districtId : '';
-  const ready = !!year && !!month && !!selectedType && (!needsZ || !!districtId);
+  // ---------- โหลดรายชื่อ เมื่อปี/เดือน/ประเภท/พื้นที่เปลี่ยน ----------
+  const period = useMemo<FinancePeriod>(
+    () => ({ year, month, type: typeId, level, areaId }),
+    [year, month, typeId, level, areaId],
+  );
 
-  const loadRecords = useCallback(
+  const loadRoster = useCallback(
     async (isAlive: () => boolean) => {
-      if (!ready || !selectedType) {
-        setValues({});
-        setOriginal({});
-        setDirty(new Set());
-        return;
-      }
+      setRoster(EMPTY_ROSTER);
+      setValues({});
+      setDirty(new Set());
+      if (!ready) return;
       setLoadingRecords(true);
       try {
-        const district = zParam || undefined;
-        let data = await fetchFinanceRecords(year, month, selectedType.id, district);
-        let key = selectedType.id;
-        if (Object.keys(data).length === 0 && selectedType.name !== selectedType.id) {
-          // ข้อมูลเก่าอาจบันทึก type เป็นชื่อประเภท
-          const byName = await fetchFinanceRecords(year, month, selectedType.name, district);
-          if (Object.keys(byName).length > 0) {
-            data = byName;
-            key = selectedType.name;
-          }
-        }
+        const data = await fetchFinanceRoster(period);
         if (!isAlive()) return;
-        const next: Record<string, RowValue> = {};
-        for (const [sub, v] of Object.entries(data)) {
-          next[sub] = { v1: numToText(v.val1), v2: numToText(v.val2) };
-        }
-        setTypeKey(key);
-        setValues(next);
-        setOriginal(next);
-        setDirty(new Set());
+        setRoster(data);
+        setValues(
+          Object.fromEntries(data.members.map((m) => [m.personKey, { v1: numToText(m.val1), v2: numToText(m.val2) }])),
+        );
       } catch (err) {
-        if (isAlive()) {
-          setValues({});
-          setOriginal({});
-          setDirty(new Set());
-          onNotify('error', 'Kewangan', errMsg(err));
-        }
+        if (isAlive()) onNotify('error', 'Kewangan', errMsg(err));
       } finally {
         if (isAlive()) setLoadingRecords(false);
       }
     },
-    [ready, selectedType, year, month, zParam, onNotify],
+    [ready, period, onNotify],
   );
 
   useEffect(() => {
     let alive = true;
-    void loadRecords(() => alive);
+    void loadRoster(() => alive);
     return () => {
       alive = false;
     };
-  }, [loadRecords]);
+  }, [loadRoster]);
 
-  // ---------- แก้ไขค่า ----------
-  function setCell(subName: string, field: 'v1' | 'v2', text: string) {
-    // อนุญาตเฉพาะตัวเลข จุดทศนิยม และจุลภาค
+  useEffect(() => setGroupId(''), [level, areaId]);
+
+  function setCell(key: string, field: 'v1' | 'v2', text: string) {
     if (!/^[\d.,]*$/.test(text)) return;
-    setValues((prev) => ({ ...prev, [subName]: { ...(prev[subName] || { v1: '', v2: '' }), [field]: text } }));
-    setDirty((prev) => new Set(prev).add(subName));
+    setValues((prev) => ({ ...prev, [key]: { ...(prev[key] || { v1: '', v2: '' }), [field]: text } }));
+    setDirty((prev) => new Set(prev).add(key));
   }
 
   function resetChanges() {
-    setValues(original);
+    setValues(
+      Object.fromEntries(roster.members.map((m) => [m.personKey, { v1: numToText(m.val1), v2: numToText(m.val2) }])),
+    );
     setDirty(new Set());
   }
 
-  // ---------- ยอดรวม ----------
-  const totals = useMemo(() => {
-    let t1 = 0;
-    let t2 = 0;
-    for (const r of rows) {
-      const v = values[r.name];
-      if (!v) continue;
-      const a = parseAmount(v.v1);
-      const b = parseAmount(v.v2);
-      if (!Number.isNaN(a)) t1 += a;
-      if (twoCols && !Number.isNaN(b)) t2 += b;
-    }
-    return { t1, t2, all: t1 + t2 };
-  }, [rows, values, twoCols]);
+  const rowSum = (m: FinanceMember) => {
+    const v = values[m.personKey];
+    return v ? (parseAmount(v.v1) || 0) + (twoCols ? parseAmount(v.v2) || 0 : 0) : 0;
+  };
+  const sumOf = (list: FinanceMember[]) => list.reduce((n, m) => n + rowSum(m), 0);
 
-  /** จำนวน R ที่มีข้อมูลแล้ว (สำหรับแถบความคืบหน้า) */
-  const filledCount = useMemo(
-    () =>
-      rows.filter((r) => {
-        const v = values[r.name];
-        return !!v && ((parseAmount(v.v1) || 0) > 0 || (parseAmount(v.v2) || 0) > 0);
-      }).length,
-    [rows, values],
-  );
-  const progress = rows.length > 0 ? Math.round((filledCount / rows.length) * 100) : 0;
+  const shown = roster.members.filter((m) => !groupId || m.groupIds.includes(groupId));
 
-  // ---------- บันทึก ----------
+  /** หมวดตามตำแหน่งใน Urus Tugas + หมวด "อื่น ๆ" สำหรับชื่อตำแหน่งที่ไม่อยู่ในรายการแล้ว */
+  const sections = [
+    ...tugas.map((t) => ({ name: t.name, list: shown.filter((m) => m.position === t.name) })),
+    { name: 'Lain-lain', list: shown.filter((m) => !tugas.some((t) => t.name === m.position)) },
+  ].filter((s) => s.name !== 'Lain-lain' || s.list.length > 0);
+
+  // ---------- บันทึก (บันทึกทุกคนที่แก้ไข แม้ถูกซ่อนด้วยตัวกรอง G) ----------
   async function handleSave() {
-    if (!ready || !selectedType) return;
-    const items: Array<{ year: string; month: string; type: string; subdistrict: string; val1: number; val2: number }> = [];
-
-    for (const r of rows) {
-      if (!dirty.has(r.name)) continue;
-      const v = values[r.name] || { v1: '', v2: '' };
+    if (!ready) return;
+    const items: FinanceMember[] = [];
+    for (const m of roster.members) {
+      if (!dirty.has(m.personKey)) continue;
+      const v = values[m.personKey] || { v1: '', v2: '' };
       const val1 = parseAmount(v.v1);
       const val2 = twoCols ? parseAmount(v.v2) : 0;
       if (Number.isNaN(val1) || Number.isNaN(val2)) {
-        onNotify('error', 'Kewangan', `Nilai tidak sah pada R "${r.name}"`);
+        onNotify('error', 'Kewangan', `Nilai tidak sah: ${m.name}`);
         return;
       }
-      items.push({ year, month, type: typeKey || selectedType.id, subdistrict: r.name, val1, val2 });
+      items.push({ ...m, val1, val2 });
     }
-
     if (items.length === 0) {
       onNotify('info', 'Kewangan', 'Tiada perubahan untuk disimpan');
       return;
     }
-
     setSaving(true);
     try {
-      const res = await saveFinanceRecords(items, zParam || undefined);
+      const res = await saveFinanceMembers(period, items);
       onNotify('success', 'Kewangan', res.message);
-      await loadRecords(() => true);
+      await loadRoster(() => true);
     } catch (err) {
       onNotify('error', 'Kewangan', errMsg(err));
     } finally {
       setSaving(false);
     }
   }
-
-  const districtName = useMemo(
-    () => hierarchy?.districts.find((d) => d.id === districtId)?.name || '',
-    [hierarchy, districtId],
-  );
 
   // ---------- Render ----------
   if (booting) {
@@ -293,25 +265,59 @@ export function FinanceView({ currentUser, onNotify }: Props) {
           <CircleDollarSign className="w-5 h-5 text-lime-600" />
           Simpan Data Pendapatan
         </h2>
-        <p className="text-xs text-slate-500 mt-1">
-          Pilih tahun, bulan dan jenis kewangan{usesZ ? ', kemudian pilih Z — senarai R dalam Z itu akan dipaparkan secara automatik' : ''}.
-        </p>
+        <p className="text-xs text-slate-500 mt-1">Pilih peringkat dan kawasan — senarai ahli G dipaparkan mengikut jawatan.</p>
       </div>
 
-      {/* เลือก Y / Z (Central, Y, Z) — แต่ละเมนูเก็บค่าที่เลือกของตนเอง */}
-      {usesZ && (
-        <AreaScopePicker
-          menuLabel="Kewangan"
-          currentUser={currentUser}
-          value={districtId}
-          showSubDistricts={false}
-          hierarchy={hierarchy ?? undefined}
-          onChange={(id, subs) => {
-            setDistrictId(id);
-            setZSubs(subs);
-          }}
-        />
-      )}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+        <div className="flex gap-2">
+          {levels.map((l) => (
+            <button key={l} type="button" className={level === l ? BTN_PRIMARY : BTN_GHOST} onClick={() => setLevel(l)}>
+              {LEVEL_LABEL[l]}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          {userLevel === 'Central' && (
+            <div>
+              <label className={LABEL}>Y</label>
+              <select className={SELECT} value={provSel} onChange={(e) => { setProvSel(e.target.value); setDistSel(''); setSubSel(''); }}>
+                <option value="">— Pilih Y —</option>
+                {hierarchy?.provinces.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </div>
+          )}
+          {level !== 'Province' && userLevel !== 'SubDistrict' && (
+            <div>
+              <label className={LABEL}>Z</label>
+              <select
+                className={SELECT}
+                value={distSel}
+                disabled={userLevel === 'District' || (userLevel === 'Central' && !provSel)}
+                onChange={(e) => { setDistSel(e.target.value); setSubSel(''); }}
+              >
+                <option value="">— Pilih Z —</option>
+                {districtOptions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+            </div>
+          )}
+          {level === 'SubDistrict' && (
+            <div>
+              <label className={LABEL}>R</label>
+              <select className={SELECT} value={subSel} disabled={userLevel === 'SubDistrict'} onChange={(e) => setSubSel(e.target.value)}>
+                <option value="">— Pilih R —</option>
+                {subOptions.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </div>
+          )}
+          <div>
+            <label className={LABEL}>G</label>
+            <select className={SELECT} value={groupId} disabled={!areaId} onChange={(e) => setGroupId(e.target.value)}>
+              <option value="">Semua G</option>
+              {roster.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+          </div>
+        </div>
+      </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -352,206 +358,83 @@ export function FinanceView({ currentUser, onNotify }: Props) {
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        {/* หัวการ์ด */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-4 bg-gradient-to-r from-emerald-50 via-white to-teal-50/60 border-b border-slate-100">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-base font-bold text-slate-900">{selectedType?.name || '—'}</span>
-            {districtName && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                <MapPin className="w-3 h-3" /> Z: {districtName}
-              </span>
-            )}
-            <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
-              {rows.length} R
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-100">
+          <div className="text-sm font-bold text-slate-900">
+            {LEVEL_LABEL[level]}: {areaName || '—'} · {shown.length} orang
           </div>
-          {dirty.size > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-              {dirty.size} baris belum disimpan
-            </span>
-          )}
+          <div className="text-sm text-slate-600">
+            Jumlah {LEVEL_LABEL[level]}: <span className="font-mono font-bold text-emerald-700">{formatMoney(sumOf(roster.members))}</span>
+          </div>
         </div>
 
-        {needsZ && !districtId ? (
-          <div className="px-4 py-14 text-center">
-            <MapPin className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-            <p className="text-sm font-medium text-slate-600">Pilih Z dahulu</p>
-            <p className="text-xs text-slate-400 mt-1">Senarai R akan dipaparkan secara automatik.</p>
-          </div>
-        ) : !selectedType || !year ? (
-          <p className="px-4 py-14 text-center text-sm text-slate-500">
-            Sila tetapkan tahun dan jenis kewangan di menu Tetapan terlebih dahulu.
+        {roster.legacyTotal > 0 && (
+          <p className="px-5 py-2 text-xs text-amber-700 bg-amber-50">
+            R ini mempunyai jumlah lama {formatMoney(roster.legacyTotal)}. Jumlah itu akan digantikan dengan jumlah individu apabila disimpan.
           </p>
-        ) : rows.length === 0 ? (
-          <p className="px-4 py-14 text-center text-sm text-slate-500">Tiada R dalam kawasan ini.</p>
-        ) : (
-          <>
-            {/* แถบสรุป */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 px-5 py-4 border-b border-slate-100">
-              <div className="rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 p-3.5 text-white shadow-sm">
-                <div className="text-[11px] font-semibold text-white/80">Jumlah Pendapatan</div>
-                <div className="mt-0.5 text-lg font-extrabold font-mono tabular-nums">
-                  {formatMoney(twoCols ? totals.all : totals.t1)}
-                </div>
-              </div>
-              <div className="rounded-xl border border-slate-200 p-3.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
-                  <span>R telah diisi</span>
-                  <span className="font-mono tabular-nums text-slate-700">
-                    {filledCount}/{rows.length}
-                  </span>
-                </div>
-                <div className="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-                <div className="mt-1 text-[11px] text-slate-400">{progress}% lengkap</div>
-              </div>
-              <div className="rounded-xl border border-slate-200 p-3.5">
-                <div className="text-[11px] font-semibold text-slate-500">Tempoh</div>
-                <div className="mt-0.5 text-sm font-bold text-slate-800">
-                  {MONTHS.find((m) => m.value === month)?.label} {year}
-                </div>
-                <div className="text-[11px] text-slate-400 mt-1">{twoCols ? '2 lajur' : '1 lajur'}</div>
-              </div>
-            </div>
+        )}
 
-            {/* ตาราง */}
-            <div className="relative max-h-[60vh] overflow-auto">
-              {loadingRecords && (
-                <div className="absolute inset-0 z-20 bg-white/60 backdrop-blur-[1px] flex items-center justify-center">
-                  <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
-                </div>
-              )}
-              <table className="min-w-full border-separate border-spacing-0 text-sm">
-                <thead>
-                  <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-4 py-3 text-center w-14">
-                      #
-                    </th>
-                    <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-4 py-3 text-left">R</th>
-                    <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-4 py-3 text-right min-w-[11rem]">
-                      {twoCols ? 'Lajur 1' : 'Pendapatan'}
-                    </th>
-                    {twoCols && (
-                      <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-4 py-3 text-right min-w-[11rem]">
-                        Lajur 2
-                      </th>
-                    )}
-                    {twoCols && (
-                      <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-4 py-3 text-right min-w-[10rem]">
-                        Jumlah
-                      </th>
-                    )}
-                    <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-3 py-3 text-center w-12" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r, idx) => {
-                    const v = values[r.name] || { v1: '', v2: '' };
-                    const n1 = parseAmount(v.v1) || 0;
-                    const n2 = twoCols ? parseAmount(v.v2) || 0 : 0;
-                    const isDirty = dirty.has(r.name);
-                    const hasValue = n1 > 0 || n2 > 0;
-                    const rowBg = isDirty ? 'bg-amber-50/70' : idx % 2 === 1 ? 'bg-slate-50/50' : 'bg-white';
-                    const cell = `border-b border-slate-100 ${rowBg}`;
-                    return (
-                      <tr key={r.id} className="group">
-                        <td className={`${cell} px-4 py-2.5 text-center ${isDirty ? 'border-l-4 border-l-amber-400' : 'border-l-4 border-l-transparent'}`}>
-                          <span className="inline-flex w-7 h-7 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-500 tabular-nums group-hover:bg-emerald-100 group-hover:text-emerald-700 transition">
-                            {idx + 1}
-                          </span>
+        {!areaId || !ready ? (
+          <p className="px-4 py-14 text-center text-sm text-slate-500">Sila pilih kawasan, tahun dan jenis kewangan.</p>
+        ) : loadingRecords ? (
+          <div className="py-14 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-emerald-600" /></div>
+        ) : shown.length === 0 ? (
+          <p className="px-4 py-14 text-center text-sm text-slate-500">
+            Tiada ahli. Tambahkan ahli ke G bagi {LEVEL_LABEL[level]} ini di menu Kelompok.
+          </p>
+        ) : (
+          <div className="max-h-[60vh] overflow-auto">
+            <table className="min-w-full border-separate border-spacing-0 text-sm">
+              <thead>
+                <tr className="text-[11px] font-bold uppercase text-slate-500">
+                  <th className={`${TH} text-left`}>Nama / No. Kad Pengenalan</th>
+                  <th className={`${TH} text-right min-w-[10rem]`}>{twoCols ? 'Lajur 1' : 'Pendapatan'}</th>
+                  {twoCols && <th className={`${TH} text-right min-w-[10rem]`}>Lajur 2</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {sections.map((sec) => (
+                  <Fragment key={sec.name}>
+                    <tr>
+                      <td colSpan={twoCols ? 3 : 2} className="bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800 border-b border-emerald-100">
+                        {sec.name} · {sec.list.length} orang · {formatMoney(sumOf(sec.list))}
+                      </td>
+                    </tr>
+                    {sec.list.map((m) => (
+                      <tr key={m.personKey} className={dirty.has(m.personKey) ? 'bg-amber-50' : ''}>
+                        <td className="border-b border-slate-100 px-4 py-2">
+                          <div className="font-semibold text-slate-800">{m.name}</div>
+                          <div className="text-xs font-mono text-slate-400">{m.idCard || '—'}</div>
                         </td>
-                        <td className={`${cell} px-4 py-2.5 font-semibold text-slate-800`}>{r.name}</td>
-                        <td className={`${cell} px-4 py-2`}>
-                          <div className="relative">
-                            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
-                              Rp
-                            </span>
-                            <input
-                              inputMode="decimal"
-                              className={CELL_INPUT}
-                              value={v.v1}
-                              placeholder="0"
-                              aria-label={`${r.name} lajur 1`}
-                              onChange={(e) => setCell(r.name, 'v1', e.target.value)}
-                            />
-                          </div>
-                        </td>
-                        {twoCols && (
-                          <td className={`${cell} px-4 py-2`}>
+                        {(twoCols ? (['v1', 'v2'] as const) : (['v1'] as const)).map((f, n) => (
+                          <td key={f} className="border-b border-slate-100 px-4 py-2">
                             <div className="relative">
-                              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
-                                Rp
-                              </span>
+                              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
                               <input
                                 inputMode="decimal"
                                 className={CELL_INPUT}
-                                value={v.v2}
+                                value={values[m.personKey]?.[f] ?? ''}
                                 placeholder="0"
-                                aria-label={`${r.name} lajur 2`}
-                                onChange={(e) => setCell(r.name, 'v2', e.target.value)}
+                                aria-label={`${m.name} lajur ${n + 1}`}
+                                onChange={(e) => setCell(m.personKey, f, e.target.value)}
                               />
                             </div>
                           </td>
-                        )}
-                        {twoCols && (
-                          <td className={`${cell} px-4 py-2.5 text-right font-mono tabular-nums font-semibold ${hasValue ? 'text-emerald-700' : 'text-slate-300'}`}>
-                            {formatMoney(n1 + n2)}
-                          </td>
-                        )}
-                        <td className={`${cell} px-3 py-2.5 text-center`}>
-                          {!isDirty && hasValue ? (
-                            <span title="Telah disimpan" className="inline-flex w-5 h-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                              <Check className="w-3 h-3" />
-                            </span>
-                          ) : null}
-                        </td>
+                        ))}
                       </tr>
-                    );
-                  })}
-                </tbody>
-                <tfoot>
-                  <tr className="font-bold text-slate-900">
-                    <td className="sticky bottom-0 z-10 bg-emerald-50 border-t-2 border-emerald-200 px-4 py-3.5" colSpan={2}>
-                      Jumlah Keseluruhan
-                    </td>
-                    <td className="sticky bottom-0 z-10 bg-emerald-50 border-t-2 border-emerald-200 px-4 py-3.5 text-right font-mono tabular-nums">
-                      {formatMoney(totals.t1)}
-                    </td>
-                    {twoCols && (
-                      <td className="sticky bottom-0 z-10 bg-emerald-50 border-t-2 border-emerald-200 px-4 py-3.5 text-right font-mono tabular-nums">
-                        {formatMoney(totals.t2)}
-                      </td>
-                    )}
-                    {twoCols && (
-                      <td className="sticky bottom-0 z-10 bg-emerald-50 border-t-2 border-emerald-200 px-4 py-3.5 text-right font-mono tabular-nums text-emerald-700">
-                        {formatMoney(totals.all)}
-                      </td>
-                    )}
-                    <td className="sticky bottom-0 z-10 bg-emerald-50 border-t-2 border-emerald-200" />
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </>
+                    ))}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-100 bg-slate-50/60">
+        <div className="flex justify-end gap-2 px-5 py-3 border-t border-slate-100">
           <button type="button" className={BTN_GHOST} disabled={dirty.size === 0 || saving} onClick={resetChanges}>
-            <RotateCcw className="w-4 h-4" /> Set semula
+            <RotateCcw className="w-4 h-4" /> Batal
           </button>
-          <button
-            type="button"
-            className={BTN_PRIMARY}
-            disabled={!ready || dirty.size === 0 || saving || loadingRecords}
-            onClick={() => void handleSave()}
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Simpan{dirty.size > 0 ? ` (${dirty.size})` : ''}
+          <button type="button" className={BTN_PRIMARY} disabled={dirty.size === 0 || saving} onClick={() => void handleSave()}>
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Simpan ({dirty.size})
           </button>
         </div>
       </div>

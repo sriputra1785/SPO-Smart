@@ -220,6 +220,7 @@ export interface DatabaseSchema {
   financeTypes: FinanceType[];
   financeYears: FinanceYear[];
   financeRecords: FinanceRecord[];
+  financeMemberRecords?: Array<Record<string, string | number>>;
   logs: ActivityLog[];
   rolePermissions: Record<string, MenuPermissions>;
   notificationConfigs: Record<string, NotificationConfig>;

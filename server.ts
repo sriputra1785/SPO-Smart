@@ -61,6 +61,8 @@ import {
   verifyUserPassword,
   writeLog,
 } from './server/db.ts';
+import { getFinanceRoster, saveFinanceMembers } from './server/financeMembers.ts';
+import type { FinanceMember, FinancePeriod } from './src/utils/financeMembers.ts';
 import { testTelegramMessage } from './server/notifications.ts';
 import { isSupabaseEnabled } from './server/supabase.ts';
 import type { AreaLevel, MenuPermissions } from './server/types.ts';
@@ -442,6 +444,24 @@ app.post(
       return;
     }
     const message = await saveFinanceRecordsBatch(items, user.username, user.level, user.areaId, districtId);
+    res.json({ success: true, message });
+  }),
+);
+
+app.get(
+  '/api/finance/members',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    res.json(await getFinanceRoster(req.authUser!, req.query as unknown as FinancePeriod));
+  }),
+);
+
+app.post(
+  '/api/finance/members',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const { period, items } = req.body as { period: FinancePeriod; items: FinanceMember[] };
+    const message = await saveFinanceMembers(req.authUser!, period, items);
     res.json({ success: true, message });
   }),
 );

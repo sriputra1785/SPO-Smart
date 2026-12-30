@@ -9,6 +9,8 @@
  */
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { buildRoster, groupsOfArea } from '../utils/financeMembers';
+import type { FinanceMember, FinancePeriod, FinanceRoster, SavedMemberRow } from '../utils/financeMembers';
 import type {
   ActivityLog,
   AreaLevel,
@@ -1330,6 +1332,108 @@ export async function sbSaveFinanceRecords(
 
   await writeActivityLog(sb, user.username, 'FINANCE_SAVE', user.level, `Simpan ${items.length} rekod kewangan`);
   return { success: true, message: `Berjaya menyimpan ${items.length} item` };
+}
+
+// ---------- Kewangan รายคน ----------
+export async function sbFetchFinanceRoster(q: FinancePeriod): Promise<FinanceRoster> {
+  const { sb } = await requireActiveUser();
+  const groups = groupsOfArea(await sbFetchPopGroups(), q.level, q.areaId);
+
+  // ดึงสมาชิกทีละหน้า เพื่อให้แสดงครบแม้เกิน 1,000 รายการ
+  const links: Array<{ groupId: string; uuid: string }> = [];
+  for (let from = 0; groups.length > 0; from += 1000) {
+    const { data, error } = await sb
+      .from('pop_group_members')
+      .select('group_id, member_uuid')
+      .in('group_id', groups.map((g) => g.id))
+      .order('group_id')
+      .order('member_uuid')
+      .range(from, from + 999);
+    if (error) throw new Error(error.message);
+    links.push(...(data || []).map((m) => ({ groupId: String(m.group_id), uuid: String(m.member_uuid) })));
+    if ((data || []).length < 1000) break;
+  }
+
+  const uuids = [...new Set(links.map((l) => l.uuid))];
+  const people: Parameters<typeof buildRoster>[2] = [];
+  for (let i = 0; i < uuids.length; i += 200) {
+    const { data, error } = await sb
+      .from('population')
+      .select('uuid, full_name, id_card, status')
+      .in('uuid', uuids.slice(i, i + 200));
+    if (error) throw new Error(error.message);
+    people.push(
+      ...(data || []).map((p) => ({
+        uuid: String(p.uuid),
+        name: String(p.full_name || ''),
+        idCard: String(p.id_card || ''),
+        position: String(p.status || ''),
+      })),
+    );
+  }
+
+  const saved: SavedMemberRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb
+      .from('finance_member_records')
+      .select('person_key, full_name, id_card, position, val1, val2')
+      .eq('year', q.year)
+      .eq('month', q.month)
+      .eq('type', q.type)
+      .eq('area_level', q.level)
+      .eq('area_id', q.areaId)
+      .order('person_key')
+      .range(from, from + 999);
+    if (error) throw new Error(error.message);
+    saved.push(...((data || []) as SavedMemberRow[]));
+    if ((data || []).length < 1000) break;
+  }
+
+  let legacyTotal = 0;
+  if (q.level === 'SubDistrict') {
+    const sub = await sb.from('sub_districts').select('name').eq('id', q.areaId).maybeSingle();
+    const ft = await sb.from('finance_types').select('name').eq('id', q.type).maybeSingle();
+    const { data, error } = await sb
+      .from('finance_records')
+      .select('val1, val2')
+      .eq('year', q.year)
+      .eq('month', q.month)
+      .eq('subdistrict', String(sub.data?.name || ''))
+      .in('type', [q.type, String(ft.data?.name || q.type)]);
+    if (error) throw new Error(error.message);
+    legacyTotal = (data || []).reduce((n, r) => n + (Number(r.val1) || 0) + (Number(r.val2) || 0), 0);
+  }
+
+  return buildRoster(groups, links, people, saved, legacyTotal);
+}
+
+export async function sbSaveFinanceMembers(
+  q: FinancePeriod,
+  items: FinanceMember[],
+): Promise<{ success: boolean; message: string }> {
+  const { sb, user } = await requireActiveUser();
+  if (items.length === 0) throw new Error('Tiada data untuk disimpan');
+  const { error } = await sb.from('finance_member_records').upsert(
+    items.map((m) => ({
+      year: q.year,
+      month: q.month,
+      type: q.type,
+      area_level: q.level,
+      area_id: q.areaId,
+      person_key: m.personKey,
+      full_name: m.name,
+      id_card: m.idCard,
+      position: m.position,
+      val1: m.val1,
+      val2: m.val2,
+      updated_by: user.username,
+      updated_at: new Date().toISOString(),
+    })),
+    { onConflict: 'year,month,type,area_level,area_id,person_key' },
+  );
+  if (error) throw new Error(error.message);
+  await writeActivityLog(sb, user.username, 'FINANCE_SAVE', user.level, `Simpan ${items.length} rekod kewangan individu`);
+  return { success: true, message: `Berjaya menyimpan ${items.length} orang` };
 }
 
 export async function sbFetchFinanceReport(
