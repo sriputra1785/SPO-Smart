@@ -62,8 +62,6 @@ export interface TugasItem {
   id: string;
   name: string;
   number: string;
-  /** ระดับที่ใช้ตำแหน่งนี้ (Y/Z/R) */
-  levels?: FinanceLevel[];
 }
 
 export type FinanceLevel = 'Province' | 'District' | 'SubDistrict';

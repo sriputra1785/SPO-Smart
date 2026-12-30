@@ -1,16 +1,16 @@
 /**
- * เมนู Kewangan — Y, Z, R ไล่ตามลำดับในหน้าเดียว (เปิดทีละส่วน)
- *  Y / Z : 1 ช่องต่อ 1 ตำแหน่ง (จาก Urus Tugas)
- *  R     : สมาชิกของแต่ละ Kelompok Penduduk (1 เลขบัตร = 1 แถว) + สรุปตามตำแหน่ง
+ * เมนู Kewangan — เลือกพื้นที่ แล้วบันทึกระดับลึกสุดที่เลือก (Y → Z → R)
+ *  ตำแหน่ง = Senarai Semak Kakitangan ของระดับนั้น (1 ช่องต่อ 1 ตำแหน่ง)
+ *  R เพิ่มสมาชิกของแต่ละ Kelompok Penduduk (1 เลขบัตร = 1 แถว)
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { CircleDollarSign, Loader2, Save } from 'lucide-react';
 import {
   fetchFinancePeople, fetchFinancePersonRecords, fetchFinanceRecords, fetchFinanceTypes,
-  fetchFinanceYears, fetchSettingsData, saveFinancePersonRecords,
+  fetchFinanceYears, fetchStaffChecklist, saveFinancePersonRecords,
 } from '../services/api';
 import { useAreaHierarchy } from './AreaScopePicker';
-import type { FinanceLevel, FinanceType, FinanceYear, TugasItem, UserProfile } from '../types';
+import type { FinanceLevel, FinanceType, FinanceYear, StaffChecklistType, UserProfile } from '../types';
 
 interface Props {
   currentUser: UserProfile;
@@ -32,27 +32,12 @@ interface FormProps {
   year: string;
   month: string;
   type: FinanceType;
-  tugas: TugasItem[];
+  tugas: StaffChecklistType[];
   onNotify: Props['onNotify'];
 }
 
-/** เปิดครั้งแรกจึงโหลด และคงค่าที่กรอกไว้เมื่อพับ */
-function Section({ title, open: initial = false, children }: { title: string; open?: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(initial);
-  const [mounted, setMounted] = useState(initial);
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white">
-      <button type="button" aria-expanded={open} className="w-full px-4 py-3 text-left text-sm font-bold text-slate-800"
-        onClick={() => { setOpen(!open); setMounted(true); }}>
-        {open ? '▾' : '▸'} {title}
-      </button>
-      {mounted && <div className={open ? 'space-y-3 border-t border-slate-100 p-3' : 'hidden'}>{children}</div>}
-    </div>
-  );
-}
-
 function AreaForm({ level, areaId, areaName, year, month, type, tugas, onNotify }: FormProps) {
-  const perPerson = level === 'SubDistrict';
+  const withMembers = level === 'SubDistrict';
   const twoCols = type.colsCount === 2;
   const positions = tugas.filter((t) => t.levels?.includes(level));
   const [items, setItems] = useState<Item[]>([]);
@@ -66,7 +51,7 @@ function AreaForm({ level, areaId, areaName, year, month, type, tugas, onNotify 
     setBusy(true);
     (async () => {
       const [people, saved] = await Promise.all([
-        perPerson ? fetchFinancePeople(level, areaId) : Promise.resolve([]),
+        withMembers ? fetchFinancePeople(level, areaId) : Promise.resolve([]),
         fetchFinancePersonRecords(year, month, type.id, level, areaId),
       ]);
       const map = new Map(saved.map((s) => [s.personKey, s]));
@@ -75,9 +60,10 @@ function AreaForm({ level, areaId, areaName, year, month, type, tugas, onNotify 
         const s = map.get(key);
         return { key, name, idCard, group, position: s ? s.position : position, v1: s?.val1 ? String(s.val1) : '', v2: s?.val2 ? String(s.val2) : '' };
       };
-      const list = perPerson
-        ? people.map((p) => make(p.key, p.name, p.idCard, p.groups, allowed.some((t) => t.name === p.status) ? p.status : ''))
-        : allowed.map((t) => ({ ...make(`POS:${t.id}`, t.name, '', '', t.name), position: t.name }));
+      const list = [
+        ...allowed.map((t) => ({ ...make(`POS:${t.id}`, t.name, '', '', t.name), position: t.name })),
+        ...people.map((p) => make(p.key, p.name, p.idCard, p.groups, allowed.some((t) => t.name === p.status) ? p.status : '')),
+      ];
       // รายการที่เคยบันทึกแต่ไม่อยู่ในรายการปัจจุบัน ยังต้องแสดงเพื่อให้ยอดรวมตรง
       const known = new Set(list.map((i) => i.key));
       for (const s of saved) {
@@ -85,9 +71,9 @@ function AreaForm({ level, areaId, areaName, year, month, type, tugas, onNotify 
           list.push(make(s.personKey, s.fullName, s.personKey.startsWith('POS:') ? '' : s.personKey, '(tidak lagi dalam senarai)', s.position));
         }
       }
-      list.sort((a, b) => a.group.localeCompare(b.group));
+      list.sort((a, b) => a.group.localeCompare(b.group));  // ตำแหน่ง (group ว่าง) อยู่บนสุด
       let legacy = 0;
-      if (perPerson && !saved.some((s) => s.val1 || s.val2)) {
+      if (withMembers && !saved.some((s) => s.val1 || s.val2)) {
         for (const key of new Set([type.id, type.name])) {
           const v = (await fetchFinanceRecords(year, month, key))[areaName];
           if (v) legacy += v.val1 + v.val2;
@@ -101,9 +87,10 @@ function AreaForm({ level, areaId, areaName, year, month, type, tugas, onNotify 
       .catch((e) => alive && onNotify('error', 'Kewangan', fail(e)))
       .finally(() => alive && setBusy(false));
     return () => { alive = false; };
-  }, [level, areaId, areaName, year, month, type, tugas, perPerson, version, onNotify]);
+  }, [level, areaId, areaName, year, month, type, tugas, withMembers, version, onNotify]);
 
   const amount = (i: Item) => (num(i.v1) || 0) + (twoCols ? num(i.v2) || 0 : 0);
+  const isMember = (i: Item) => !i.key.startsWith('POS:');
   const summary = new Map<string, number>();
   for (const i of items) summary.set(i.position || 'Tiada jawatan', (summary.get(i.position || 'Tiada jawatan') || 0) + amount(i));
 
@@ -136,7 +123,7 @@ function AreaForm({ level, areaId, areaName, year, month, type, tugas, onNotify 
   if (!items.length) {
     return (
       <p className="text-sm text-slate-500">
-        {perPerson ? 'Tiada ahli dalam Kelompok Penduduk di R ini' : 'Tiada jawatan untuk peringkat ini. Tandakan di Urus Tugas (Kader).'}
+        Tiada jawatan untuk peringkat ini dalam Senarai Semak Kakitangan{withMembers ? ', dan tiada ahli Kelompok Penduduk' : ''}.
       </p>
     );
   }
@@ -145,30 +132,30 @@ function AreaForm({ level, areaId, areaName, year, month, type, tugas, onNotify 
     <>
       {oldTotal > 0 && (
         <p className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-800">
-          Jumlah lama R ini: {money(oldTotal)}. Apabila disimpan, ia akan diganti dengan jumlah rekod setiap orang.
+          Jumlah lama R ini: {money(oldTotal)}. Apabila disimpan, ia akan diganti dengan jumlah rekod baharu.
         </p>
       )}
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-xs text-slate-500">
             <tr>
-              {[...(perPerson ? ['No. KP', 'Nama'] : []), 'Jawatan', twoCols ? 'Lajur 1' : 'Pendapatan', ...(twoCols ? ['Lajur 2'] : [])].map((t) => (
+              {[...(withMembers ? ['No. KP', 'Nama'] : []), 'Jawatan', twoCols ? 'Lajur 1' : 'Pendapatan', ...(twoCols ? ['Lajur 2'] : [])].map((t) => (
                 <th key={t} className="px-2 py-2 text-left">{t}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {items.map((i, n) => [
-              perPerson && i.group !== items[n - 1]?.group && (
+              isMember(i) && (!items[n - 1] || !isMember(items[n - 1]) || i.group !== items[n - 1].group) && (
                 <tr key={`g-${i.group}`} className="bg-emerald-50">
                   <td colSpan={5} className="px-2 py-1.5 font-bold text-emerald-800">Kelompok: {i.group}</td>
                 </tr>
               ),
               <tr key={i.key} className={`border-b border-slate-100 ${dirty.has(i.key) ? 'bg-amber-50' : ''}`}>
-                {perPerson && <td className="px-2 py-1.5 font-mono">{i.idCard || '—'}</td>}
-                {perPerson && <td className="px-2 py-1.5 font-semibold">{i.name}</td>}
+                {withMembers && <td className="px-2 py-1.5 font-mono">{isMember(i) ? i.idCard || '—' : ''}</td>}
+                {withMembers && <td className="px-2 py-1.5 font-semibold">{isMember(i) ? i.name : ''}</td>}
                 <td className="px-2 py-1.5 min-w-[9rem]">
-                  {perPerson ? (
+                  {isMember(i) ? (
                     <select className={FIELD} aria-label={`Jawatan ${i.name}`} value={i.position} onChange={(e) => edit(i.key, 'position', e.target.value)}>
                       <option value="">—</option>
                       {[...new Set([...positions.map((t) => t.name), i.position])].filter(Boolean).map((p) => <option key={p}>{p}</option>)}
@@ -188,7 +175,7 @@ function AreaForm({ level, areaId, areaName, year, month, type, tugas, onNotify 
           </tbody>
         </table>
       </div>
-      {perPerson && (
+      {withMembers && (
         <p className="text-xs text-slate-600">
           {[...summary].map(([name, total]) => `${name}: ${money(total)}`).join(' · ')}
         </p>
@@ -207,61 +194,55 @@ function AreaForm({ level, areaId, areaName, year, month, type, tugas, onNotify 
 export function FinanceView({ currentUser, onNotify }: Props) {
   const own = currentUser.level;
   const seeY = own === 'Central' || own === 'Province';
-  const seeZ = own === 'District';
+  const seeZ = seeY || own === 'District';
   const { data: h } = useAreaHierarchy();
   const [years, setYears] = useState<FinanceYear[]>([]);
   const [types, setTypes] = useState<FinanceType[]>([]);
-  const [tugas, setTugas] = useState<TugasItem[]>([]);
+  const [positions, setPositions] = useState<StaffChecklistType[]>([]);
   const [year, setYear] = useState('');
   const [month, setMonth] = useState(String(new Date().getMonth() + 1).padStart(2, '0'));
   const [typeId, setTypeId] = useState('');
+  const [prov, setProv] = useState('');
+  const [dist, setDist] = useState('');
+  const [sub, setSub] = useState('');
 
   useEffect(() => {
-    Promise.all([fetchFinanceYears(), fetchFinanceTypes(), fetchSettingsData()])
-      .then(([ys, ts, s]) => {
+    Promise.all([fetchFinanceYears(), fetchFinanceTypes(), fetchStaffChecklist()])
+      .then(([ys, ts, staff]) => {
         setYears(ys);
         setTypes(ts);
-        setTugas(s.tugasList || []);
+        setPositions(staff.types);
         setYear(String((ys.find((y) => y.isActive) || ys[0])?.year ?? ''));
         setTypeId(ts[0]?.id ?? '');
       })
       .catch((e) => onNotify('error', 'Kewangan', fail(e)));
   }, [onNotify]);
 
+  const provs = h?.provinces ?? [];
+  const provId = seeY ? prov || (provs.length === 1 ? provs[0].id : '') : '';
+  const dists = (h?.districts ?? []).filter((d) => (seeY ? d.provId === provId : d.id === currentUser.areaId));
+  const distId = seeY ? dist : own === 'District' ? currentUser.areaId : '';
+  const subs = (h?.subDistricts ?? []).filter((s) => !seeZ || s.distId === distId);
+  const subId = sub || (!seeZ && subs.length === 1 ? subs[0].id : '');
+
+  // ระดับที่บันทึก = ระดับลึกสุดที่เลือก
+  const level: FinanceLevel = subId || !seeZ ? 'SubDistrict' : distId || !seeY ? 'District' : 'Province';
+  const areaId = level === 'SubDistrict' ? subId : level === 'District' ? distId : provId;
+  const areas = level === 'SubDistrict' ? subs : level === 'District' ? dists : provs;
+  const areaName = areas.find((a) => a.id === areaId)?.name ?? '';
   const type = types.find((t) => t.id === typeId);
-  const byName = <T extends { name: string }>(a: T[]) => [...a].sort((x, y) => x.name.localeCompare(y.name));
 
-  const form = (level: FinanceLevel, areaId: string, areaName: string) =>
-    type && year && (
-      <AreaForm key={`${areaId}-${year}-${month}-${typeId}`} level={level} areaId={areaId} areaName={areaName}
-        year={year} month={month} type={type} tugas={tugas} onNotify={onNotify} />
-    );
-
-  const rSections = (distId: string, open: boolean) =>
-    byName((h?.subDistricts ?? []).filter((s) => s.distId === distId)).map((s) => (
-      <Section key={s.id} title={`R: ${s.name}`} open={open}>{form('SubDistrict', s.id, s.name)}</Section>
-    ));
-
-  const zSections = (provId: string) =>
-    byName((h?.districts ?? []).filter((d) => d.provId === provId)).map((d) => (
-      <Section key={d.id} title={`Z: ${d.name}`} >
-        {form('District', d.id, d.name)}
-        {rSections(d.id, false)}
-      </Section>
-    ));
-
-  const select = (label: string, value: string, set: (v: string) => void, options: Array<[string, string]>) => (
+  const select = (label: string, value: string, set: (v: string) => void, options: Array<[string, string]>, blank?: string) => (
     <label className="text-[11px] font-bold text-slate-500">
       {label}
       <select className={FIELD} value={value} onChange={(e) => set(e.target.value)}>
+        {blank && <option value="">{blank}</option>}
         {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
       </select>
     </label>
   );
-
-  // ขอบเขตของผู้ใช้ Z / R
-  const ownDistricts = (h?.districts ?? []).filter((d) => own !== 'District' || d.id === currentUser.areaId);
-  const provinces = byName(h?.provinces ?? []);
+  const opts = (a: Array<{ id: string; name: string }>) =>
+    [...a].sort((x, y) => x.name.localeCompare(y.name)).map((x): [string, string] => [x.id, x.name]);
 
   return (
     <div className="space-y-4">
@@ -272,28 +253,21 @@ export function FinanceView({ currentUser, onNotify }: Props) {
         {select('Tahun', year, setYear, years.map((y) => [String(y.year), String(y.year)]))}
         {select('Bulan', month, setMonth, MONTHS.map((m, i) => [String(i + 1).padStart(2, '0'), m]))}
         {select('Jenis Kewangan', typeId, setTypeId, types.map((t) => [t.id, t.name]))}
+        {seeY && select('Y', provId, (v) => { setProv(v); setDist(''); setSub(''); }, opts(provs), '— Pilih Y —')}
+        {seeY && select('Z', distId, (v) => { setDist(v); setSub(''); }, opts(dists), '— Rekod peringkat Y —')}
+        {select('R', subId, setSub, opts(subs), seeZ ? '— Rekod peringkat Z —' : '— Pilih R —')}
       </div>
 
-      {!h || !type ? (
-        <p className="text-center text-sm text-slate-500 py-10">Memuatkan…</p>
-      ) : seeY ? (
-        provinces.map((p) => (
-          <Section key={p.id} title={`Y: ${p.name}`} open={provinces.length === 1}>
-            {form('Province', p.id, p.name)}
-            {zSections(p.id)}
-          </Section>
-        ))
-      ) : seeZ ? (
-        ownDistricts.map((d) => (
-          <Section key={d.id} title={`Z: ${d.name}`} open>
-            {form('District', d.id, d.name)}
-            {rSections(d.id, false)}
-          </Section>
-        ))
+      {areaId && type && year ? (
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
+          <h3 className="text-sm font-bold text-slate-800">
+            {{ Province: 'Y', District: 'Z', SubDistrict: 'R' }[level]}: {areaName}
+          </h3>
+          <AreaForm key={`${areaId}-${year}-${month}-${typeId}`} level={level} areaId={areaId} areaName={areaName}
+            year={year} month={month} type={type} tugas={positions} onNotify={onNotify} />
+        </div>
       ) : (
-        byName(h.subDistricts).map((s) => (
-          <Section key={s.id} title={`R: ${s.name}`} open={h.subDistricts.length === 1}>{form('SubDistrict', s.id, s.name)}</Section>
-        ))
+        <p className="text-center text-sm text-slate-500 py-10">Pilih kawasan dahulu</p>
       )}
     </div>
   );

@@ -561,7 +561,6 @@ export function saveTugasItem(payload: {
   id?: string;
   name?: string;
   number?: string;
-  levels?: string[];
 }): Promise<{ success: boolean; message: string }> {
   if (isDirectSupabaseMode()) {
     return sbSaveTugasItem(payload);

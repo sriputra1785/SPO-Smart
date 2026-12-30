@@ -1505,7 +1505,6 @@ export async function sbFetchSettingsData(): Promise<SettingsData> {
     id: String(t.id),
     name: String(t.name),
     number: String(t.number || ''),
-    levels: t.levels ?? ['Province', 'District', 'SubDistrict'],
   }));
 
   return { provinces, districts, subDistricts, villages, users, tugasList };
@@ -1888,7 +1887,6 @@ export async function sbSaveTugasItem(payload: {
   id?: string;
   name?: string;
   number?: string;
-  levels?: string[];
 }): Promise<{ success: boolean; message: string }> {
   const { sb } = await requireActiveUser();
   if (payload.action === 'add') {
@@ -1898,7 +1896,6 @@ export async function sbSaveTugasItem(payload: {
       id: `T${Date.now()}`,
       name,
       number: (payload.number || '').trim(),
-      ...(payload.levels ? { levels: payload.levels } : {}),
     });
     if (error) throw new Error(error.message);
     return { success: true, message: 'Tugas berjaya ditambah' };
@@ -1910,7 +1907,6 @@ export async function sbSaveTugasItem(payload: {
       .update({
         ...(payload.name ? { name: payload.name.trim() } : {}),
         ...(payload.number !== undefined ? { number: payload.number.toString().trim() } : {}),
-        ...(payload.levels ? { levels: payload.levels } : {}),
       })
       .eq('id', payload.id);
     if (error) throw new Error(error.message);
