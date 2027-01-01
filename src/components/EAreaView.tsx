@@ -1362,7 +1362,7 @@ export function EAreaHomeSection({ onOpen, onNotify }: HomeSectionProps) {
       {error && !meta && (
         <p className="text-xs text-rose-600 text-center py-6">{error}</p>
       )}
-      {meta && <EaSurveyCards meta={meta} />}
+      {meta && <EaSurveyCards meta={meta} summaryOnly />}
     </section>
   );
 }
