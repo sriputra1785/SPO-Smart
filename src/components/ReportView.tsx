@@ -65,6 +65,94 @@ const LEVEL_LABELS: Record<AreaLevel, string> = {
   Village: 'Peringkat KP (Village)',
 };
 
+const NO_AREA = 'Tidak Dinyatakan';
+
+interface ReportGroup {
+  area: string;
+  rows: (string | number)[][];
+  subtotal: string;
+}
+
+function groupByArea<T>(items: T[], areaOf: (item: T) => string): [string, T[]][] {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const area = areaOf(item) || NO_AREA;
+    map.set(area, [...(map.get(area) || []), item]);
+  }
+  return [...map].sort(([a], [b]) =>
+    a === NO_AREA ? 1 : b === NO_AREA ? -1 : a.localeCompare(b),
+  );
+}
+
+/** ตารางรายงานแยกตามพื้นที่ พร้อมยอดรวมย่อยและยอดรวมทั้งหมด */
+function AreaTable({
+  headers,
+  groups,
+  total,
+  emptyText,
+}: {
+  headers: string[];
+  groups: ReportGroup[];
+  total: string;
+  emptyText: string;
+}) {
+  return (
+    <div className="overflow-x-auto border border-slate-300 rounded-lg">
+      <table className="min-w-full text-xs border-collapse">
+        <thead className="bg-slate-100 text-slate-700">
+          <tr>
+            {headers.map((h) => (
+              <th key={h} className="px-3 py-2 text-left font-semibold border border-slate-200">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        {groups.length === 0 ? (
+          <tbody>
+            <tr>
+              <td colSpan={headers.length} className="px-3 py-6 text-center text-slate-400">
+                {emptyText}
+              </td>
+            </tr>
+          </tbody>
+        ) : (
+          groups.map((g) => (
+            <tbody key={g.area}>
+              <tr className="bg-slate-50">
+                <th colSpan={headers.length} className="px-3 py-2 text-left font-bold text-slate-900 border border-slate-200">
+                  {g.area}
+                </th>
+              </tr>
+              {g.rows.map((row, i) => (
+                <tr key={i}>
+                  {row.map((cell, j) => (
+                    <td key={j} className="px-3 py-2 align-top border border-slate-200">
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              <tr>
+                <td colSpan={headers.length} className="px-3 py-2 text-right font-semibold border border-slate-200">
+                  Jumlah kecil: {g.subtotal}
+                </td>
+              </tr>
+            </tbody>
+          ))
+        )}
+        <tfoot className="bg-slate-100 font-bold">
+          <tr>
+            <td colSpan={headers.length} className="px-3 py-2 text-right border border-slate-200">
+              Jumlah keseluruhan: {total}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
 /**
  * หน้าจอรายงานสรุปประชากร กลุ่มเป้าหมาย การเงิน และเครื่องมือส่งออกไฟล์
  */
@@ -247,16 +335,6 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
   useEffect(() => {
     void loadReports(filterLevel, filterAreaId);
   }, [filterLevel, filterAreaId]);
-
-  // สรุปจำนวนประชากรแยกตาม Mukim (R)
-  const popBySubdistrict = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const p of population) {
-      const sd = p.subdistrict || 'Tidak Dinyatakan';
-      map[sd] = (map[sd] || 0) + 1;
-    }
-    return Object.entries(map).sort((a, b) => b[1] - a[1]);
-  }, [population]);
 
   // สรุปตัวเลขการเงินรวม
   const financeTotals = useMemo(() => {
@@ -546,23 +624,16 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
                   </span>
                   <span className="text-xs font-medium text-slate-500">Orang berdaftar</span>
                 </div>
-                <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
-                  {popBySubdistrict.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-6">Tiada data penduduk</p>
-                  ) : (
-                    popBySubdistrict.map(([sd, count]) => (
-                      <div
-                        key={sd}
-                        className="flex items-center justify-between text-xs py-2 border-b border-slate-100 last:border-0"
-                      >
-                        <span className="text-slate-700 font-medium">R {sd}</span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-900">
-                          {count.toLocaleString()} orang
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </div>
+                <AreaTable
+                  headers={['Bil.', 'Kawasan R', 'Bilangan Orang']}
+                  groups={groupByArea(population, (p) => p.subdistrict).map(([area, list]) => ({
+                    area,
+                    rows: [[1, area, list.length.toLocaleString()]],
+                    subtotal: `${list.length.toLocaleString()} orang`,
+                  }))}
+                  total={`${population.length.toLocaleString()} orang`}
+                  emptyText="Tiada data penduduk"
+                />
               </div>
             </div>
           )}
@@ -583,23 +654,19 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
                   </span>
                   <span className="text-xs font-medium text-slate-500">Kelompok aktif</span>
                 </div>
-                <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
-                  {groups.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-6">
-                      Tiada data kelompok penduduk
-                    </p>
-                  ) : (
-                    groups.map((g) => (
-                      <div
-                        key={g.id}
-                        className="flex items-center justify-between text-xs py-2 border-b border-slate-100 last:border-0"
-                      >
-                        <span className="text-slate-800 font-medium truncate pr-2">{g.name}</span>
-                        <span className="text-slate-400 font-mono text-[11px] shrink-0">{g.id}</span>
-                      </div>
-                    ))
-                  )}
-                </div>
+                <AreaTable
+                  headers={['Bil.', 'Kod', 'Nama Kelompok']}
+                  groups={groupByArea(
+                    groups,
+                    (g) => geoData?.subDistricts.find((x) => x.id === g.subdistrict)?.name || g.subdistrict,
+                  ).map(([area, list]) => ({
+                    area,
+                    rows: list.map((g, i) => [i + 1, g.id, g.name]),
+                    subtotal: `${list.length} kelompok`,
+                  }))}
+                  total={`${groups.length} kelompok`}
+                  emptyText="Tiada data kelompok penduduk"
+                />
               </div>
             </div>
           )}
@@ -630,59 +697,23 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
                   </div>
                 </div>
 
-                <div className="overflow-x-auto max-h-72 overflow-y-auto border border-slate-200 rounded-lg">
-                  <table className="min-w-full divide-y divide-slate-200 text-xs">
-                    <thead className="bg-slate-50 text-slate-600 sticky top-0">
-                      <tr>
-                        <th className="px-4 py-2.5 text-left font-semibold uppercase">Tarikh</th>
-                        <th className="px-4 py-2.5 text-left font-semibold uppercase">
-                          Perincian / Tujuan
-                        </th>
-                        <th className="px-4 py-2.5 text-left font-semibold uppercase">Jenis Akaun</th>
-                        <th className="px-4 py-2.5 text-right font-semibold uppercase">Jumlah</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
-                      {financeRows.length === 0 ? (
-                        <tr>
-                          <td colSpan={4} className="px-4 py-6 text-center text-slate-400">
-                            Tiada rekod kewangan dalam skop ini
-                          </td>
-                        </tr>
-                      ) : (
-                        financeRows.map((tx, idx) => {
-                          const isIncome = tx.category === 'Pendapatan';
-                          return (
-                            <tr key={`${tx.date}_${idx}`} className="hover:bg-slate-50">
-                              <td className="px-4 py-2.5 text-slate-500 font-mono tabular-nums whitespace-nowrap">
-                                {tx.date ? new Date(tx.date).toLocaleDateString('ms-MY') : '-'}
-                              </td>
-                              <td className="px-4 py-2.5 text-slate-800 font-medium">
-                                {tx.description}
-                              </td>
-                              <td className="px-4 py-2.5">
-                                <span
-                                  className={`font-semibold ${
-                                    isIncome ? 'text-emerald-700' : 'text-red-700'
-                                  }`}
-                                >
-                                  {isIncome ? 'Pendapatan' : 'Perbelanjaan'}
-                                </span>
-                              </td>
-                              <td
-                                className={`px-4 py-2.5 text-right font-mono tabular-nums font-bold ${
-                                  isIncome ? 'text-emerald-700' : 'text-red-700'
-                                }`}
-                              >
-                                {isIncome ? '+' : '-'} Rp {Number(tx.amount).toLocaleString('id-ID')}
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                <AreaTable
+                  headers={['Tarikh', 'Perincian / Tujuan', 'Jenis Akaun', 'Jumlah']}
+                  groups={groupByArea(financeRows, (tx) => tx.subdistrict).map(([area, list]) => ({
+                    area,
+                    rows: list.map((tx) => [
+                      tx.date ? new Date(tx.date).toLocaleDateString('ms-MY') : '-',
+                      tx.description,
+                      tx.category === 'Pendapatan' ? 'Pendapatan' : 'Perbelanjaan',
+                      `${tx.category === 'Pendapatan' ? '+' : '-'} Rp ${Number(tx.amount).toLocaleString('id-ID')}`,
+                    ]),
+                    subtotal: `Rp ${list
+                      .reduce((n, tx) => n + (tx.category === 'Pendapatan' ? 1 : -1) * (Number(tx.amount) || 0), 0)
+                      .toLocaleString('id-ID')}`,
+                  }))}
+                  total={`Rp ${financeTotals.balance.toLocaleString('id-ID')}`}
+                  emptyText="Tiada rekod kewangan dalam skop ini"
+                />
               </div>
             </div>
           )}
@@ -730,25 +761,10 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
                     if (emsMonth !== 'ALL' && d.getMonth() + 1 !== emsMonth) return false;
                     return true;
                   });
-                  const byType = meetingTypes.map((t) => {
-                    const rows = filtered.filter((m) => m.meetingTypeId === t.id);
-                    const attended = new Set<string>();
-                    const absent = new Set<string>();
-                    for (const m of rows) {
-                      for (const a of m.attendees || []) {
-                        const name =
-                          (a as { staffTypeName?: string }).staffTypeName || a.staffTypeId;
-                        if (a.attended) attended.add(name);
-                        else absent.add(name);
-                      }
-                    }
-                    return {
-                      typeName: t.name,
-                      count: rows.length,
-                      attended: Array.from(attended),
-                      absent: Array.from(absent),
-                    };
-                  });
+                  const byType = meetingTypes.map((t) => ({
+                    typeName: t.name,
+                    count: filtered.filter((m) => m.meetingTypeId === t.id).length,
+                  }));
                   return (
                     <>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -772,46 +788,40 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
                           </div>
                         ))}
                       </div>
-                      <div className="overflow-x-auto border border-slate-200 rounded-lg">
-                        <table className="min-w-full divide-y divide-slate-200 text-xs">
-                          <thead className="bg-slate-50 text-slate-600">
-                            <tr>
-                              <th className="px-4 py-2.5 text-left font-semibold uppercase">Jenis</th>
-                              <th className="px-4 py-2.5 text-right font-semibold uppercase">Bilangan</th>
-                              <th className="px-4 py-2.5 text-left font-semibold uppercase">Hadir</th>
-                              <th className="px-4 py-2.5 text-left font-semibold uppercase">Tidak Hadir</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {byType.every((t) => t.count === 0) ? (
-                              <tr>
-                                <td colSpan={4} className="px-4 py-6 text-center text-slate-400">
-                                  Tiada rekod mesyuarat bagi tempoh ini
-                                </td>
-                              </tr>
-                            ) : (
-                              byType
-                                .filter((t) => t.count > 0)
-                                .map((t) => (
-                                  <tr key={t.typeName} className="hover:bg-slate-50">
-                                    <td className="px-4 py-2.5 font-medium text-slate-800">
-                                      {t.typeName}
-                                    </td>
-                                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
-                                      {t.count}
-                                    </td>
-                                    <td className="px-4 py-2.5 text-emerald-700">
-                                      {t.attended.length ? t.attended.join(', ') : '—'}
-                                    </td>
-                                    <td className="px-4 py-2.5 text-rose-700">
-                                      {t.absent.length ? t.absent.join(', ') : '—'}
-                                    </td>
-                                  </tr>
-                                ))
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
+                      <AreaTable
+                        headers={['Jenis Mesyuarat', 'Bilangan', 'Hadir', 'Tidak Hadir']}
+                        groups={groupByArea(filtered, (m) => {
+                          const list =
+                            m.areaLevel === 'Province'
+                              ? geoData?.provinces
+                              : m.areaLevel === 'District'
+                                ? geoData?.districts
+                                : geoData?.subDistricts;
+                          const name = list?.find((x) => x.id === m.areaId)?.name || m.areaId;
+                          return `${LEVEL_LABELS[m.areaLevel]} — ${name}`;
+                        }).map(([area, list]) => ({
+                          area,
+                          rows: groupByArea(
+                            list,
+                            (m) => meetingTypes.find((t) => t.id === m.meetingTypeId)?.name || m.meetingTypeName || '',
+                          ).map(([type, meetings]) => {
+                            const names = (attended: boolean) =>
+                              [
+                                ...new Set(
+                                  meetings.flatMap((m) =>
+                                    (m.attendees || [])
+                                      .filter((a) => a.attended === attended)
+                                      .map((a) => a.staffTypeName || a.staffTypeId),
+                                  ),
+                                ),
+                              ].join(', ') || '—';
+                            return [type, meetings.length, names(true), names(false)];
+                          }),
+                          subtotal: `${list.length} mesyuarat`,
+                        }))}
+                        total={`${filtered.length} mesyuarat`}
+                        emptyText="Tiada rekod mesyuarat bagi tempoh ini"
+                      />
                     </>
                   );
                 })()}
