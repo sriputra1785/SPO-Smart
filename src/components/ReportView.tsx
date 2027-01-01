@@ -17,6 +17,7 @@ import {
   FileSpreadsheet,
   FolderKanban,
   Image as ImageIcon,
+  LayoutGrid,
   Printer,
   RefreshCw,
   TableProperties,
@@ -46,14 +47,17 @@ import {
   exportKaderToExcel,
   exportReportToJPG,
   exportSummaryToExcel,
+  type ReportData,
+  type ReportSection,
 } from '../utils/exportUtils';
+import { ReportDocument } from './ReportDocument';
 
 interface ReportViewProps {
   currentUser: UserProfile;
   onNotify: (type: 'success' | 'error' | 'info', title: string, description?: string) => void;
 }
 
-type FocusSection = 'pop' | 'group' | 'fin' | 'ems';
+type FocusSection = 'all' | 'pop' | 'group' | 'fin' | 'ems';
 
 const LEVEL_ORDER: AreaLevel[] = ['Central', 'Province', 'District', 'SubDistrict', 'Village'];
 
@@ -65,94 +69,6 @@ const LEVEL_LABELS: Record<AreaLevel, string> = {
   Village: 'Peringkat KP (Village)',
 };
 
-const NO_AREA = 'Tidak Dinyatakan';
-
-interface ReportGroup {
-  area: string;
-  rows: (string | number)[][];
-  subtotal: string;
-}
-
-function groupByArea<T>(items: T[], areaOf: (item: T) => string): [string, T[]][] {
-  const map = new Map<string, T[]>();
-  for (const item of items) {
-    const area = areaOf(item) || NO_AREA;
-    map.set(area, [...(map.get(area) || []), item]);
-  }
-  return [...map].sort(([a], [b]) =>
-    a === NO_AREA ? 1 : b === NO_AREA ? -1 : a.localeCompare(b),
-  );
-}
-
-/** ตารางรายงานแยกตามพื้นที่ พร้อมยอดรวมย่อยและยอดรวมทั้งหมด */
-function AreaTable({
-  headers,
-  groups,
-  total,
-  emptyText,
-}: {
-  headers: string[];
-  groups: ReportGroup[];
-  total: string;
-  emptyText: string;
-}) {
-  return (
-    <div className="overflow-x-auto border border-slate-300 rounded-lg">
-      <table className="min-w-full text-xs border-collapse">
-        <thead className="bg-slate-100 text-slate-700">
-          <tr>
-            {headers.map((h) => (
-              <th key={h} className="px-3 py-2 text-left font-semibold border border-slate-200">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        {groups.length === 0 ? (
-          <tbody>
-            <tr>
-              <td colSpan={headers.length} className="px-3 py-6 text-center text-slate-400">
-                {emptyText}
-              </td>
-            </tr>
-          </tbody>
-        ) : (
-          groups.map((g) => (
-            <tbody key={g.area}>
-              <tr className="bg-slate-50">
-                <th colSpan={headers.length} className="px-3 py-2 text-left font-bold text-slate-900 border border-slate-200">
-                  {g.area}
-                </th>
-              </tr>
-              {g.rows.map((row, i) => (
-                <tr key={i}>
-                  {row.map((cell, j) => (
-                    <td key={j} className="px-3 py-2 align-top border border-slate-200">
-                      {cell}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-              <tr>
-                <td colSpan={headers.length} className="px-3 py-2 text-right font-semibold border border-slate-200">
-                  Jumlah kecil: {g.subtotal}
-                </td>
-              </tr>
-            </tbody>
-          ))
-        )}
-        <tfoot className="bg-slate-100 font-bold">
-          <tr>
-            <td colSpan={headers.length} className="px-3 py-2 text-right border border-slate-200">
-              Jumlah keseluruhan: {total}
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-  );
-}
-
 /**
  * หน้าจอรายงานสรุปประชากร กลุ่มเป้าหมาย การเงิน และเครื่องมือส่งออกไฟล์
  */
@@ -162,7 +78,7 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
   const [geoData, setGeoData] = useState<SettingsData | null>(null);
   const [filterLevel, setFilterLevel] = useState<AreaLevel>(currentUser.level);
   const [filterAreaId, setFilterAreaId] = useState<string>(currentUser.areaId);
-  const [focus, setFocus] = useState<FocusSection>('pop');
+  const [focus, setFocus] = useState<FocusSection>('all');
 
   const [population, setPopulation] = useState<PopulationRecord[]>([]);
   const [groups, setGroups] = useState<PopGroup[]>([]);
@@ -336,6 +252,16 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
     void loadReports(filterLevel, filterAreaId);
   }, [filterLevel, filterAreaId]);
 
+  // สรุปจำนวนประชากรแยกตาม Mukim (R)
+  const popBySubdistrict = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const p of population) {
+      const sd = p.subdistrict || 'Tidak Dinyatakan';
+      map[sd] = (map[sd] || 0) + 1;
+    }
+    return Object.entries(map).sort((a, b) => b[1] - a[1]);
+  }, [population]);
+
   // สรุปตัวเลขการเงินรวม
   const financeTotals = useMemo(() => {
     let income = 0;
@@ -352,6 +278,70 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
       count: financeRows.length,
     };
   }, [financeRows]);
+
+  // ข้อมูลรายงานชุดเดียว ใช้ทั้ง Excel, PDF และ JPG
+  const report: ReportData = useMemo(() => {
+    const area = areaOptions.find((a) => a.id === filterAreaId);
+    const scope = LEVEL_LABELS[filterLevel] + (filterLevel === 'Central' ? '' : ` — ${area?.name || filterAreaId}`);
+    const date = (d: string) => (d ? new Date(d).toLocaleDateString('ms-MY') : '-');
+    const meetings = meetingRecords.filter((m) => {
+      const d = new Date(m.meetingDate);
+      return d.getFullYear() === emsYear && (emsMonth === 'ALL' || d.getMonth() + 1 === emsMonth);
+    });
+    const emsRows = meetingTypes.flatMap((type) => {
+      const rows = meetings.filter((m) => m.meetingTypeId === type.id);
+      if (!rows.length) return [];
+      const names = (attended: boolean) =>
+        Array.from(new Set(rows.flatMap((m) => (m.attendees || [])
+          .filter((a) => Boolean(a.attended) === attended)
+          .map((a) => (a as { staffTypeName?: string }).staffTypeName || a.staffTypeId)))).join(', ') || '—';
+      return [[type.name, rows.length, names(true), names(false)]];
+    });
+    const period = `${emsMonth === 'ALL' ? '' : `Bulan ${emsMonth} / `}${emsYear}`;
+    const sections: ReportSection[] = [
+      {
+        title: 'Penduduk Mengikut Mukim (R)', sheet: 'Penduduk',
+        columns: [{ h: 'Bil', w: 6 }, { h: 'Mukim (R)', w: 36 }, { h: 'Jumlah (Orang)', w: 18 }, { h: 'Peratus', w: 12 }],
+        rows: popBySubdistrict.map(([sd, n], i) => [i + 1, sd, n, `${((n / population.length) * 100).toFixed(1)}%`]),
+        total: ['', 'Jumlah Keseluruhan', population.length, '100%'],
+      },
+      {
+        title: 'Kelompok Sasaran', sheet: 'Kelompok',
+        columns: [{ h: 'Bil', w: 6 }, { h: 'Kod', w: 14 }, { h: 'Nama Kelompok', w: 34 }, { h: 'Mukim (R)', w: 20 }, { h: 'Perincian', w: 44 }],
+        rows: groups.map((g, i) => [i + 1, g.id, g.name, g.subdistrict || '-', g.description || '-']),
+      },
+      {
+        title: 'Kewangan & Dana Komuniti', sheet: 'Kewangan',
+        columns: [{ h: 'Bil', w: 6 }, { h: 'Tarikh', w: 14 }, { h: 'Perincian / Tujuan', w: 46 }, { h: 'Jenis Akaun', w: 16 }, { h: 'Jumlah (Rp)', w: 20 }],
+        rows: financeRows.map((tx, i) => [i + 1, date(tx.date), tx.description, tx.category === 'Pendapatan' ? 'Pendapatan' : 'Perbelanjaan', Number(tx.amount) || 0]),
+        total: ['', '', 'Baki Bersih', '', financeTotals.balance],
+      },
+      {
+        title: `E-MS (Mesyuarat) — ${period}`, sheet: 'E-MS',
+        columns: [{ h: 'Jenis Mesyuarat', w: 32 }, { h: 'Bilangan', w: 12 }, { h: 'Hadir', w: 40 }, { h: 'Tidak Hadir', w: 40 }],
+        rows: emsRows,
+      },
+    ];
+    return {
+      scope,
+      meta: [['Dijana oleh', currentUser.name], ['Tarikh dijana', new Date().toLocaleString('ms-MY')]],
+      summary: [
+        ['Jumlah Penduduk (Orang)', population.length],
+        ['Jumlah Kelompok Sasaran', groups.length],
+        ['Jumlah Pendapatan (Rp)', financeTotals.income],
+        ['Jumlah Perbelanjaan (Rp)', financeTotals.expense],
+        ['Baki Bersih (Rp)', financeTotals.balance],
+        [`Jumlah Mesyuarat (${period})`, meetings.length],
+      ],
+      sections,
+    };
+  }, [areaOptions, filterAreaId, filterLevel, meetingRecords, meetingTypes, emsYear, emsMonth, popBySubdistrict, population, groups, financeRows, financeTotals, currentUser.name]);
+
+  // หมวดที่พิมพ์/บันทึกภาพ ตามแท็บที่เลือก
+  const focusSheet = { all: '', pop: 'Penduduk', group: 'Kelompok', fin: 'Kewangan', ems: 'E-MS' }[focus];
+  const printData: ReportData = focusSheet
+    ? { ...report, sections: report.sections.filter((s) => s.sheet === focusSheet) }
+    : report;
 
   /**
    * ส่งออกภาพ JPG จาก DOM ของพื้นที่รายงาน
@@ -431,14 +421,9 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
             <button
               type="button"
               onClick={() =>
-                exportSummaryToExcel({
-                  population,
-                  groups,
-                  financeRows,
-                  totalIncome: financeTotals.income,
-                  totalExpense: financeTotals.expense,
-                })
+                exportSummaryToExcel(report)
               }
+              disabled={loading}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-lg transition-colors whitespace-nowrap"
             >
               <FileSpreadsheet className="w-4 h-4" />
@@ -456,6 +441,7 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
 
             <button
               type="button"
+              disabled={loading}
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 rounded-lg transition-colors whitespace-nowrap"
             >
@@ -465,7 +451,7 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
 
             <button
               type="button"
-              disabled={exportingJpg}
+              disabled={exportingJpg || loading}
               onClick={() => void handleExportJpg()}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap disabled:opacity-50"
             >
@@ -490,6 +476,12 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
       <div className="no-print flex flex-wrap items-center gap-2">
         {(
           [
+            {
+              key: 'all',
+              label: 'Semua Laporan',
+              icon: LayoutGrid,
+              activeClass: 'bg-purple-100 text-purple-800 border-purple-200',
+            },
             {
               key: 'pop',
               label: 'Laporan Penduduk',
@@ -597,21 +589,10 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
       </div>
 
       {/* พื้นที่หลักที่จะถูกจับภาพ JPG และพิมพ์ PDF */}
-      <div ref={reportAreaRef} className="space-y-6 bg-slate-50/40 p-1 rounded-xl">
-        {/* ส่วนหัวเมื่อสั่งพิมพ์ PDF */}
-        <div className="hidden print-only border-b border-slate-300 pb-3 mb-4">
-          <h1 className="text-xl font-bold text-slate-900">
-            SPO-Smart — Laporan Ringkasan &amp; Statistik
-          </h1>
-          <p className="text-xs text-slate-600 font-mono tabular-nums mt-1">
-            Peringkat: {LEVEL_LABELS[filterLevel]} {filterAreaId ? `(${filterAreaId})` : ''} · Dijana:{' '}
-            {new Date().toLocaleString('ms-MY')}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-6">
+      <div className="space-y-6 bg-slate-50/40 p-1 rounded-xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* การ์ด 1: สรุปประชากร */}
-          {focus === 'pop' && (
+          {(focus === 'all' || focus === 'pop') && (
             <div className="bg-white rounded-2xl border border-blue-200/70 shadow-sm overflow-hidden print-break-inside-avoid">
               <div className="px-5 py-4 border-b border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50/60 to-white flex items-center gap-2">
                 <Users className="w-4 h-4 text-blue-600" />
@@ -624,22 +605,29 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
                   </span>
                   <span className="text-xs font-medium text-slate-500">Orang berdaftar</span>
                 </div>
-                <AreaTable
-                  headers={['Bil.', 'Kawasan R', 'Bilangan Orang']}
-                  groups={groupByArea(population, (p) => p.subdistrict).map(([area, list]) => ({
-                    area,
-                    rows: [[1, area, list.length.toLocaleString()]],
-                    subtotal: `${list.length.toLocaleString()} orang`,
-                  }))}
-                  total={`${population.length.toLocaleString()} orang`}
-                  emptyText="Tiada data penduduk"
-                />
+                <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                  {popBySubdistrict.length === 0 ? (
+                    <p className="text-xs text-slate-400 text-center py-6">Tiada data penduduk</p>
+                  ) : (
+                    popBySubdistrict.map(([sd, count]) => (
+                      <div
+                        key={sd}
+                        className="flex items-center justify-between text-xs py-2 border-b border-slate-100 last:border-0"
+                      >
+                        <span className="text-slate-700 font-medium">R {sd}</span>
+                        <span className="font-mono tabular-nums font-semibold text-slate-900">
+                          {count.toLocaleString()} orang
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             </div>
           )}
 
           {/* การ์ด 2: สรุปกลุ่มเป้าหมาย */}
-          {focus === 'group' && (
+          {(focus === 'all' || focus === 'group') && (
             <div className="bg-white rounded-2xl border border-rose-200/70 shadow-sm overflow-hidden print-break-inside-avoid">
               <div className="px-5 py-4 border-b border-rose-100 bg-gradient-to-r from-rose-50 via-pink-50/60 to-white flex items-center gap-2">
                 <FolderKanban className="w-4 h-4 text-rose-600" />
@@ -654,26 +642,30 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
                   </span>
                   <span className="text-xs font-medium text-slate-500">Kelompok aktif</span>
                 </div>
-                <AreaTable
-                  headers={['Bil.', 'Kod', 'Nama Kelompok']}
-                  groups={groupByArea(
-                    groups,
-                    (g) => geoData?.subDistricts.find((x) => x.id === g.subdistrict)?.name || g.subdistrict,
-                  ).map(([area, list]) => ({
-                    area,
-                    rows: list.map((g, i) => [i + 1, g.id, g.name]),
-                    subtotal: `${list.length} kelompok`,
-                  }))}
-                  total={`${groups.length} kelompok`}
-                  emptyText="Tiada data kelompok penduduk"
-                />
+                <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                  {groups.length === 0 ? (
+                    <p className="text-xs text-slate-400 text-center py-6">
+                      Tiada data kelompok penduduk
+                    </p>
+                  ) : (
+                    groups.map((g) => (
+                      <div
+                        key={g.id}
+                        className="flex items-center justify-between text-xs py-2 border-b border-slate-100 last:border-0"
+                      >
+                        <span className="text-slate-800 font-medium truncate pr-2">{g.name}</span>
+                        <span className="text-slate-400 font-mono text-[11px] shrink-0">{g.id}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             </div>
           )}
 
           {/* การ์ด 3: สรุปการเงิน */}
-          {focus === 'fin' && (
-            <div className="bg-white rounded-2xl border border-emerald-200/70 shadow-sm overflow-hidden print-break-inside-avoid">
+          {(focus === 'all' || focus === 'fin') && (
+            <div className="bg-white rounded-2xl border border-emerald-200/70 shadow-sm overflow-hidden md:col-span-2 print-break-inside-avoid">
               <div className="px-5 py-4 border-b border-emerald-100 bg-gradient-to-r from-emerald-50 via-teal-50/60 to-white flex items-center gap-2">
                 <CircleDollarSign className="w-4 h-4 text-emerald-600" />
                 <h3 className="text-sm font-bold text-slate-900">
@@ -682,11 +674,23 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
               </div>
 
               <div className="p-5 space-y-5">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="bg-emerald-50/60 rounded-xl p-4 border border-emerald-200/60">
                     <div className="text-xs font-semibold text-emerald-800">Jumlah Pendapatan</div>
                     <div className="text-lg font-bold text-emerald-700 font-mono tabular-nums mt-1">
                       Rp {financeTotals.income.toLocaleString('id-ID')}
+                    </div>
+                  </div>
+                  <div className="bg-red-50/60 rounded-xl p-4 border border-red-200/60">
+                    <div className="text-xs font-semibold text-red-800">Jumlah Perbelanjaan</div>
+                    <div className="text-lg font-bold text-red-700 font-mono tabular-nums mt-1">
+                      Rp {financeTotals.expense.toLocaleString('id-ID')}
+                    </div>
+                  </div>
+                  <div className="bg-indigo-50/60 rounded-xl p-4 border border-indigo-200/60">
+                    <div className="text-xs font-semibold text-indigo-800">Baki Bersih</div>
+                    <div className="text-lg font-bold text-indigo-700 font-mono tabular-nums mt-1">
+                      Rp {financeTotals.balance.toLocaleString('id-ID')}
                     </div>
                   </div>
                   <div className="bg-blue-50/60 rounded-xl p-4 border border-blue-200/60">
@@ -697,29 +701,65 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
                   </div>
                 </div>
 
-                <AreaTable
-                  headers={['Tarikh', 'Perincian / Tujuan', 'Jenis Akaun', 'Jumlah']}
-                  groups={groupByArea(financeRows, (tx) => tx.subdistrict).map(([area, list]) => ({
-                    area,
-                    rows: list.map((tx) => [
-                      tx.date ? new Date(tx.date).toLocaleDateString('ms-MY') : '-',
-                      tx.description,
-                      tx.category === 'Pendapatan' ? 'Pendapatan' : 'Perbelanjaan',
-                      `${tx.category === 'Pendapatan' ? '+' : '-'} Rp ${Number(tx.amount).toLocaleString('id-ID')}`,
-                    ]),
-                    subtotal: `Rp ${list
-                      .reduce((n, tx) => n + (tx.category === 'Pendapatan' ? 1 : -1) * (Number(tx.amount) || 0), 0)
-                      .toLocaleString('id-ID')}`,
-                  }))}
-                  total={`Rp ${financeTotals.balance.toLocaleString('id-ID')}`}
-                  emptyText="Tiada rekod kewangan dalam skop ini"
-                />
+                <div className="overflow-x-auto max-h-72 overflow-y-auto border border-slate-200 rounded-lg">
+                  <table className="min-w-full divide-y divide-slate-200 text-xs">
+                    <thead className="bg-slate-50 text-slate-600 sticky top-0">
+                      <tr>
+                        <th className="px-4 py-2.5 text-left font-semibold uppercase">Tarikh</th>
+                        <th className="px-4 py-2.5 text-left font-semibold uppercase">
+                          Perincian / Tujuan
+                        </th>
+                        <th className="px-4 py-2.5 text-left font-semibold uppercase">Jenis Akaun</th>
+                        <th className="px-4 py-2.5 text-right font-semibold uppercase">Jumlah</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {financeRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-4 py-6 text-center text-slate-400">
+                            Tiada rekod kewangan dalam skop ini
+                          </td>
+                        </tr>
+                      ) : (
+                        financeRows.map((tx, idx) => {
+                          const isIncome = tx.category === 'Pendapatan';
+                          return (
+                            <tr key={`${tx.date}_${idx}`} className="hover:bg-slate-50">
+                              <td className="px-4 py-2.5 text-slate-500 font-mono tabular-nums whitespace-nowrap">
+                                {tx.date ? new Date(tx.date).toLocaleDateString('ms-MY') : '-'}
+                              </td>
+                              <td className="px-4 py-2.5 text-slate-800 font-medium">
+                                {tx.description}
+                              </td>
+                              <td className="px-4 py-2.5">
+                                <span
+                                  className={`font-semibold ${
+                                    isIncome ? 'text-emerald-700' : 'text-red-700'
+                                  }`}
+                                >
+                                  {isIncome ? 'Pendapatan' : 'Perbelanjaan'}
+                                </span>
+                              </td>
+                              <td
+                                className={`px-4 py-2.5 text-right font-mono tabular-nums font-bold ${
+                                  isIncome ? 'text-emerald-700' : 'text-red-700'
+                                }`}
+                              >
+                                {isIncome ? '+' : '-'} Rp {Number(tx.amount).toLocaleString('id-ID')}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
 
-          {focus === 'ems' && (
-            <div className="bg-white rounded-2xl border border-indigo-200/70 shadow-sm overflow-hidden print-break-inside-avoid">
+          {(focus === 'all' || focus === 'ems') && (
+            <div className="bg-white rounded-2xl border border-indigo-200/70 shadow-sm overflow-hidden md:col-span-2 print-break-inside-avoid">
               <div className="px-5 py-4 border-b border-indigo-100 bg-gradient-to-r from-indigo-50 via-violet-50/60 to-white flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <ClipboardList className="w-4 h-4 text-indigo-600" />
@@ -761,10 +801,25 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
                     if (emsMonth !== 'ALL' && d.getMonth() + 1 !== emsMonth) return false;
                     return true;
                   });
-                  const byType = meetingTypes.map((t) => ({
-                    typeName: t.name,
-                    count: filtered.filter((m) => m.meetingTypeId === t.id).length,
-                  }));
+                  const byType = meetingTypes.map((t) => {
+                    const rows = filtered.filter((m) => m.meetingTypeId === t.id);
+                    const attended = new Set<string>();
+                    const absent = new Set<string>();
+                    for (const m of rows) {
+                      for (const a of m.attendees || []) {
+                        const name =
+                          (a as { staffTypeName?: string }).staffTypeName || a.staffTypeId;
+                        if (a.attended) attended.add(name);
+                        else absent.add(name);
+                      }
+                    }
+                    return {
+                      typeName: t.name,
+                      count: rows.length,
+                      attended: Array.from(attended),
+                      absent: Array.from(absent),
+                    };
+                  });
                   return (
                     <>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -788,40 +843,46 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
                           </div>
                         ))}
                       </div>
-                      <AreaTable
-                        headers={['Jenis Mesyuarat', 'Bilangan', 'Hadir', 'Tidak Hadir']}
-                        groups={groupByArea(filtered, (m) => {
-                          const list =
-                            m.areaLevel === 'Province'
-                              ? geoData?.provinces
-                              : m.areaLevel === 'District'
-                                ? geoData?.districts
-                                : geoData?.subDistricts;
-                          const name = list?.find((x) => x.id === m.areaId)?.name || m.areaId;
-                          return `${LEVEL_LABELS[m.areaLevel]} — ${name}`;
-                        }).map(([area, list]) => ({
-                          area,
-                          rows: groupByArea(
-                            list,
-                            (m) => meetingTypes.find((t) => t.id === m.meetingTypeId)?.name || m.meetingTypeName || '',
-                          ).map(([type, meetings]) => {
-                            const names = (attended: boolean) =>
-                              [
-                                ...new Set(
-                                  meetings.flatMap((m) =>
-                                    (m.attendees || [])
-                                      .filter((a) => a.attended === attended)
-                                      .map((a) => a.staffTypeName || a.staffTypeId),
-                                  ),
-                                ),
-                              ].join(', ') || '—';
-                            return [type, meetings.length, names(true), names(false)];
-                          }),
-                          subtotal: `${list.length} mesyuarat`,
-                        }))}
-                        total={`${filtered.length} mesyuarat`}
-                        emptyText="Tiada rekod mesyuarat bagi tempoh ini"
-                      />
+                      <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                        <table className="min-w-full divide-y divide-slate-200 text-xs">
+                          <thead className="bg-slate-50 text-slate-600">
+                            <tr>
+                              <th className="px-4 py-2.5 text-left font-semibold uppercase">Jenis</th>
+                              <th className="px-4 py-2.5 text-right font-semibold uppercase">Bilangan</th>
+                              <th className="px-4 py-2.5 text-left font-semibold uppercase">Hadir</th>
+                              <th className="px-4 py-2.5 text-left font-semibold uppercase">Tidak Hadir</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {byType.every((t) => t.count === 0) ? (
+                              <tr>
+                                <td colSpan={4} className="px-4 py-6 text-center text-slate-400">
+                                  Tiada rekod mesyuarat bagi tempoh ini
+                                </td>
+                              </tr>
+                            ) : (
+                              byType
+                                .filter((t) => t.count > 0)
+                                .map((t) => (
+                                  <tr key={t.typeName} className="hover:bg-slate-50">
+                                    <td className="px-4 py-2.5 font-medium text-slate-800">
+                                      {t.typeName}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
+                                      {t.count}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-emerald-700">
+                                      {t.attended.length ? t.attended.join(', ') : '—'}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-rose-700">
+                                      {t.absent.length ? t.absent.join(', ') : '—'}
+                                    </td>
+                                  </tr>
+                                ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
                     </>
                   );
                 })()}
@@ -830,6 +891,8 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
           )}
         </div>
       </div>
+
+      <ReportDocument data={printData} docRef={reportAreaRef} />
 
       {/* Modal ส่งออก Excel ฟอร์ม Borang Kader Organisasi */}
       {kaderModalOpen && (

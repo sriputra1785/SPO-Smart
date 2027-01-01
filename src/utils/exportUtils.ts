@@ -8,6 +8,7 @@
 
 import { toJpeg } from 'html-to-image';
 import * as XLSX from 'xlsx';
+import { S, downloadXlsx, type Cell, type Sheet } from './reportXlsx';
 import type {
   AreaLevel,
   FinanceReportRow,
@@ -16,75 +17,62 @@ import type {
   TugasItem,
 } from '../types';
 
-/**
- * ส่งออกรายงานสรุป 3 ชีท (ประชากร, กลุ่มเป้าหมาย, การเงิน) เป็นไฟล์ Excel (.xlsx)
- * (แก้ไขบั๊ก parseInt จาก HTML เดิมที่อาจเกิด NaN เมื่อข้อมูลยังไม่โหลด)
- * @param params ข้อมูลสรุปประชากร กลุ่มเป้าหมาย และการเงิน
- */
-export function exportSummaryToExcel(params: {
-  population: PopulationRecord[];
-  groups: PopGroup[];
-  financeRows: FinanceReportRow[];
-  totalIncome: number;
-  totalExpense: number;
-}): void {
-  const wb = XLSX.utils.book_new();
-  const generatedAt = new Date().toLocaleString('ms-MY');
+export interface ReportSection {
+  title: string;
+  sheet: string;
+  columns: Array<{ h: string; w: number }>;
+  rows: Array<Array<string | number>>;
+  total?: Array<string | number>;
+}
 
-  // Sheet 1: สรุปประชากรแยกตาม R
-  const subStats: Record<string, number> = {};
-  for (const p of params.population) {
-    const key = p.subdistrict || 'Tidak Dinyatakan';
-    subStats[key] = (subStats[key] || 0) + 1;
-  }
-  const popSheetRows: Array<Array<string | number>> = [
-    ['Laporan Ringkasan Pendaftaran Penduduk'],
-    ['Tarikh Dijana', generatedAt],
+export interface ReportData {
+  scope: string;
+  meta: Array<[string, string]>;
+  summary: Array<[string, number]>;
+  sections: ReportSection[];
+}
+
+/** ส่งออกรายงานสรุปเป็น Excel: ชีทสรุป + ชีทละหนึ่งหมวด */
+export function exportSummaryToExcel(data: ReportData): void {
+  const head = (title: string): Cell[][] => [
+    [{ v: title, s: S.title }],
+    [{ v: `SPO-Smart · ${data.scope}`, s: S.sub }],
+    [{ v: data.meta.map(([k, v]) => `${k}: ${v}`).join('  |  '), s: S.sub }],
     [],
-    ['Mukim (R)', 'Jumlah Penduduk (Orang)'],
-    ...Object.entries(subStats).map(([sd, count]) => [sd, count]),
-    [],
-    ['Jumlah Keseluruhan', params.population.length],
   ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(popSheetRows), 'Ringkasan Penduduk');
-
-  // Sheet 2: สรุปกลุ่มเป้าหมาย
-  const groupSheetRows: Array<Array<string | number>> = [
-    ['Laporan Ringkasan Kelompok Penduduk'],
-    ['Tarikh Dijana', generatedAt],
-    [],
-    ['Nama Kelompok', 'Perincian'],
-    ...params.groups.map((g) => [g.name, g.description || '-']),
-    [],
-    ['Jumlah Kelompok', params.groups.length],
+  const cell = (v: string | number, total = false): Cell => ({
+    v,
+    s: typeof v === 'number' ? (total ? S.totalNum : S.num) : total ? S.totalText : S.text,
+  });
+  const sheets: Sheet[] = [
+    {
+      name: 'Ringkasan',
+      widths: [44, 24],
+      rows: [
+        ...head('Ringkasan Eksekutif'),
+        [{ v: 'Perkara', s: S.head }, { v: 'Nilai', s: S.head }],
+        ...data.summary.map(([k, v]) => [cell(k), cell(v)]),
+      ],
+    },
+    ...data.sections.map((s): Sheet => ({
+      name: s.sheet,
+      widths: s.columns.map((c) => c.w),
+      landscape: s.columns.length > 4,
+      header: [5, 5],
+      rows: [
+        ...head(s.title),
+        s.columns.map((c) => ({ v: c.h, s: S.head })),
+        ...s.rows.map((r) => r.map((v) => cell(v))),
+        ...(s.total && s.rows.length ? [s.total.map((v) => cell(v, true))] : []),
+      ],
+    })),
   ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(groupSheetRows), 'Kelompok Penduduk');
-
-  // Sheet 3: สรุปการเงิน
-  const finSheetRows: Array<Array<string | number>> = [
-    ['Laporan Kewangan & Dana Komuniti'],
-    ['Tarikh Dijana', generatedAt],
-    [],
-    ['Jumlah Pendapatan', params.totalIncome],
-    [],
-    ['Tarikh', 'Perincian / Tujuan', 'Jenis Akaun', 'Jumlah'],
-    ...params.financeRows.map((tx) => [
-      tx.date ? new Date(tx.date).toLocaleDateString('ms-MY') : '-',
-      tx.description,
-      tx.category === 'Pendapatan' ? 'Pendapatan' : 'Perbelanjaan',
-      tx.amount,
-    ]),
-  ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(finSheetRows), 'Laporan Kewangan');
-
-  const dateTag = new Date().toISOString().slice(0, 10);
-  XLSX.writeFile(wb, `Laporan_SM_Smart_${dateTag}.xlsx`);
+  downloadXlsx(sheets, `Laporan_SPO_Smart_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 /**
  * ส่งออกแบบฟอร์ม "BORANG PENDAFTARAN MAKLUMAT KADER ORGANISASI" เป็นไฟล์ Excel
- * พร้อมโครงสร้าง Merge Cells, ช่องติ๊ก Y/Z, รหัส Tugas, อายุ, สถานะสมรส และระดับการศึกษา
- * (แปลงมาจาก generateKaderExcel ใน Report.html)
+ * พร้อม Merge Cells เส้นขอบ และตั้งค่าหน้า A4 แนวนอน
  */
 export function exportKaderToExcel(params: {
   data: PopulationRecord[];
@@ -92,7 +80,6 @@ export function exportKaderToExcel(params: {
   periodValue: string;
   tugasList: TugasItem[];
 }): void {
-  const wb = XLSX.utils.book_new();
   const wsData: Array<Array<string | number | null>> = [];
 
   const row1: Array<string | null> = Array(14).fill(null);
@@ -196,22 +183,26 @@ export function exportKaderToExcel(params: {
     wsData.push(['Tiada data untuk tempoh ini.']);
   }
 
-  const ws = XLSX.utils.aoa_to_sheet(wsData);
-  ws['!merges'] = [
-    { s: { r: 1, c: 3 }, e: { r: 1, c: 8 } },
-    { s: { r: 3, c: 0 }, e: { r: 4, c: 0 } },
-    { s: { r: 3, c: 1 }, e: { r: 4, c: 1 } },
-    { s: { r: 3, c: 2 }, e: { r: 4, c: 2 } },
-    { s: { r: 3, c: 3 }, e: { r: 4, c: 3 } },
-    { s: { r: 3, c: 4 }, e: { r: 4, c: 4 } },
-    { s: { r: 3, c: 5 }, e: { r: 3, c: 6 } },
-    { s: { r: 3, c: 7 }, e: { r: 4, c: 7 } },
-    { s: { r: 3, c: 8 }, e: { r: 4, c: 8 } },
-    { s: { r: 3, c: 9 }, e: { r: 3, c: 13 } },
-  ];
-
-  XLSX.utils.book_append_sheet(wb, ws, 'Borang Kader');
-  XLSX.writeFile(wb, `Borang_Kader_${params.periodValue}.xlsx`);
+  const styled: Cell[][] = wsData.map((row, r) =>
+    Array.from({ length: 14 }, (_, c): Cell => {
+      const v = row[c] ?? null;
+      if (r < 3) return { v, s: r === 1 && c === 3 ? S.title : c >= 12 && v ? S.center : S.plain };
+      if (r < 5) return { v, s: S.head };
+      return { v, s: c === 1 || c === 7 || c === 8 ? S.text : S.center };
+    }),
+  );
+  downloadXlsx(
+    [{
+      name: 'Borang Kader',
+      widths: [6, 32, 8, 13, 7, 9, 9, 18, 18, 10, 10, 13, 7, 7],
+      rows: styled,
+      merges: ['D2:I2', 'A4:A5', 'B4:B5', 'C4:C5', 'D4:D5', 'E4:E5', 'F4:G4', 'H4:H5', 'I4:I5', 'J4:N4',
+        ...(params.data.length ? [] : ['A6:N6'])],
+      landscape: true,
+      header: [4, 5],
+    }],
+    `Borang_Kader_${params.periodValue}.xlsx`,
+  );
 }
 
 /**
@@ -222,9 +213,10 @@ export function exportKaderToExcel(params: {
  */
 export async function exportReportToJPG(element: HTMLElement, filename?: string): Promise<void> {
   const dataUrl = await toJpeg(element, {
-    quality: 0.92,
+    quality: 0.95,
     backgroundColor: '#ffffff',
-    pixelRatio: 2,
+    // รายงานยาวมากต้องลดความละเอียด ไม่ให้เกินขนาด canvas ของเบราว์เซอร์
+    pixelRatio: Math.min(2, 15000 / element.scrollHeight),
   });
   const link = document.createElement('a');
   const dateTag = new Date().toISOString().slice(0, 10);
