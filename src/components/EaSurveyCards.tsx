@@ -82,12 +82,16 @@ export function EaSurveyCards({ meta, summaryOnly = false }: { meta: EaMeta; sum
   };
   const grid = 'grid grid-cols-2 lg:grid-cols-4 gap-3';
 
-  // แดชบอร์ดหลัก: แสดงเฉพาะยอดรวม ไม่แยกแบบสอบถามหรือพื้นที่
+  // แดชบอร์ดหลัก: ยอดรวมแยกตามหัวข้อแบบสอบถาม ไม่แยกพื้นที่
   if (summaryOnly) {
     return (
-      <div className={grid}>
-        {menus.flatMap((m) => questionsOf(m.menuId).map((q) => ({ q, list: rData(m.menuId) })))
-          .map(({ q, list }, i) => card(q, list, i))}
+      <div className="space-y-6">
+        {menus.map((m, i) => (
+          <section key={m.menuId} className="space-y-3">
+            <h3 className="border-l-4 border-emerald-600 pl-3 text-sm font-extrabold text-slate-900">{m.menuName}</h3>
+            <div className={grid}>{questionsOf(m.menuId).map((q, j) => card(q, rData(m.menuId), i + j))}</div>
+          </section>
+        ))}
       </div>
     );
   }
