@@ -8,8 +8,8 @@
  *  - ยอดระดับ R ถูกรวมเข้ายอดของ R อัตโนมัติ
  */
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { CircleDollarSign, Loader2, RotateCcw, Save } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, CircleDollarSign, Loader2, Pencil, RotateCcw, Save, Undo2, UserRound } from 'lucide-react';
 import {
   fetchFinanceRoster,
   fetchFinanceTypes,
@@ -125,6 +125,9 @@ export function FinanceView({ currentUser, onNotify }: Props) {
   const [staff, setStaff] = useState<Array<{ key: string; ticked: boolean }>>([]);
   const [loadingRecords, setLoadingRecords] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** แถวที่กำลังบันทึกรายคน และแถวที่เปิดแก้ไขยอดเดิม */
+  const [savingKey, setSavingKey] = useState('');
+  const [editing, setEditing] = useState<Set<string>>(new Set());
 
   const selectedType = useMemo(() => types.find((t) => t.id === typeId) || null, [types, typeId]);
   const twoCols = (selectedType?.colsCount ?? 1) === 2;
@@ -165,6 +168,7 @@ export function FinanceView({ currentUser, onNotify }: Props) {
       setStaff([]);
       setValues({});
       setDirty(new Set());
+      setEditing(new Set());
       if (!ready) return;
       setLoadingRecords(true);
       try {
@@ -225,6 +229,49 @@ export function FinanceView({ currentUser, onNotify }: Props) {
       Object.fromEntries(roster.members.map((m) => [m.personKey, { v1: numToText(m.val1), v2: numToText(m.val2) }])),
     );
     setDirty(new Set());
+    setEditing(new Set());
+  }
+
+  const without = (set: Set<string>, key: string) => new Set([...set].filter((k) => k !== key));
+  const periodRef = useRef(period);
+  periodRef.current = period;
+
+  /** ยกเลิกการแก้ไขของคนเดียว */
+  function cancelRow(m: FinanceMember) {
+    setValues((prev) => ({ ...prev, [m.personKey]: { v1: numToText(m.val1), v2: numToText(m.val2) } }));
+    setDirty((prev) => without(prev, m.personKey));
+    setEditing((prev) => without(prev, m.personKey));
+  }
+
+  /** บันทึกเฉพาะคนเดียว โดยไม่โหลดใหม่ เพื่อไม่ให้ค่าที่กรอกค้างในแถวอื่นหาย */
+  async function saveRow(m: FinanceMember) {
+    if (!ready || saving || savingKey || !dirty.has(m.personKey)) return;
+    const v = values[m.personKey] || { v1: '', v2: '' };
+    const val1 = parseAmount(v.v1);
+    const val2 = twoCols ? parseAmount(v.v2) : 0;
+    if (Number.isNaN(val1) || Number.isNaN(val2)) {
+      onNotify('error', 'Kewangan', `Nilai tidak sah: ${m.name}`);
+      return;
+    }
+    const sentPeriod = period;
+    setSavingKey(m.personKey);
+    try {
+      await saveFinanceMembers(sentPeriod, [{ ...m, val1, val2 }]);
+      onNotify('success', 'Kewangan', `Berjaya menyimpan: ${m.name}`);
+      // ผู้ใช้เปลี่ยนพื้นที่/เดือนระหว่างบันทึก ไม่ต้องอัปเดตตารางชุดใหม่
+      if (periodRef.current !== sentPeriod) return;
+      setRoster((prev) => ({
+        ...prev,
+        legacyTotal: 0,
+        members: prev.members.map((x) => (x.personKey === m.personKey ? { ...x, val1, val2 } : x)),
+      }));
+      setDirty((prev) => without(prev, m.personKey));
+      setEditing((prev) => without(prev, m.personKey));
+    } catch (err) {
+      onNotify('error', 'Kewangan', errMsg(err));
+    } finally {
+      setSavingKey('');
+    }
   }
 
   const rowSum = (m: FinanceMember) => {
@@ -419,24 +466,37 @@ export function FinanceView({ currentUser, onNotify }: Props) {
                   <th className={`${TH} text-left`}>Jawatan / Nama</th>
                   <th className={`${TH} text-right min-w-[10rem]`}>{twoCols ? 'Lajur 1' : 'Pendapatan'}</th>
                   {twoCols && <th className={`${TH} text-right min-w-[10rem]`}>Lajur 2</th>}
+                  <th className={`${TH} text-center w-24`}>Tindakan</th>
                 </tr>
               </thead>
               <tbody>
                 {sections.map((sec) => (
                   <Fragment key={sec.id}>
                     <tr>
-                      <td colSpan={twoCols ? 3 : 2} className="bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800 border-b border-emerald-100">
+                      <td colSpan={twoCols ? 4 : 3} className="bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800 border-b border-emerald-100">
                         {sec.name} · {sec.list.length} · {formatMoney(sumOf(sec.list))}
                       </td>
                     </tr>
-                    {sec.list.map((m) => (
+                    {sec.list.map((m) => {
+                      const hasSaved = m.val1 > 0 || m.val2 > 0;
+                      const changed = dirty.has(m.personKey);
+                      const locked = hasSaved && !editing.has(m.personKey) && !changed;
+                      const busy = savingKey === m.personKey;
+                      return (
                       <tr key={m.personKey} className={dirty.has(m.personKey) ? 'bg-amber-50' : ''}>
                         <td className="border-b border-slate-100 px-4 py-2">
+                          <div className="flex items-center gap-3">
+                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${hasSaved ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'}`}>
+                            <UserRound className="w-4 h-4" aria-hidden="true" />
+                          </span>
+                          <div>
                           <div className="font-semibold text-slate-800">{m.name}</div>
                           <div className="text-xs text-slate-400">
                             {sec.id === 'staff'
                               ? tickedKeys.has(m.personKey) ? '✓ Ada' : '✗ Belum ditanda'
                               : `${m.idCard || '—'}${m.groupIds.length > 1 ? ' · juga dalam Kelompok lain (satu jumlah)' : ''}`}
+                          </div>
+                          </div>
                           </div>
                         </td>
                         {(twoCols ? (['v1', 'v2'] as const) : (['v1'] as const)).map((f, n) => (
@@ -445,7 +505,9 @@ export function FinanceView({ currentUser, onNotify }: Props) {
                               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
                               <input
                                 inputMode="decimal"
-                                className={CELL_INPUT}
+                                className={`${CELL_INPUT}${locked ? ' !bg-slate-50 text-slate-500' : ''}`}
+                                readOnly={locked || busy}
+                                onKeyDown={(e) => { if (e.key === 'Enter') void saveRow(m); }}
                                 value={values[m.personKey]?.[f] ?? ''}
                                 placeholder="0"
                                 aria-label={`${m.name} lajur ${n + 1}`}
@@ -454,8 +516,40 @@ export function FinanceView({ currentUser, onNotify }: Props) {
                             </div>
                           </td>
                         ))}
+                        <td className="border-b border-slate-100 px-4 py-2">
+                          <div className="flex items-center justify-center gap-1.5">
+                            {locked ? (
+                              <>
+                                <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-label="Sudah disimpan" />
+                                <button type="button" title="Edit" aria-label={`Edit ${m.name}`}
+                                  className="rounded-lg bg-amber-100 p-2 text-amber-700 hover:bg-amber-200"
+                                  onClick={() => setEditing((prev) => new Set(prev).add(m.personKey))}>
+                                  <Pencil className="w-4 h-4" />
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button type="button" title="Simpan" aria-label={`Simpan ${m.name}`}
+                                  className="rounded-lg bg-emerald-600 p-2 text-white hover:bg-emerald-700 disabled:opacity-40"
+                                  disabled={!changed || saving || !!savingKey}
+                                  onClick={() => void saveRow(m)}>
+                                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                                </button>
+                                {(changed || editing.has(m.personKey)) && (
+                                  <button type="button" title="Batal" aria-label={`Batal ${m.name}`}
+                                    className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-slate-200 disabled:opacity-40"
+                                    disabled={busy}
+                                    onClick={() => cancelRow(m)}>
+                                    <Undo2 className="w-4 h-4" />
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </Fragment>
                 ))}
               </tbody>
@@ -464,10 +558,10 @@ export function FinanceView({ currentUser, onNotify }: Props) {
         )}
 
         <div className="flex justify-end gap-2 px-5 py-3 border-t border-slate-100">
-          <button type="button" className={BTN_GHOST} disabled={dirty.size === 0 || saving} onClick={resetChanges}>
+          <button type="button" className={BTN_GHOST} disabled={dirty.size === 0 || saving || !!savingKey} onClick={resetChanges}>
             <RotateCcw className="w-4 h-4" /> Batal
           </button>
-          <button type="button" className={BTN_PRIMARY} disabled={dirty.size === 0 || saving} onClick={() => void handleSave()}>
+          <button type="button" className={BTN_PRIMARY} disabled={dirty.size === 0 || saving || !!savingKey} onClick={() => void handleSave()}>
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Simpan ({dirty.size})
           </button>
         </div>
