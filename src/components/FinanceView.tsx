@@ -174,7 +174,13 @@ export function FinanceView({ currentUser, onNotify }: Props) {
       try {
         const [base, checklist] = await Promise.all([fetchFinanceRoster(period), fetchStaffChecklist()]);
         if (!isAlive()) return;
-        const positions = checklist.types.filter((t) => t.levels.includes(period.level));
+        const positions = checklist.types.filter(
+          (t) =>
+            t.levels.includes(period.level) &&
+            !checklist.statuses.some(
+              (c) => c.typeId === t.id && c.areaLevel === period.level && c.areaId === period.areaId && c.notRequired,
+            ),
+        );
         const saved = new Map(base.members.map((m) => [m.personKey, m]));
         const staffRows: FinanceMember[] = positions.map((t) => ({
           personKey: `SC:${t.id}`,

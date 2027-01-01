@@ -90,6 +90,7 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
   const [settings, setSettings] = useState<SettingsData | null>(null);
   const [types, setTypes] = useState<StaffChecklistType[]>([]);
   const [statusMap, setStatusMap] = useState<Record<string, boolean>>({});
+  const [naMap, setNaMap] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [levelTab, setLevelTab] = useState<ChecklistLevel | null>(null);
 
@@ -108,10 +109,13 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
       setSettings(geo);
       setTypes(checklist.types);
       const next: Record<string, boolean> = {};
+      const na: Record<string, boolean> = {};
       for (const s of checklist.statuses) {
+        na[statusKey(s.areaLevel, s.areaId, s.typeId)] = Boolean(s.notRequired);
         next[statusKey(s.areaLevel, s.areaId, s.typeId)] = s.isComplete;
       }
       setStatusMap(next);
+      setNaMap(na);
     } catch (err) {
       onNotify('error', 'Gagal Memuatkan Senarai Semak', err instanceof Error ? err.message : 'Sila cuba lagi');
     } finally {
@@ -173,17 +177,37 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
   /** จำนวนพื้นที่ที่ติ๊กครบทุกประเภทในระดับที่เลือก */
   const completeCount = useMemo(() => {
     if (!activeLevel || activeTypes.length === 0) return 0;
-    return rows.filter((r) => activeTypes.every((t) => statusMap[statusKey(activeLevel, r.id, t.id)])).length;
-  }, [rows, activeTypes, statusMap, activeLevel]);
+    return rows.filter((r) => {
+      const need = activeTypes.filter((t) => !naMap[statusKey(activeLevel, r.id, t.id)]);
+      return need.length > 0 && need.every((t) => statusMap[statusKey(activeLevel, r.id, t.id)]);
+    }).length;
+  }, [rows, activeTypes, statusMap, naMap, activeLevel]);
 
-  async function handleToggle(level: ChecklistLevel, areaId: string, typeId: string, next: boolean) {
+  async function handleSet(level: ChecklistLevel, areaId: string, typeId: string, value: string) {
     const key = statusKey(level, areaId, typeId);
-    setStatusMap((prev) => ({ ...prev, [key]: next }));
+    const prevDone = Boolean(statusMap[key]);
+    const prevNa = Boolean(naMap[key]);
+    const isComplete = value === 'ada';
+    const notRequired = value === 'na';
+    setStatusMap((prev) => ({ ...prev, [key]: isComplete }));
+    setNaMap((prev) => ({ ...prev, [key]: notRequired }));
     try {
-      await setStaffChecklistStatus({ areaLevel: level, areaId, typeId, isComplete: next });
+      await setStaffChecklistStatus({ areaLevel: level, areaId, typeId, isComplete, notRequired });
+      return true;
     } catch (err) {
-      setStatusMap((prev) => ({ ...prev, [key]: !next }));
+      setStatusMap((prev) => ({ ...prev, [key]: prevDone }));
+      setNaMap((prev) => ({ ...prev, [key]: prevNa }));
       onNotify('error', 'Gagal Menyimpan', err instanceof Error ? err.message : 'Ralat pelayan');
+      return false;
+    }
+  }
+
+  /** สำหรับตำแหน่งที่มีเฉพาะบางพื้นที่: ตั้งทุกพื้นที่ที่ยังไม่ติ๊กเป็น "ไม่ต้องมี" แล้วค่อยเปิดเฉพาะพื้นที่ที่มี */
+  async function markColumnNotRequired(typeId: string, name: string) {
+    if (!activeLevel || !window.confirm(`Tandakan "${name}" tidak perlu bagi semua kawasan yang belum Ada?`)) return;
+    for (const r of rows) {
+      if (statusMap[statusKey(activeLevel, r.id, typeId)]) continue;
+      if (!(await handleSet(activeLevel, r.id, typeId, 'na'))) break;
     }
   }
 
@@ -317,6 +341,12 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
                     {activeTypes.map((t) => (
                       <th key={t.id} className="px-3 py-3 text-center whitespace-nowrap">
                         {t.name}
+                        {isCentral && (
+                          <button type="button" className="mt-1 block mx-auto text-[10px] font-normal text-blue-600 hover:underline"
+                            onClick={() => void markColumnNotRequired(t.id, t.name)}>
+                            Semua: tidak perlu
+                          </button>
+                        )}
                       </th>
                     ))}
                     <th className="px-4 py-3 text-center">Status</th>
@@ -324,10 +354,9 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {rows.map((r) => {
-                    const done = activeLevel
-                      ? activeTypes.filter((t) => statusMap[statusKey(activeLevel, r.id, t.id)]).length
-                      : 0;
-                    const allDone = done === activeTypes.length;
+                    const need = activeTypes.filter((t) => activeLevel && !naMap[statusKey(activeLevel, r.id, t.id)]);
+                    const done = need.filter((t) => activeLevel && statusMap[statusKey(activeLevel, r.id, t.id)]).length;
+                    const allDone = need.length > 0 && done === need.length;
                     return (
                       <tr key={r.id} className="hover:bg-slate-50/70">
                         <td className="px-4 py-3">
@@ -340,16 +369,17 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
                           );
                           return (
                             <td key={t.id} className="px-3 py-3 text-center">
-                              <input
-                                type="checkbox"
-                                checked={checked}
+                              <select
+                                value={activeLevel && naMap[statusKey(activeLevel, r.id, t.id)] ? 'na' : checked ? 'ada' : 'belum'}
                                 disabled={!canEdit}
-                                onChange={(e) =>
-                                  activeLevel && void handleToggle(activeLevel, r.id, t.id, e.target.checked)
-                                }
+                                onChange={(e) => activeLevel && void handleSet(activeLevel, r.id, t.id, e.target.value)}
                                 aria-label={`${r.name} — ${t.name}`}
-                                className="w-5 h-5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer disabled:cursor-not-allowed"
-                              />
+                                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"
+                              >
+                                <option value="belum">✗ Belum</option>
+                                <option value="ada">✓ Ada</option>
+                                <option value="na">— Tidak perlu</option>
+                              </select>
                             </td>
                           );
                         })}
@@ -359,7 +389,7 @@ export function StaffChecklistPanel({ currentUser, onNotify }: StaffChecklistPan
                               allDone ? 'text-emerald-700' : 'text-amber-600'
                             }`}
                           >
-                            {allDone ? 'Lengkap' : `${done}/${activeTypes.length}`}
+                            {need.length === 0 ? '—' : allDone ? 'Lengkap' : `${done}/${need.length}`}
                           </span>
                         </td>
                       </tr>

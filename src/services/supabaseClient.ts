@@ -2056,6 +2056,7 @@ export async function sbFetchStaffChecklist(): Promise<StaffChecklistData> {
     areaId: String(r.area_id),
     typeId: String(r.type_id),
     isComplete: Boolean(r.is_complete),
+    notRequired: Boolean(r.not_required),
   }));
   return { types, statuses };
 }
@@ -2106,6 +2107,7 @@ export async function sbSetStaffChecklistStatus(payload: {
   areaId: string;
   typeId: string;
   isComplete: boolean;
+  notRequired?: boolean;
 }): Promise<{ success: boolean; message: string }> {
   const { sb, user } = await requireActiveUser();
   const { error } = await sb.from('staff_checklist_status').upsert(
@@ -2114,6 +2116,7 @@ export async function sbSetStaffChecklistStatus(payload: {
       area_id: payload.areaId,
       type_id: payload.typeId,
       is_complete: payload.isComplete,
+      not_required: Boolean(payload.notRequired),
       updated_by: user.username,
     },
     { onConflict: 'area_level,area_id,type_id' },

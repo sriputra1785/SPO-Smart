@@ -2635,6 +2635,7 @@ export async function getStaffChecklist(): Promise<{
       areaId: String(r.area_id),
       typeId: String(r.type_id),
       isComplete: Boolean(r.is_complete),
+      notRequired: Boolean(r.not_required),
     })),
   };
 }
@@ -2733,6 +2734,7 @@ export async function setStaffChecklistStatus(
     areaId: string;
     typeId: string;
     isComplete: boolean;
+    notRequired?: boolean;
   },
 ): Promise<{ success: boolean; message: string }> {
   if (!['Province', 'District', 'SubDistrict'].includes(payload.areaLevel) || !payload.areaId || !payload.typeId) {
@@ -2756,6 +2758,7 @@ export async function setStaffChecklistStatus(
       areaId: payload.areaId,
       typeId: payload.typeId,
       isComplete: Boolean(payload.isComplete),
+      notRequired: Boolean(payload.notRequired),
     };
     if (idx === -1) db.staffChecklistStatus.push(row);
     else db.staffChecklistStatus[idx] = row;
@@ -2769,6 +2772,7 @@ export async function setStaffChecklistStatus(
       area_id: payload.areaId,
       type_id: payload.typeId,
       is_complete: Boolean(payload.isComplete),
+      not_required: Boolean(payload.notRequired),
       updated_by: user.username,
     },
     { onConflict: 'area_level,area_id,type_id' },

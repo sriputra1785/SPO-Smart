@@ -615,6 +615,7 @@ export function setStaffChecklistStatus(payload: {
   areaId: string;
   typeId: string;
   isComplete: boolean;
+  notRequired?: boolean;
 }): Promise<{ success: boolean; message: string }> {
   if (isDirectSupabaseMode()) {
     return sbSetStaffChecklistStatus(payload);

@@ -91,6 +91,8 @@ export interface StaffChecklistStatus {
   areaId: string;
   typeId: string;
   isComplete: boolean;
+  /** พื้นที่นี้ไม่ต้องมีตำแหน่งนี้ (ไม่นำมานับ) */
+  notRequired?: boolean;
 }
 
 export interface MeetingType {

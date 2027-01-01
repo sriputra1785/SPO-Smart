@@ -622,13 +622,14 @@ app.post(
   '/api/staff-checklist/status',
   requireAuth,
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-    const { areaLevel, areaId, typeId, isComplete } = req.body as {
+    const { areaLevel, areaId, typeId, isComplete, notRequired } = req.body as {
       areaLevel: 'Province' | 'District' | 'SubDistrict';
       areaId: string;
       typeId: string;
       isComplete: boolean;
+      notRequired?: boolean;
     };
-    const result = await setStaffChecklistStatus(req.authUser!, { areaLevel, areaId, typeId, isComplete });
+    const result = await setStaffChecklistStatus(req.authUser!, { areaLevel, areaId, typeId, isComplete, notRequired });
     res.status(result.success ? 200 : 400).json(result);
   }),
 );

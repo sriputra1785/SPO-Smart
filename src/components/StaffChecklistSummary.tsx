@@ -79,15 +79,22 @@ export function StaffChecklistSummary({ currentUser, onOpen }: Props) {
     const done = new Set(
       checklist.statuses.filter((s) => s.isComplete).map((s) => `${s.areaLevel}|${s.areaId}|${s.typeId}`),
     );
+    const na = new Set(
+      checklist.statuses.filter((s) => s.notRequired).map((s) => `${s.areaLevel}|${s.areaId}|${s.typeId}`),
+    );
     return LEVELS.map((lv) => {
       const ids = areaIds[lv.key];
       const types = checklist.types.filter((t) => t.levels.includes(lv.key));
       const rows = types.map((t) => {
-        const complete = ids.filter((id) => done.has(`${lv.key}|${id}|${t.id}`)).length;
-        return { id: t.id, name: t.name, complete, total: ids.length };
+        const need = ids.filter((id) => !na.has(`${lv.key}|${id}|${t.id}`));
+        const complete = need.filter((id) => done.has(`${lv.key}|${id}|${t.id}`)).length;
+        return { id: t.id, name: t.name, complete, total: need.length };
       });
       const fullAreas =
-        types.length === 0 ? 0 : ids.filter((id) => types.every((t) => done.has(`${lv.key}|${id}|${t.id}`))).length;
+        ids.filter((id) => {
+          const need = types.filter((t) => !na.has(`${lv.key}|${id}|${t.id}`));
+          return need.length > 0 && need.every((t) => done.has(`${lv.key}|${id}|${t.id}`));
+        }).length;
       return { ...lv, areas: ids.length, typeCount: types.length, fullAreas, rows };
     }).filter((s) => s.areas > 0 && s.typeCount > 0);
   }, [checklist, areaIds]);
