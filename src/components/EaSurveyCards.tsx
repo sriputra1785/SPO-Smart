@@ -60,28 +60,40 @@ export function EaSurveyCards({ meta, summaryOnly = false }: { meta: EaMeta; sum
     return entries.map(([label, n]) => <div key={label}>{label}: <b>{n}</b></div>);
   };
 
-  // ภาพรวมรวมทุกแบบสอบถาม ไม่แยกพื้นที่
   const menus = meta.menus.filter((m) => m.status === 'active');
-  const sent = recs.filter((r) => r.area_level === 'SubDistrict' && menus.some((m) => m.menuId === r.menu_id)
+  const questionsOf = (menuId: string) => {
+    const cats = meta.categories.filter((c) => c.menuId === menuId).map((c) => c.categoryId);
+    return meta.questions.filter((q) => cats.includes(q.categoryId) && q.status === 'active');
+  };
+  const rData = (menuId: string) => recs.filter((r) => r.menu_id === menuId && r.area_level === 'SubDistrict'
     && subs.some((x) => x.id === r.area_id));
-  const total = menus.length * subs.length;
-  const stats = [
-    ['Soal selidik', menus.length, 'from-blue-500 to-indigo-600'],
-    ['Jumlah telah dihantar', sent.length, 'from-emerald-500 to-teal-600'],
-    ['Belum dihantar', total - sent.length, 'from-amber-500 to-orange-600'],
-    ['Peratus siap', (total ? Math.round((sent.length / total) * 100) : 0) + '%', 'from-violet-500 to-fuchsia-600'],
-  ];
+  const card = (q: EaMeta['questions'][number], list: Rec[], i: number) => {
+    const Icon = ICONS[i % ICONS.length];
+    const has = list.some((r) => r.ea_record_values.some((v) => v.question_id === q.questionId));
+    return (
+      <div key={q.questionId} className={`relative overflow-hidden rounded-2xl p-4 text-white shadow-sm bg-gradient-to-br ${TONES[i % TONES.length]}`}>
+        <Icon aria-hidden className="pointer-events-none absolute -right-4 -bottom-4 w-24 h-24 opacity-20" />
+        <div className="relative space-y-1">
+          <p className="text-xs font-semibold">{q.questionLabel}</p>
+          <div className="text-xl font-extrabold">{has ? cell(q, list) : `0 ${q.unit || ''}`}</div>
+        </div>
+      </div>
+    );
+  };
+  const grid = 'grid grid-cols-2 lg:grid-cols-4 gap-3';
+
+  // แดชบอร์ดหลัก: แสดงเฉพาะยอดรวม ไม่แยกแบบสอบถามหรือพื้นที่
+  if (summaryOnly) {
+    return (
+      <div className={grid}>
+        {menus.flatMap((m) => questionsOf(m.menuId).map((q) => ({ q, list: rData(m.menuId) })))
+          .map(({ q, list }, i) => card(q, list, i))}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {stats.map(([label, value, tone]) => (
-          <div key={label} className={`rounded-2xl p-4 text-white bg-gradient-to-br ${tone}`}>
-            <div className="text-2xl font-extrabold">{value}</div>
-            <div className="text-xs font-semibold">{label}</div>
-          </div>
-        ))}
-      </div>
       {!summaryOnly && (
       <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
         <input type="checkbox" checked={showR} onChange={(e) => setShowR(e.target.checked)} />
@@ -102,14 +114,7 @@ export function EaSurveyCards({ meta, summaryOnly = false }: { meta: EaMeta; sum
             </header>
             <div className="p-4 space-y-2">
               <h4 className="text-xs font-extrabold text-slate-900">Ringkasan keseluruhan</h4>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-                {questions.map((q) => (
-                  <div key={q.questionId} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs space-y-1">
-                    <p className="font-semibold text-slate-600">{q.questionLabel}</p>
-                    <div className="text-sm text-slate-900">{cell(q, mine)}</div>
-                  </div>
-                ))}
-              </div>
+              <div className={grid}>{questions.map((q, j) => card(q, mine, j))}</div>
             </div>
             {!summaryOnly && (
             <div className="overflow-x-auto">
