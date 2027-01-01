@@ -81,3 +81,32 @@ export function buildRoster(
     legacyTotal: saved.length > 0 ? 0 : legacyTotal,
   };
 }
+
+/**
+ * ยอดของระดับ Y / Z เก็บอยู่ใน finance_member_records เท่านั้น (finance_records มีแค่ระดับ R)
+ * แปลงเป็นรูปแบบเดียวกับ finance_records เพื่อให้ Dashboard นับรวมได้
+ */
+export function ownLevelFinanceRecords(
+  rows: Array<Record<string, unknown>>,
+  districts: Array<{ id: string; provId: string }>,
+) {
+  return rows
+    .filter((r) => r.area_level === 'Province' || r.area_level === 'District')
+    .map((r) => {
+      const isProv = r.area_level === 'Province';
+      const areaId = String(r.area_id);
+      const label = isProv ? 'Peringkat Y (sendiri)' : 'Peringkat Z (sendiri)';
+      return {
+        year: String(r.year || ''),
+        month: String(r.month || ''),
+        type: String(r.type || ''),
+        val1: Number(r.val1) || 0,
+        val2: Number(r.val2) || 0,
+        subdistrict: label,
+        own: {
+          distId: isProv ? label : areaId,
+          provId: isProv ? areaId : districts.find((d) => d.id === areaId)?.provId || '',
+        },
+      };
+    });
+}

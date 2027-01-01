@@ -9,6 +9,7 @@
  *    แบบ Atomic Write เป็นฐานข้อมูลสำรองให้ใช้งานได้ทันที
  */
 
+import { ownLevelFinanceRecords } from '../src/utils/financeMembers.ts';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1075,8 +1076,33 @@ export async function getDashboardData(
     { month: string; subdist: string; distId: string; provId: string; budget: number; expense: number }
   > = {};
 
-  for (const rec of financeRecords) {
-    if (level !== 'Central' && !allowedSubdistricts.includes(rec.subdistrict)) continue;
+  // ยอดที่บันทึกในระดับ Y / Z (อ่านทีละ 1000 แถว)
+  let memberRows: Array<Record<string, unknown>> = [];
+  if (!sb) {
+    memberRows = (readDatabase().financeMemberRecords || []) as unknown as Array<Record<string, unknown>>;
+  } else {
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await sb
+        .from('finance_member_records')
+        .select('*')
+        .in('area_level', ['Province', 'District'])
+        .order('year').order('month').order('type').order('area_level').order('area_id').order('person_key')
+        .range(from, from + 999);
+      if (error) throw new Error(error.message);
+      memberRows.push(...(data || []));
+      if ((data || []).length < 1000) break;
+    }
+  }
+
+  for (const rec of [...financeRecords, ...ownLevelFinanceRecords(memberRows, areas.districts)]) {
+    const own = 'own' in rec ? rec.own : undefined;
+    if (own) {
+      const visible =
+        level === 'Central' ||
+        (level === 'Province' && own.provId === areaId) ||
+        (level === 'District' && own.distId === areaId);
+      if (!visible) continue;
+    } else if (level !== 'Central' && !allowedSubdistricts.includes(rec.subdistrict)) continue;
     const month = normalizeMonth(rec.month);
     const tObj = typeMap.get(rec.type) || typeByName.get(rec.type);
     const typeName = tObj?.name || rec.type;
@@ -1088,7 +1114,7 @@ export async function getDashboardData(
     const budgetAdd = colsCount === 2 ? val1 + val2 : val1;
     const expenseAdd = 0;
 
-    const sdInfo = subByName.get(rec.subdistrict);
+    const sdInfo = own || subByName.get(rec.subdistrict);
     if (month && rec.subdistrict) {
       incomeRows.push({
         year: String(rec.year || ''),

@@ -9,7 +9,7 @@
  */
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { buildRoster, groupsOfArea } from '../utils/financeMembers';
+import { buildRoster, groupsOfArea, ownLevelFinanceRecords } from '../utils/financeMembers';
 import type { FinanceMember, FinancePeriod, FinanceRoster, SavedMemberRow } from '../utils/financeMembers';
 import type {
   ActivityLog,
@@ -749,9 +749,22 @@ export async function sbFetchDashboardData(params?: {
     { month: string; subdist: string; distId: string; provId: string; budget: number; expense: number }
   > = {};
 
-  for (const rec of frRes.data || []) {
+  // ยอดที่บันทึกในระดับ Y / Z
+  const memberRes = await selectAllRows(sb, 'finance_member_records', '*', [
+    'year', 'month', 'type', 'area_level', 'area_id', 'person_key',
+  ]);
+  if (memberRes.error) throw new Error(memberRes.error.message);
+
+  for (const rec of [...(frRes.data || []), ...ownLevelFinanceRecords(memberRes.data, districts)]) {
     const subdistrict = String(rec.subdistrict || '');
-    if (level !== 'Central' && !allowedSubNames.includes(subdistrict)) continue;
+    const own: { distId: string; provId: string } | undefined = rec.own;
+    if (own) {
+      const visible =
+        level === 'Central' ||
+        (level === 'Province' && own.provId === areaId) ||
+        (level === 'District' && own.distId === areaId);
+      if (!visible) continue;
+    } else if (level !== 'Central' && !allowedSubNames.includes(subdistrict)) continue;
     const month = normalizeMonth(String(rec.month || ''));
     const recType = String(rec.type || '');
     const tObj = typeMap.get(recType) || typeByName.get(recType);
@@ -763,7 +776,7 @@ export async function sbFetchDashboardData(params?: {
     const budgetAdd = colsCount === 2 ? val1 + val2 : val1;
     const expenseAdd = 0;
 
-    const sdInfo = subByName.get(subdistrict);
+    const sdInfo = own || subByName.get(subdistrict);
     if (month && subdistrict) {
       incomeRows.push({
         year: String(rec.year || ''),
