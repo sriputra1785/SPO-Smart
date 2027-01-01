@@ -377,7 +377,8 @@ async function completeLogin(
   email: string,
   token: string,
 ): Promise<LoginResult> {
-  if (profile.level !== 'Central') {
+  // แอดมินรองส่วนกลางใช้ PIN 4 หลัก (PinGate) แทนรหัส Telegram
+  if (profile.level !== 'Central' || profile.role === 'Timbalan Admin') {
     return finalizeLogin(sb, profile, email, token);
   }
 
