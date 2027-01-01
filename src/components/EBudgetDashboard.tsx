@@ -21,9 +21,10 @@ const CAT_COLORS = [
 
 interface PanelProps {
   data: EBudgetData;
+  showChart?: boolean;
 }
 
-export function EBudgetDashboardPanel({ data }: PanelProps) {
+export function EBudgetDashboardPanel({ data, showChart = true }: PanelProps) {
   const summary = useMemo(() => buildEBudgetSummary(data), [data]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartRef = useRef<Chart | null>(null);
@@ -111,12 +112,14 @@ export function EBudgetDashboardPanel({ data }: PanelProps) {
         })}
       </div>
 
-      <section className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-        <h3 className="text-sm font-bold text-slate-800 mb-3">Perbandingan bajet mengikut kategori</h3>
-        <div className="relative h-72 sm:h-96 w-full">
-          <canvas ref={canvasRef} />
-        </div>
-      </section>
+      {showChart && (
+        <section className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <h3 className="text-sm font-bold text-slate-800 mb-3">Perbandingan bajet mengikut kategori</h3>
+          <div className="relative h-72 sm:h-96 w-full">
+            <canvas ref={canvasRef} />
+          </div>
+        </section>
+      )}
 
       <section>
         <h3 className="text-sm font-bold text-slate-800 mb-3">
@@ -235,7 +238,7 @@ export function EBudgetHomeSection({ onOpen, onNotify }: HomeSectionProps) {
       {error && !data && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs p-3">{error}</div>
       )}
-      {data && <EBudgetDashboardPanel data={data} />}
+      {data && <EBudgetDashboardPanel data={data} showChart={false} />}
     </section>
   );
 }
