@@ -396,7 +396,7 @@ export function SettingsView({
     setUEmail('');
     setURole('Officer');
     setULevel(allowedLevelsForUser[0]?.value || 'SubDistrict');
-    setUAreaId('');
+    setUAreaId(isCentral ? '' : currentUser.areaId);
     setURequire2FA(false);
     setUPerms(getDefaultPermsForRole('Officer'));
     setUserModalOpen(true);
@@ -430,6 +430,10 @@ export function SettingsView({
 
     if (!isMainAdmin && uLevel === 'Central' && (uRole === 'Admin' || uRole === 'Timbalan Admin')) {
       onNotify('error', 'Tiada Kebenaran', 'Hanya Admin utama boleh mengurus akaun ini');
+      return;
+    }
+    if (!isCentral && !scopeAreas.some((a) => a.id === uAreaId)) {
+      onNotify('error', 'Kawasan', 'Sila pilih kawasan di bawah seliaan anda');
       return;
     }
     const isDeputy = uRole === 'Timbalan Admin';
@@ -1027,6 +1031,12 @@ export function SettingsView({
   ];
 
   const isMainAdmin = isCentral && isAdmin;
+  // พื้นที่ในกำกับของผู้ใช้ปัจจุบัน แยกตามระดับที่เลือกในฟอร์ม
+  const scopeAreas: Array<{ id: string; name: string }> =
+    uLevel === 'Province' ? (settings?.provinces || []).filter((p) => p.id === currentUser.areaId)
+    : uLevel === 'District' ? settings?.districts || []
+    : uLevel === 'SubDistrict' ? settings?.subDistricts || []
+    : uLevel === 'Village' ? settings?.villages || [] : [];
   const availableRoles = Array.from(new Set([
     ...(Object.keys(rolePermissions).length > 0 ? Object.keys(rolePermissions) : ['Admin', 'Officer', 'Viewer']),
     'Timbalan Admin',
@@ -2128,7 +2138,11 @@ export function SettingsView({
                 </label>
                 <select
                   value={uLevel}
-                  onChange={(e) => setULevel(e.target.value as AreaLevel)}
+                  onChange={(e) => {
+                    const next = e.target.value as AreaLevel;
+                    setULevel(next);
+                    if (!isCentral) setUAreaId(next === currentUser.level ? currentUser.areaId : '');
+                  }}
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   {allowedLevelsForUser.map((l) => (
@@ -2144,6 +2158,8 @@ export function SettingsView({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Kod Wilayah (Area ID)
               </label>
+              {isCentral ? (
+                <>
               <input
                 type="text"
                 list="sm-area-id-suggestions"
@@ -2174,6 +2190,14 @@ export function SettingsView({
                   </option>
                 ))}
               </datalist>
+                </>
+              ) : (
+                <select required value={uAreaId} onChange={(e) => setUAreaId(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white">
+                  <option value="">Pilih kawasan</option>
+                  {scopeAreas.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.id})</option>)}
+                </select>
+              )}
             </div>
 
             <div className="border-t border-slate-100 pt-3">
