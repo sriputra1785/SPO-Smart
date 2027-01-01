@@ -91,6 +91,18 @@ const FIN_PALETTE = [
   'rgba(236, 72, 153, 0.88)',
 ];
 
+/** สีหัวการ์ด/พื้นหลังของแต่ละประเภท (ลำดับโทนสีตรงกับ FIN_PALETTE) */
+const FIN_CARD_THEMES = [
+  { head: 'from-emerald-600 to-teal-700', body: 'bg-emerald-50', mark: 'text-emerald-600', border: 'border-emerald-200' },
+  { head: 'from-blue-600 to-indigo-700', body: 'bg-blue-50', mark: 'text-blue-600', border: 'border-blue-200' },
+  { head: 'from-amber-600 to-orange-700', body: 'bg-amber-50', mark: 'text-amber-600', border: 'border-amber-200' },
+  { head: 'from-violet-600 to-purple-700', body: 'bg-violet-50', mark: 'text-violet-600', border: 'border-violet-200' },
+  { head: 'from-rose-600 to-pink-700', body: 'bg-rose-50', mark: 'text-rose-600', border: 'border-rose-200' },
+  { head: 'from-cyan-600 to-sky-700', body: 'bg-cyan-50', mark: 'text-cyan-600', border: 'border-cyan-200' },
+  { head: 'from-lime-600 to-green-700', body: 'bg-lime-50', mark: 'text-lime-600', border: 'border-lime-200' },
+  { head: 'from-pink-600 to-fuchsia-700', body: 'bg-pink-50', mark: 'text-pink-600', border: 'border-pink-200' },
+];
+
 const MONTH_KEYS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
 
 /** ระดับที่ใช้จัดกลุ่มกราฟรายรับ: Central -> Y, Province -> Z, District/SubDistrict -> R */
@@ -337,7 +349,7 @@ export function DashboardView({
         datasets: typeNames.map((t, i) => ({
           label: t,
           data: areas.map((a) => a.byType[t] || 0),
-          backgroundColor: FIN_PALETTE[i % FIN_PALETTE.length],
+          backgroundColor: FIN_PALETTE[Math.max(0, incomeTypeOrder.indexOf(t)) % FIN_PALETTE.length],
           borderRadius: 4,
         })),
       },
@@ -372,7 +384,7 @@ export function DashboardView({
     return () => {
       finChartRef.current?.destroy();
     };
-  }, [data, incomeChart, canDrill]);
+  }, [data, incomeChart, canDrill, incomeTypeOrder]);
 
   /**
    * รายรับรายเดือนของพื้นที่ที่กดดู (แยกตามประเภท) ตามปีที่เลือก
@@ -896,31 +908,33 @@ export function DashboardView({
             ) : (
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 {incomeByType.list.map((block) => {
-                  const colorIdx = incomeChart.typeNames.indexOf(block.typeName);
-                  const color = colorIdx >= 0 ? FIN_PALETTE[colorIdx % FIN_PALETTE.length] : 'rgba(148, 163, 184, 0.9)';
+                  const theme = FIN_CARD_THEMES[Math.max(0, incomeTypeOrder.indexOf(block.typeName)) % FIN_CARD_THEMES.length];
                   return (
-                    <div key={block.typeName} className="rounded-xl border border-slate-200 overflow-hidden bg-white">
-                      <div
-                        className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-100"
-                        style={{ borderLeft: `6px solid ${color}` }}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                          <span className="font-bold text-slate-900 truncate">{block.typeName}</span>
-                        </div>
-                        <span className="font-mono tabular-nums font-extrabold text-emerald-700 whitespace-nowrap">
+                    <div key={block.typeName} className={`relative isolate rounded-xl border ${theme.border} overflow-hidden ${theme.body} shadow-sm`}>
+                      {/* ลายน้ำมุมการ์ด */}
+                      <CircleDollarSign
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute -z-10 -right-5 -bottom-6 w-32 h-32 ${theme.mark} opacity-15 -rotate-12`}
+                      />
+                      <div className={`relative overflow-hidden flex items-center justify-between gap-3 px-4 py-3 bg-gradient-to-r ${theme.head} text-white`}>
+                        <TrendingUp
+                          aria-hidden="true"
+                          className="pointer-events-none absolute right-1/3 -bottom-3 w-16 h-16 opacity-20 -rotate-6"
+                        />
+                        <span className="relative font-bold truncate">{block.typeName}</span>
+                        <span className="relative font-mono tabular-nums font-extrabold whitespace-nowrap">
                           {formatCurrency(block.total)}
                         </span>
                       </div>
 
                       {block.areas.length === 0 ? (
-                        <p className="px-4 py-5 text-xs text-slate-400 text-center">
+                        <p className="px-4 py-5 text-xs text-slate-600 text-center">
                           Tiada pendapatan bagi jenis ini dalam tempoh dipilih
                         </p>
                       ) : (
                         <table className="min-w-full text-sm">
                           <thead>
-                            <tr className="text-left text-[11px] font-semibold text-slate-500 uppercase bg-slate-50">
+                            <tr className="text-left text-[11px] font-semibold text-slate-500 uppercase bg-white/60">
                               <th className="px-4 py-2">{incomeAreaLabel}</th>
                               <th className="px-4 py-2 text-right">Pendapatan</th>
                               <th className="px-4 py-2 text-right w-16">%</th>
@@ -935,7 +949,7 @@ export function DashboardView({
                               return (
                                 <Fragment key={rowId}>
                                   <tr
-                                    className={`hover:bg-slate-50 ${canExpand ? 'cursor-pointer' : ''}`}
+                                    className={`hover:bg-white/70 ${canExpand ? 'cursor-pointer' : ''}`}
                                     onClick={canExpand ? () => toggleIncomeRow(rowId) : undefined}
                                   >
                                     <td className="px-4 py-2.5 font-medium text-slate-800">
@@ -958,7 +972,7 @@ export function DashboardView({
                                   </tr>
                                   {open &&
                                     area.children.map((child) => (
-                                      <tr key={`${rowId}|${child.key}`} className="bg-slate-50/60">
+                                      <tr key={`${rowId}|${child.key}`} className="bg-white/50">
                                         <td className="pl-10 pr-4 py-2 text-xs text-slate-600">{child.name}</td>
                                         <td className="px-4 py-2 text-right font-mono tabular-nums text-xs text-slate-700">
                                           {formatCurrency(child.total)}
@@ -1138,12 +1152,12 @@ export function DashboardView({
               <thead className="bg-slate-50 text-xs font-semibold text-slate-600">
                 <tr>
                   <th className="px-4 py-2.5 text-left">{incomeAreaLabel}</th>
-                  {incomeChart.typeNames.map((t, i) => (
+                  {incomeChart.typeNames.map((t) => (
                     <th key={t} className="px-4 py-2.5 text-right whitespace-nowrap">
                       <span
                         aria-hidden="true"
                         className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle"
-                        style={{ backgroundColor: FIN_PALETTE[i % FIN_PALETTE.length] }}
+                        style={{ backgroundColor: FIN_PALETTE[Math.max(0, incomeTypeOrder.indexOf(t)) % FIN_PALETTE.length] }}
                       />
                       {t}
                     </th>
