@@ -49,3 +49,17 @@
   .animate-tab-pop,
   .group:hover .group-hover\:animate-tab-wiggle { animation: none; }
 }
+
+/* กันหน้าจอซูมเองตอนแตะช่องกรอกบนมือถือ (ฟอนต์ช่องกรอกต้องไม่ต่ำกว่า 16px) */
+@media (max-width: 1024px), (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']), select, textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* กันหน้าเว็บเลื่อนซ้ายขวา (ตารางกว้างยังเลื่อนในกรอบของตัวเองได้) */
+html, body {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
