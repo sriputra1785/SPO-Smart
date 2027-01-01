@@ -17,7 +17,6 @@ import {
   FileSpreadsheet,
   FolderKanban,
   Image as ImageIcon,
-  LayoutGrid,
   Printer,
   RefreshCw,
   TableProperties,
@@ -54,7 +53,7 @@ interface ReportViewProps {
   onNotify: (type: 'success' | 'error' | 'info', title: string, description?: string) => void;
 }
 
-type FocusSection = 'all' | 'pop' | 'group' | 'fin' | 'ems';
+type FocusSection = 'pop' | 'group' | 'fin' | 'ems';
 
 const LEVEL_ORDER: AreaLevel[] = ['Central', 'Province', 'District', 'SubDistrict', 'Village'];
 
@@ -75,7 +74,7 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
   const [geoData, setGeoData] = useState<SettingsData | null>(null);
   const [filterLevel, setFilterLevel] = useState<AreaLevel>(currentUser.level);
   const [filterAreaId, setFilterAreaId] = useState<string>(currentUser.areaId);
-  const [focus, setFocus] = useState<FocusSection>('all');
+  const [focus, setFocus] = useState<FocusSection>('pop');
 
   const [population, setPopulation] = useState<PopulationRecord[]>([]);
   const [groups, setGroups] = useState<PopGroup[]>([]);
@@ -414,12 +413,6 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
         {(
           [
             {
-              key: 'all',
-              label: 'Semua Laporan',
-              icon: LayoutGrid,
-              activeClass: 'bg-purple-100 text-purple-800 border-purple-200',
-            },
-            {
               key: 'pop',
               label: 'Laporan Penduduk',
               icon: Users,
@@ -538,9 +531,9 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 gap-6">
           {/* การ์ด 1: สรุปประชากร */}
-          {(focus === 'all' || focus === 'pop') && (
+          {focus === 'pop' && (
             <div className="bg-white rounded-2xl border border-blue-200/70 shadow-sm overflow-hidden print-break-inside-avoid">
               <div className="px-5 py-4 border-b border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50/60 to-white flex items-center gap-2">
                 <Users className="w-4 h-4 text-blue-600" />
@@ -575,7 +568,7 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
           )}
 
           {/* การ์ด 2: สรุปกลุ่มเป้าหมาย */}
-          {(focus === 'all' || focus === 'group') && (
+          {focus === 'group' && (
             <div className="bg-white rounded-2xl border border-rose-200/70 shadow-sm overflow-hidden print-break-inside-avoid">
               <div className="px-5 py-4 border-b border-rose-100 bg-gradient-to-r from-rose-50 via-pink-50/60 to-white flex items-center gap-2">
                 <FolderKanban className="w-4 h-4 text-rose-600" />
@@ -612,8 +605,8 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
           )}
 
           {/* การ์ด 3: สรุปการเงิน */}
-          {(focus === 'all' || focus === 'fin') && (
-            <div className="bg-white rounded-2xl border border-emerald-200/70 shadow-sm overflow-hidden md:col-span-2 print-break-inside-avoid">
+          {focus === 'fin' && (
+            <div className="bg-white rounded-2xl border border-emerald-200/70 shadow-sm overflow-hidden print-break-inside-avoid">
               <div className="px-5 py-4 border-b border-emerald-100 bg-gradient-to-r from-emerald-50 via-teal-50/60 to-white flex items-center gap-2">
                 <CircleDollarSign className="w-4 h-4 text-emerald-600" />
                 <h3 className="text-sm font-bold text-slate-900">
@@ -694,8 +687,8 @@ export function ReportView({ currentUser, onNotify }: ReportViewProps) {
             </div>
           )}
 
-          {(focus === 'all' || focus === 'ems') && (
-            <div className="bg-white rounded-2xl border border-indigo-200/70 shadow-sm overflow-hidden md:col-span-2 print-break-inside-avoid">
+          {focus === 'ems' && (
+            <div className="bg-white rounded-2xl border border-indigo-200/70 shadow-sm overflow-hidden print-break-inside-avoid">
               <div className="px-5 py-4 border-b border-indigo-100 bg-gradient-to-r from-indigo-50 via-violet-50/60 to-white flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <ClipboardList className="w-4 h-4 text-indigo-600" />
