@@ -35,6 +35,7 @@ import { EAreaView } from './components/EAreaView';
 import { EBudgetView } from './components/EBudgetView';
 import { FinanceView } from './components/FinanceView';
 import { IDCardView } from './components/IDCardView';
+import { PinGate } from './components/PinGate';
 import { LoginView } from './components/LoginView';
 import { MeetingView } from './components/MeetingView';
 import { PopGroupView } from './components/PopGroupView';
@@ -66,6 +67,7 @@ export default function App() {
   const [notiDropdownOpen, setNotiDropdownOpen] = useState(false);
 
   // ยืนยันออกจากระบบ (แทน window.confirm / Swal)
+  const [pinOk, setPinOk] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
   // ระบบ Toast Notifications
@@ -139,7 +141,7 @@ export default function App() {
     if (!currentUser) {
       return { population: false, idcard: false, grouping: false, finance: false, ems: false, ebudget: false, earea: false, staffcheck: false, report: false };
     }
-    if (currentUser.role === 'Admin') {
+    if (currentUser.role === 'Admin' && currentUser.level === 'Central') {
       return { population: true, idcard: true, grouping: true, finance: true, ems: true, ebudget: true, earea: true, staffcheck: true, report: true };
     }
     const roleDefault = rolePermissions[currentUser.role];
@@ -162,6 +164,7 @@ export default function App() {
    */
   function handleConfirmLogout() {
     setAuthToken(null);
+    setPinOk(false);
     setCurrentUser(null);
     setNotifications([]);
     setNotiDropdownOpen(false);
@@ -294,6 +297,10 @@ export default function App() {
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       </>
     );
+  }
+
+  if (currentUser.role === 'Timbalan Admin' && currentUser.level === 'Central' && !pinOk) {
+    return <PinGate onSuccess={() => setPinOk(true)} onCancel={handleConfirmLogout} />;
   }
 
   return (

@@ -84,6 +84,8 @@ export interface SettingsData {
 }
 
 export interface PopulationRecord {
+  posLevel?: string;
+  posAreaId?: string;
   uuid: string;
   idCard: string;
   fullName: string;

@@ -8,6 +8,7 @@
  * 3. ใช้ Controlled Form State ของ React พร้อมตารางค้นหา แก้ไข และลบข้อมูล
  */
 
+import { PositionPicker } from './PositionPicker';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Pencil, Search, Trash2, UserPlus } from 'lucide-react';
 import {
@@ -36,6 +37,8 @@ const INITIAL_FORM = {
   job: '',
   children: 0,
   status: '',
+    posLevel: '',
+    posAreaId: '',
 };
 
 /**
@@ -104,6 +107,8 @@ export function PopRegistrationView({ onNotify }: PopRegistrationViewProps) {
       setForm({
         ...INITIAL_FORM,
         status: tugasList[0]?.name || 'AJK',
+        posLevel: '',
+        posAreaId: '',
       });
       const updated = await fetchPopulationList();
       setProfiles(updated);
@@ -131,6 +136,8 @@ export function PopRegistrationView({ onNotify }: PopRegistrationViewProps) {
       job: p.job || '',
       children: p.children || 0,
       status: p.status || tugasList[0]?.name || 'AJK',
+      posLevel: p.posLevel || '',
+      posAreaId: p.posAreaId || '',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -315,20 +322,7 @@ export function PopRegistrationView({ onNotify }: PopRegistrationViewProps) {
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Tugas</label>
-              <select
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-blue-600 outline-none"
-              >
-                {tugasList.map((t) => (
-                  <option key={t.id} value={t.name}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <PositionPicker value={form} onChange={(v) => setForm({ ...form, ...v })} />
           </div>
 
           <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4 border-t border-slate-100">
@@ -338,6 +332,8 @@ export function PopRegistrationView({ onNotify }: PopRegistrationViewProps) {
                 setForm({
                   ...INITIAL_FORM,
                   status: tugasList[0]?.name || 'AJK',
+                  posLevel: '',
+                  posAreaId: '',
                 })
               }
               className="px-5 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"

@@ -168,6 +168,8 @@ function mapPopulationRow(row: Record<string, unknown>): PopulationRecord {
     fullName: String(row.full_name || ''),
     dob: row.dob ? String(row.dob).slice(0, 10) : '',
     subdistrict: String(row.subdistrict || ''),
+    posLevel: String(row.pos_level || ''),
+    posAreaId: String(row.pos_area_id || ''),
     gender: String(row.gender || 'Lelaki'),
     nationality: String(row.nationality || 'Tidak sk.'),
     marital: String(row.marital || 'Belum'),
@@ -960,6 +962,7 @@ export async function sbSavePopulationProfile(
           job: data.job ?? existing.job,
           children: Number(data.children ?? existing.children) || 0,
           status: data.status ?? existing.status,
+          ...(data.posLevel ? { pos_level: data.posLevel, pos_area_id: data.posAreaId || '' } : {}),
         })
         .eq('uuid', data.uuid);
       if (updErr) throw new Error(updErr.message);
@@ -983,6 +986,7 @@ export async function sbSavePopulationProfile(
     job: data.job || '',
     children: Number(data.children) || 0,
     status: data.status || 'Ahli Biasa',
+    ...(data.posLevel ? { pos_level: data.posLevel, pos_area_id: data.posAreaId || '' } : {}),
     recorder: user.username,
     level: user.level,
   });
@@ -1604,7 +1608,8 @@ export async function sbFetchSettingsData(): Promise<SettingsData> {
 
   const users: SettingsUserItem[] = (uRes.data || [])
     .map(mapUserProfile)
-    .filter((u) => user.level === 'Central' || u.areaId === cleanAreaId)
+    .filter((u) => user.level === 'Central' || u.areaId === cleanAreaId ||
+      [...distIds, ...subIds, ...villages.map((v) => v.id)].includes(u.areaId))
     .map((u) => ({
       username: u.username,
       name: u.name,
@@ -3544,3 +3549,5 @@ export async function sbReopenEaRecord(recordId: string): Promise<{ success: boo
   if (error) throw new Error(error.message);
   return { success: true, message: 'เปิดให้แก้ไขเรียบร้อย' };
 }
+
+export const sbClient = () => getClient();

@@ -9,6 +9,7 @@
  * ============================================================================
  */
 
+import { EaSurveyCards } from './EaSurveyCards';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import {
@@ -378,7 +379,7 @@ export function EAreaView({ currentUser, onNotify }: Props) {
         <p className="text-xs text-rose-600 text-center py-12">Data E-Area tidak dapat dimuatkan.</p>
       ) : (
         <>
-          {tab === 'dashboard' && <DashboardPanel meta={meta} />}
+          {tab === 'dashboard' && <EaSurveyCards meta={meta} />}
           {tab === 'entry' && (
             <div className="space-y-4">
               {/* Pilih kawasan + menu */}
@@ -547,9 +548,7 @@ export function EAreaView({ currentUser, onNotify }: Props) {
                       </>
                     )}
                     {isAdmin && record?.status === 'submitted' && (
-                      <button type="button" className={BTN_PRIMARY} disabled={saving} onClick={() => void handleApprove()}>
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Luluskan
-                      </button>
+                      <></>
                     )}
                     {isAdmin && (record?.status === 'submitted' || record?.status === 'approved') && (
                       <button type="button" className={BTN_GHOST} disabled={saving} onClick={() => void handleReopen()}>
@@ -607,307 +606,7 @@ const CHART_PALETTE = [
 
 const STATUS_COLORS = ['#94a3b8', '#f59e0b', '#10b981', '#0ea5e9']; // draft, submitted, approved, reopened
 
-function DashboardPanel({ meta }: { meta: EaMeta }) {
-  const s = meta.summary;
-  const statusCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const menuCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const areaCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const statusChartRef = useRef<Chart | null>(null);
-  const menuChartRef = useRef<Chart | null>(null);
-  const areaChartRef = useRef<Chart | null>(null);
 
-  const byStatus = s.byStatus || { labels: [], values: [] };
-  const byMenu = s.byMenu || { labels: [], values: [] };
-  const byArea = s.byArea || { labels: [], values: [] };
-
-  const hasStatusData = byStatus.values.some((v) => v > 0);
-  const hasMenuData = byMenu.values.some((v) => v > 0);
-  const hasAreaData = byArea.values.some((v) => v > 0);
-
-  // Pie: Status data
-  useEffect(() => {
-    if (!statusCanvasRef.current) return;
-    statusChartRef.current?.destroy();
-    if (!hasStatusData) return;
-    statusChartRef.current = new Chart(statusCanvasRef.current, {
-      type: 'doughnut',
-      data: {
-        labels: byStatus.labels,
-        datasets: [
-          {
-            data: byStatus.values,
-            backgroundColor: STATUS_COLORS,
-            borderWidth: 2,
-            borderColor: '#fff',
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: { usePointStyle: true, font: { size: 11, weight: 600 }, padding: 12 },
-          },
-          tooltip: {
-            callbacks: {
-              label: (ctx) => {
-                const total = byStatus.values.reduce((a, b) => a + b, 0) || 1;
-                const v = Number(ctx.parsed) || 0;
-                return ` ${ctx.label}: ${v} (${Math.round((v / total) * 100)}%)`;
-              },
-            },
-          },
-        },
-        cutout: '58%',
-      },
-    });
-    return () => {
-      statusChartRef.current?.destroy();
-      statusChartRef.current = null;
-    };
-  }, [byStatus, hasStatusData]);
-
-  // Bar: mengikut menu
-  useEffect(() => {
-    if (!menuCanvasRef.current) return;
-    menuChartRef.current?.destroy();
-    if (!hasMenuData) return;
-    menuChartRef.current = new Chart(menuCanvasRef.current, {
-      type: 'bar',
-      data: {
-        labels: byMenu.labels,
-        datasets: [
-          {
-            label: 'Jumlah rekod',
-            data: byMenu.values,
-            backgroundColor: byMenu.labels.map((_, i) => CHART_PALETTE[i % CHART_PALETTE.length]),
-            borderRadius: 6,
-            barThickness: 22,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: (ctx) => ` ${ctx.parsed.y} rekod`,
-            },
-          },
-        },
-        scales: {
-          y: {
-            beginAtZero: true,
-            ticks: { stepSize: 1, font: { size: 10 } },
-            grid: { color: '#f1f5f9' },
-          },
-          x: {
-            grid: { display: false },
-            ticks: { font: { size: 10 }, maxRotation: 40, minRotation: 0 },
-          },
-        },
-      },
-    });
-    return () => {
-      menuChartRef.current?.destroy();
-      menuChartRef.current = null;
-    };
-  }, [byMenu, hasMenuData]);
-
-  // Bar horizontal: Kawasan Top 10
-  useEffect(() => {
-    if (!areaCanvasRef.current) return;
-    areaChartRef.current?.destroy();
-    if (!hasAreaData) return;
-    areaChartRef.current = new Chart(areaCanvasRef.current, {
-      type: 'bar',
-      data: {
-        labels: byArea.labels,
-        datasets: [
-          {
-            label: 'Bilangan menu diisi',
-            data: byArea.values,
-            backgroundColor: '#10b981',
-            borderRadius: 6,
-            barThickness: 16,
-          },
-        ],
-      },
-      options: {
-        indexAxis: 'y',
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: (ctx) => ` ${ctx.parsed.x} menu`,
-            },
-          },
-        },
-        scales: {
-          x: {
-            beginAtZero: true,
-            ticks: { stepSize: 1, font: { size: 10 } },
-            grid: { color: '#f1f5f9' },
-          },
-          y: {
-            grid: { display: false },
-            ticks: { font: { size: 10 } },
-          },
-        },
-      },
-    });
-    return () => {
-      areaChartRef.current?.destroy();
-      areaChartRef.current = null;
-    };
-  }, [byArea, hasAreaData]);
-
-  const stats: Array<{ label: string; value: string | number; tone: string; Icon: typeof MapPin }> = [
-    { label: 'Menu borang', value: s.menus, tone: 'from-emerald-500 to-teal-600', Icon: ClipboardList },
-    { label: 'Soalan', value: s.questions, tone: 'from-violet-500 to-purple-600', Icon: Settings2 },
-    { label: 'Kawasan berdata', value: s.areasWithData, tone: 'from-sky-500 to-blue-600', Icon: MapPin },
-    { label: 'Kawasan belum isi', value: s.areasWithoutData, tone: 'from-slate-400 to-slate-600', Icon: MapPin },
-    { label: 'Menunggu semakan', value: s.pending, tone: 'from-amber-500 to-orange-600', Icon: Send },
-    { label: 'Diluluskan', value: s.approved, tone: 'from-green-500 to-emerald-700', Icon: CheckCircle2 },
-  ];
-
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {stats.map((st) => {
-          const Icon = st.Icon;
-          return (
-            <div
-              key={st.label}
-              className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${st.tone} text-white p-3.5 shadow-md`}
-            >
-              <Icon className="absolute -right-1 -bottom-1 w-14 h-14 opacity-[0.18] pointer-events-none" aria-hidden />
-              <div className="relative z-10 text-[11px] font-medium opacity-90 leading-tight">{st.label}</div>
-              <div className="relative z-10 mt-1 text-2xl font-extrabold tabular-nums tracking-tight">{st.value}</div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="relative overflow-hidden rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50 via-white to-teal-50 p-4 shadow-sm">
-        <MapPin className="absolute -right-2 -bottom-3 w-20 h-20 text-emerald-600 opacity-[0.08] pointer-events-none" aria-hidden />
-        <div className="relative z-10 flex items-center justify-between mb-2">
-          <span className="text-sm font-semibold text-emerald-900">Kelengkapan data</span>
-          <span className="text-sm font-extrabold text-emerald-700 tabular-nums">{s.completeness}%</span>
-        </div>
-        <div className="relative z-10 h-2.5 rounded-full bg-emerald-100/80 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all"
-            style={{ width: `${Math.min(100, Math.max(0, s.completeness))}%` }}
-          />
-        </div>
-      </div>
-
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2"><span className="w-1.5 h-4 rounded-full bg-gradient-to-b from-emerald-400 to-teal-600" />Status data</h3>
-          <div className="relative h-56 w-full">
-            {hasStatusData ? (
-              <canvas ref={statusCanvasRef} />
-            ) : (
-              <p className="absolute inset-0 flex items-center justify-center text-xs text-slate-400">
-                Belum ada data rekod
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2">
-          <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2"><span className="w-1.5 h-4 rounded-full bg-gradient-to-b from-violet-400 to-purple-600" />Jumlah data mengikut menu</h3>
-          <div className="relative h-56 w-full">
-            {hasMenuData ? (
-              <canvas ref={menuCanvasRef} />
-            ) : (
-              <p className="absolute inset-0 flex items-center justify-center text-xs text-slate-400">
-                Belum ada data mengikut menu
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h3 className="text-sm font-bold text-slate-800 mb-3">Kawasan paling banyak data (Top 10)</h3>
-        <div className="relative h-64 w-full">
-          {hasAreaData ? (
-            <canvas ref={areaCanvasRef} />
-          ) : (
-            <p className="absolute inset-0 flex items-center justify-center text-xs text-slate-400">
-              Belum ada data mengikut kawasan
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
-        <div className="px-4 py-3 border-b border-slate-100">
-          <h3 className="text-sm font-bold text-slate-800">Senarai menu</h3>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50">
-              <tr>
-                <th className={TH}>Nama menu</th>
-                <th className={TH}>Kategori</th>
-                <th className={TH}>Soalan</th>
-                <th className={TH}>Versi</th>
-                <th className={TH}>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {meta.menus
-                .filter((m) => m.status !== 'deleted')
-                .sort((a, b) => a.sortOrder - b.sortOrder)
-                .map((m) => (
-                  <tr key={m.menuId} className="border-t border-slate-100">
-                    <td className={TD}>
-                      <span className="font-medium">{m.menuName}</span>
-                      {m.description && <p className="text-[11px] text-slate-400 mt-0.5">{m.description}</p>}
-                    </td>
-                    <td className={TD}>{m.catCount ?? 0}</td>
-                    <td className={TD}>{m.qCount ?? 0}</td>
-                    <td className={TD}>{m.publishedVersion ? `v${m.publishedVersion}` : '—'}</td>
-                    <td className={TD}>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                          m.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
-                        }`}
-                      >
-                        {m.status === 'active' ? 'Aktif' : 'Tutup'}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              {meta.menus.filter((m) => m.status !== 'deleted').length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-3 py-8 text-center text-sm text-slate-400">
-                    Belum ada menu — Admin pusat boleh cipta di tab Tetapan Borang
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ============================================================================
-// Field input
-// ============================================================================
 
 function FieldInput({
   question,
@@ -1663,7 +1362,7 @@ export function EAreaHomeSection({ onOpen, onNotify }: HomeSectionProps) {
       {error && !meta && (
         <p className="text-xs text-rose-600 text-center py-6">{error}</p>
       )}
-      {meta && <DashboardPanel meta={meta} />}
+      {meta && <EaSurveyCards meta={meta} />}
     </section>
   );
 }

@@ -13,6 +13,7 @@
  * 8. Pemberitahuan Keselamatan (ตั้งค่าและทดสอบ Telegram / Email)
  */
 
+import { sbClient } from '../services/supabaseClient';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
@@ -436,7 +437,9 @@ export function SettingsView({
         level: uLevel,
         areaId: uAreaId.trim(),
         require2FA: uRequire2FA,
-        menuPermissions: uPerms,
+        menuPermissions: isMainAdmin
+          ? uPerms
+          : (Object.fromEntries(Object.entries(uPerms).map(([k, v]) => [k, v && Boolean(menuAccess?.[k as keyof MenuPermissions])])) as unknown as MenuPermissions),
       });
       setUserModalOpen(false);
       onNotify('success', 'Berjaya', res.message);
@@ -987,7 +990,7 @@ export function SettingsView({
     { id: 'profile', label: 'Profil Peribadi', icon: UserIcon, visible: true },
     { id: 'users', label: 'Urus Pengguna', icon: Users, visible: isCentral || isAdmin },
     { id: 'area', label: 'Urus Kawasan', icon: Building2, visible: true },
-    { id: 'permissions', label: 'Urus Hak Akses', icon: Lock, visible: isCentral || isAdmin },
+    { id: 'permissions', label: 'Urus Hak Akses', icon: Lock, visible: isCentral },
     { id: 'budget-year', label: 'Tahun Kewangan', icon: Calendar, visible: isCentral },
     { id: 'budget-type', label: 'Jenis Belanjawan', icon: CircleDollarSign, visible: isCentral },
     { id: 'tugas', label: 'Urus Tugas (Kader)', icon: ClipboardList, visible: isCentral },
@@ -1006,9 +1009,11 @@ export function SettingsView({
     },
   ];
 
-  const availableRoles = Object.keys(rolePermissions).length > 0
-    ? Object.keys(rolePermissions)
-    : ['Admin', 'Officer', 'Viewer'];
+  const isMainAdmin = isCentral && isAdmin;
+  const availableRoles = Array.from(new Set([
+    ...(Object.keys(rolePermissions).length > 0 ? Object.keys(rolePermissions) : ['Admin', 'Officer', 'Viewer']),
+    'Timbalan Admin',
+  ])).filter((r) => isCentral || r !== 'Timbalan Admin');
 
   return (
     <div className="space-y-6 pb-8">
@@ -1041,7 +1046,7 @@ export function SettingsView({
         <aside className="w-full md:w-64 bg-gradient-to-b from-slate-50 via-blue-50/30 to-indigo-50/30 border-b md:border-b-0 md:border-r border-slate-200 p-2 sm:p-3 shrink-0">
           <nav
             aria-label="Menu Tetapan"
-            className="flex md:flex-col justify-between md:justify-start gap-1 overflow-x-auto"
+            className="grid grid-cols-4 gap-1 md:flex md:flex-col"
           >
             {navItems
               .filter((item) => item.visible)
@@ -1055,14 +1060,14 @@ export function SettingsView({
                     onClick={() => setActiveTab(item.id)}
                     aria-label={item.label}
                     title={item.label}
-                    className={`flex items-center justify-center md:justify-start gap-2.5 min-w-[42px] min-h-[42px] md:min-h-0 px-2.5 md:px-3 py-2.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap text-left shrink-0 ${
+                    className={`flex flex-col md:flex-row items-center justify-center md:justify-start gap-1 md:gap-2.5 min-w-[42px] min-h-[42px] md:min-h-0 px-1 md:px-3 py-2.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap text-left shrink-0 ${
                       active
                         ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
                         : 'text-slate-600 hover:bg-blue-50/80 hover:text-blue-700'
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
-                    <span className="hidden md:inline">{item.label}</span>
+                    <span className="text-[10px] md:text-xs leading-tight text-center md:text-left whitespace-normal md:whitespace-nowrap">{item.label}</span>
                   </button>
                 );
               })}
@@ -2154,6 +2159,13 @@ export function SettingsView({
             </div>
 
             <div className="border-t border-slate-100 pt-3">
+              {isCentral && isAdmin && userMode === 'edit' && uRole === 'Timbalan Admin' && (
+                <button type="button" className="mb-3 text-xs font-semibold text-rose-600 underline"
+                  onClick={() => void sbClient().rpc('sm_pin_reset', { p_username: uUsername }).then(({ error }) =>
+                    onNotify(error ? 'error' : 'success', 'PIN', error ? error.message : 'PIN telah ditetapkan semula'))}>
+                  Tetapkan semula PIN
+                </button>
+              )}
               <p className="text-xs font-semibold text-slate-800 mb-2">Hak Akses Menu Individu</p>
               <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
                 {(
@@ -2172,7 +2184,8 @@ export function SettingsView({
                   <label key={item.key} className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={uPerms[item.key]}
+                      disabled={!isMainAdmin && !menuAccess?.[item.key]}
+                      checked={uPerms[item.key] && (isMainAdmin || Boolean(menuAccess?.[item.key]))}
                       onChange={(e) =>
                         setUPerms((p) => ({ ...p, [item.key]: e.target.checked }))
                       }
