@@ -161,6 +161,7 @@ export function SettingsView({
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [userMode, setUserMode] = useState<'add' | 'edit'>('add');
   const [uUsername, setUUsername] = useState('');
+  const [uPin, setUPin] = useState('');
   const [uPassword, setUPassword] = useState('');
   const [uName, setUName] = useState('');
   const [uEmail, setUEmail] = useState('');
@@ -388,6 +389,7 @@ export function SettingsView({
 
   function openAddUserModal() {
     setUserMode('add');
+    setUPin('');
     setUUsername('');
     setUPassword('');
     setUName('');
@@ -402,6 +404,7 @@ export function SettingsView({
 
   function openEditUserModal(u: SettingsUserItem) {
     setUserMode('edit');
+    setUPin('');
     setUUsername(u.username);
     setUPassword('');
     setUName(u.name);
@@ -425,6 +428,16 @@ export function SettingsView({
       return;
     }
 
+    if (!isMainAdmin && uLevel === 'Central' && (uRole === 'Admin' || uRole === 'Timbalan Admin')) {
+      onNotify('error', 'Tiada Kebenaran', 'Hanya Admin utama boleh mengurus akaun ini');
+      return;
+    }
+    const isDeputy = uRole === 'Timbalan Admin';
+    if (isDeputy && (userMode === 'add' || uPin) && !/^\d{4}$/.test(uPin)) {
+      onNotify('error', 'PIN', 'PIN mestilah 4 digit');
+      return;
+    }
+
     setSavingUser(true);
     try {
       const res = await saveSettingsUser({
@@ -441,6 +454,10 @@ export function SettingsView({
           ? uPerms
           : (Object.fromEntries(Object.entries(uPerms).map(([k, v]) => [k, v && Boolean(menuAccess?.[k as keyof MenuPermissions])])) as unknown as MenuPermissions),
       });
+      if (isDeputy && uPin) {
+        const { error } = await sbClient().rpc('sm_pin_admin_set', { p_username: uUsername.trim(), p_pin: uPin });
+        if (error) onNotify('error', 'PIN tidak disimpan', error.message);
+      }
       setUserModalOpen(false);
       onNotify('success', 'Berjaya', res.message);
       await loadAllSettings();
@@ -1013,7 +1030,7 @@ export function SettingsView({
   const availableRoles = Array.from(new Set([
     ...(Object.keys(rolePermissions).length > 0 ? Object.keys(rolePermissions) : ['Admin', 'Officer', 'Viewer']),
     'Timbalan Admin',
-  ])).filter((r) => isCentral || r !== 'Timbalan Admin');
+  ])).filter((r) => isMainAdmin || r !== 'Timbalan Admin');
 
   return (
     <div className="space-y-6 pb-8">
@@ -2093,6 +2110,7 @@ export function SettingsView({
                   onChange={(e) => {
                     const nextRole = e.target.value;
                     setURole(nextRole);
+                    if (nextRole === 'Timbalan Admin') setULevel('Central');
                     setUPerms(getDefaultPermsForRole(nextRole));
                   }}
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:ring-2 focus:ring-blue-500"
@@ -2159,12 +2177,13 @@ export function SettingsView({
             </div>
 
             <div className="border-t border-slate-100 pt-3">
-              {isCentral && isAdmin && userMode === 'edit' && uRole === 'Timbalan Admin' && (
-                <button type="button" className="mb-3 text-xs font-semibold text-rose-600 underline"
-                  onClick={() => void sbClient().rpc('sm_pin_reset', { p_username: uUsername }).then(({ error }) =>
-                    onNotify(error ? 'error' : 'success', 'PIN', error ? error.message : 'PIN telah ditetapkan semula'))}>
-                  Tetapkan semula PIN
-                </button>
+              {isMainAdmin && uRole === 'Timbalan Admin' && (
+                <label className="block mb-3 text-xs font-semibold text-slate-700">
+                  PIN 4 digit {userMode === 'edit' && '(kosongkan jika tidak mahu menukar)'}
+                  <input type="password" inputMode="numeric" maxLength={4} autoComplete="new-password" value={uPin}
+                    onChange={(e) => setUPin(e.target.value.replace(/\D/g, ''))}
+                    className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg font-mono" />
+                </label>
               )}
               <p className="text-xs font-semibold text-slate-800 mb-2">Hak Akses Menu Individu</p>
               <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
