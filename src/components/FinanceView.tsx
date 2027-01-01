@@ -323,8 +323,8 @@ export function FinanceView({ currentUser, onNotify }: Props) {
     setSaving(true);
     try {
       const res = await saveFinanceMembers(period, items);
-      onNotify('success', 'Kewangan', res.message);
       await loadRoster(() => true);
+      onNotify('success', 'Kewangan', res.message);
     } catch (err) {
       onNotify('error', 'Kewangan', errMsg(err));
     } finally {
@@ -343,6 +343,15 @@ export function FinanceView({ currentUser, onNotify }: Props) {
 
   return (
     <div className="space-y-5">
+      {(saving || !!savingKey) && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 p-4" role="alertdialog" aria-modal="true" aria-label="Sedang menyimpan">
+          <div className="flex w-64 flex-col items-center gap-3 rounded-2xl bg-white p-6 text-center shadow-xl">
+            <Loader2 className="w-10 h-10 animate-spin text-emerald-600" />
+            <p className="text-sm font-bold text-slate-900">Sedang menyimpan…</p>
+            <p className="text-xs text-slate-500">Sila tunggu sebentar</p>
+          </div>
+        </div>
+      )}
       <div>
         <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
           <CircleDollarSign className="w-5 h-5 text-lime-600" />
