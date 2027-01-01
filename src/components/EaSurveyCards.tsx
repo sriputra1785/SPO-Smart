@@ -9,7 +9,7 @@ const TONES = ['from-emerald-500 to-teal-600', 'from-blue-500 to-indigo-600', 'f
 
 type Rec = { area_level: string; menu_id: string; area_id: string; ea_record_values: { question_id: string; text_value: string | null; number_value: number | null; json_value: unknown }[] };
 
-export function EaSurveyCards({ meta }: { meta: EaMeta }) {
+export function EaSurveyCards({ meta, summaryOnly = false }: { meta: EaMeta; summaryOnly?: boolean }) {
   const [recs, setRecs] = useState<Rec[]>([]);
   const [error, setError] = useState('');
   const [showR, setShowR] = useState(false);
@@ -60,12 +60,34 @@ export function EaSurveyCards({ meta }: { meta: EaMeta }) {
     return entries.map(([label, n]) => <div key={label}>{label}: <b>{n}</b></div>);
   };
 
+  // ภาพรวมรวมทุกแบบสอบถาม ไม่แยกพื้นที่
+  const menus = meta.menus.filter((m) => m.status === 'active');
+  const sent = recs.filter((r) => r.area_level === 'SubDistrict' && menus.some((m) => m.menuId === r.menu_id)
+    && subs.some((x) => x.id === r.area_id));
+  const total = menus.length * subs.length;
+  const stats = [
+    ['Soal selidik', menus.length, 'from-blue-500 to-indigo-600'],
+    ['Jumlah telah dihantar', sent.length, 'from-emerald-500 to-teal-600'],
+    ['Belum dihantar', total - sent.length, 'from-amber-500 to-orange-600'],
+    ['Peratus siap', (total ? Math.round((sent.length / total) * 100) : 0) + '%', 'from-violet-500 to-fuchsia-600'],
+  ];
+
   return (
     <div className="space-y-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {stats.map(([label, value, tone]) => (
+          <div key={label} className={`rounded-2xl p-4 text-white bg-gradient-to-br ${tone}`}>
+            <div className="text-2xl font-extrabold">{value}</div>
+            <div className="text-xs font-semibold">{label}</div>
+          </div>
+        ))}
+      </div>
+      {!summaryOnly && (
       <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
         <input type="checkbox" checked={showR} onChange={(e) => setShowR(e.target.checked)} />
         Tunjukkan pecahan R
       </label>
+      )}
       {meta.menus.filter((m) => m.status === 'active').map((m, i) => {
         const Icon = ICONS[i % ICONS.length];
         const mine = recs.filter((r) => r.menu_id === m.menuId && r.area_level === 'SubDistrict');
@@ -78,6 +100,18 @@ export function EaSurveyCards({ meta }: { meta: EaMeta }) {
               <h3 className="flex-1 text-sm font-bold">{m.menuName}</h3>
               <span className="text-xs font-bold">{mine.length} / {subs.length} R dihantar</span>
             </header>
+            <div className="p-4 space-y-2">
+              <h4 className="text-xs font-extrabold text-slate-900">Ringkasan keseluruhan</h4>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                {questions.map((q) => (
+                  <div key={q.questionId} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs space-y-1">
+                    <p className="font-semibold text-slate-600">{q.questionLabel}</p>
+                    <div className="text-sm text-slate-900">{cell(q, mine)}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            {!summaryOnly && (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="bg-slate-50 text-left align-bottom">
@@ -101,6 +135,7 @@ export function EaSurveyCards({ meta }: { meta: EaMeta }) {
                 </tbody>
               </table>
             </div>
+            )}
             <Icon aria-hidden className="pointer-events-none absolute right-2 bottom-2 w-32 h-32 text-slate-900 opacity-[0.05]" />
           </article>
         );
